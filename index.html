@@ -316,8 +316,9 @@
      éventuel : négligeable et invisible de l'intérieur.
    INTÉRIEURS (architecture par seuil, registre INTERIORS) : la maison et
    le bloc studio existent en double — décor extérieur en ville (on n'y
-   entre plus physiquement) et COQUE déportée (maison +5000 m, studio
-   +10000 m) où se joue l'intérieur. Franchir un DoorTrigger = fondu
+   entre plus physiquement) et COQUE déportée SOUS la ville (niveau
+   dédié à y = -60 m, maison à x = -400, studio à x = +400, sans aucun
+   chevauchement) où se joue l'intérieur. Franchir un DoorTrigger = fondu
    ~0,25 s + téléportation sur l'InteriorSpawn ; ExitTrigger = retour sur
    l'EntryAnchor, avec état isInside + cooldown anti-rebond d'1 s. Aucun
    raycast caméra contre les enveloppes de la ville.
@@ -330,13 +331,15 @@
 /* ---------- Constantes du monde ---------- */
 var TOWER = { x: 39.8, z: 60.0 };              // centre de la TwistedTower (three)
 var STUDIO_LIFT = 0.05;                        // surélévation du bloc studio
-var STUDIO_FLOOR_RDC = 0.09;                   // sol RDC studio (0,04 + lift, arrondi)
-var STUDIO_FLOOR_ETAGE = 3.40;                 // sol étage (dessus du Plafond_Hall 3,35 + lift)
+var STUDIO_FLOOR_RDC = -59.91;                 // sol RDC studio (local 0,04 + lift, coque à -60 m)
+var STUDIO_FLOOR_ETAGE = -55.85;               // sol étage studio (local 4,10 + lift, coque à -60 m)
 var HOUSE_POS = { x: -92.65, z: 186.24 };      // origine du groupe maison (centre parcelle ≈ -94,5 ; 188)
 var PLAYER_START = { x: -101.45, z: 179.7, h: 0 };  // devant le portail de la maison
 var CHAR_SCALE = 2.10;                         // modèle haut de 1,0 -> 2,10 m dans le jeu
-var SHELL_HOUSE_POS = { x: 5000, z: 0 };       // coque intérieure MAISON déportée (InteriorShell, +5000 m)
-var SHELL_STUDIO_POS = { x: 10000, z: 0 };     // coque intérieure STUDIO déportée (InteriorShell, +10000 m)
+var SHELL_HOUSE_POS = { x: -400, y: -60, z: 0 };   // coque intérieure MAISON : SOUS la ville (-60 m), à l'ouest
+var SHELL_STUDIO_POS = { x: 400, y: -60, z: 0 };   // coque intérieure STUDIO : SOUS la ville (-60 m), à l'est
+var HOUSE_FLOOR_RDC = SHELL_HOUSE_POS.y + 0.10;    // sol RDC maison (monde)
+var HOUSE_FLOOR_ETAGE = SHELL_HOUSE_POS.y + 3.29;  // sol étage maison (monde)
 var SAVE_KEY = 'srt2.save.v1';                 // NOUVELLES clés, préfixe srt2. (ancien jeu intouché)
 var RESET_KEY = 'srt2.reset';                  // drapeau persistant du « RECOMMENCER À ZÉRO »
 /* DÉFAUT 2 + ?fresh=1 — testés EN PREMIER, avant tout chargement de
@@ -370,7 +373,8 @@ var bootFreshStart = false;
               door (le joueur y réapparaît en sortant, sans refaire
               déclencher le seuil) ;
    - shell  : origine de la coque intérieure déportée (InteriorShell),
-              très loin de la ville, sans AUCUNE géométrie de ville autour ;
+              SOUS la ville (y = -60 m), sans AUCUNE géométrie de ville
+              au même niveau ;
    - spawn  : InteriorSpawn, juste derrière la porte intérieure de la
               coque (coordonnées LOCALES à la coque), orientation alignée
               sur le sens d'entrée ; il est HORS du volume exit ;
@@ -387,7 +391,7 @@ var INTERIORS = [
     door: { x0: HOUSE_POS.x - 1.4, z0: HOUSE_POS.z + 2.0, x1: HOUSE_POS.x + 1.4, z1: HOUSE_POS.z + 4.4 },
     anchor: { x: HOUSE_POS.x, z: HOUSE_POS.z + 5.4, h: Math.PI },
     shell: SHELL_HOUSE_POS,
-    spawn: { lx: 0, lz: 1.5, y: 0.10, h: Math.PI },
+    spawn: { lx: 0, lz: 0.4, y: HOUSE_FLOOR_RDC, h: Math.PI },
     exit: { lx0: -1.4, lz0: 2.0, lx1: 1.4, lz1: 3.4 },
     camDist: 2.35
   },
@@ -451,18 +455,20 @@ function decodeGrid() {
 }
 
 /* ---------- Grilles intérieures (coques maison + studio DÉPORTÉES) ----------
-   Origines = celles des coques (maison +5000 m, studio +10000 m) ; données
-   calculées depuis la géométrie réelle des GLB (cellule 0,25 m, murs et
-   mobilier rasterisés à 0,20 m près, panneaux de porte exclus, ouvertures
-   de portes dégagées). Connectivité vérifiée par BFS à la construction :
-   salon/passage/bureau/porte vitrée/escalier (maison RDC), lit/balcon/
-   terrasse (maison étage), entrée/comptoir/ascenseur (hall), poste/régie/
-   bureau/disques d'or depuis l'ascenseur (étage studio) : tout est relié. */
+   Origines = celles des coques SOUS la ville (maison x -400, studio
+   x +400, y -60 m) ; données calculées depuis la géométrie réelle des
+   GLB (cellule 0,25 m, murs et mobilier rasterisés puis dilatés d'une
+   cellule, panneaux de porte exclus, ouvertures de portes dégagées).
+   Les deux grilles studio sont celles du bloc v2 (hall d'ascenseurs).
+   Connectivité vérifiée par BFS à la construction : salon/passage/
+   bureau/porte vitrée/escalier (maison RDC), lit/balcon/terrasse
+   (maison étage), entrée/ascenseur (hall RDC), poste/régie/bureau/
+   disques d'or depuis la cabine (étage studio) : tout est relié. */
 var IGRIDS = [
-  { ox: 4993.6, oz: -3.4, cell: 0.25, nx: 52, nz: 28, floorY: 0.1, b64: "////////5////////n///////+YAAGBv/45gAAYG//jmAAAAb42OYAAAAPj45gAAAA+PjmAAAAD/+OYAAAAAAA5gAAAGAADmAAAAYAAOY//AB///5n/8AH///mf/wAf//+AB/+AAAAAAH/4AAAAAAf/gAAAAAB9+AAAAAAH24AAAAAAf/gAAAAAB/+AAAABgAAAAAADmAAAAAAAOf//4A///5///gD///g+AAAAAPgD8AAAAA+A=" },
-  { ox: 4987.9, oz: -3.4, cell: 0.25, nx: 83, nz: 28, floorY: 3.29, b64: "AAAAAAAAAAAAAB/////////////5/////////////6AAAOf8YADAAMA0AAAc/4wAGAAYBoAAAB/xgAMAAADQAAAD/jAAYAAAGgAAAH/GAAwAAANAAAAMGMABgAAAaAAAAf8YADAAAA0AAAA/4AAAAAABoAAAB/wAAAAAADQAAAD/gAAAAAAGgAAAf/wAAH/8ANAAAAAAAAAAAAAaAAAAAAAAAAAAA0AAAAAAAAAAAABoAAAAAB/H8AAADQAAAAAD+P4AAAGgAAAAAAAAwAAANAAAAAAAABgAAAaAAAAAAYADAAAA0AAAcAAwAGAAYBoAAA4ABgAMAAwDQAAB///////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAA" },
-  { ox: 9985.6, oz: -18.4, cell: 0.25, nx: 116, nz: 148, floorY: 0.09, b64: "///////////////////v//////////////////7//////////////////+4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAB//uAAAAAAAAAAA4AAAAf/7gAAAAAAAAAAOAAAAH/+4AAAAAAAAAADgAAAAAPuAAAAAAAAAAA4AAAAAD7gAAAAAAAAAAOAAAAAA+4AAAAAAAAAADgAAAAAPuAAAAAAAAAAA4AAAAAD7gAAAAAAAAAAOAAAAAA+4AAAAAAAAAADgAAAB//uAAAAAAAAAAA4AAAAf/7gAAAAAAAAAAOAAAAH/+4AAAAAAAAAADgAAAB//uAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAAAOAAAAAAAAAAA8AAAAAADgAAAAAAAAAAPAAAAAAA4AAAAAAAAAADwAAAAAAOAAAAAAAAAAA8AAAAAADgAAAAAAAAAAPAAAAAAA4AAAAAAAAAADwAAAAAAOAAAAAAAAAAA8AAAAAADgAAAAAAAAAAPAAAAAAA4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAfgDuAAAAAAAAAAA4AAAH4A7gAAAAAAAAAAOAAABmAO4AAAAAAAAAADgAAAZgDuAAAAAAAAAAA4AAAGYA7gAAAAAAAAAAOAAABmAO4AAAAAAAAAADgAAAZgDuAAAAAAAAAAA4AAAGYA7gAAAAAAAAAAOAAABmAO4AAAAAAAAAADgAAAZgDuAAAAAAAAAAA4AAAGYA7gAAAAAAAAAAOAAAB+AO4AAAAAAAAAADgAAAfgDuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO///////////////////v//////////////////7//////////////////+AAAAAAAAAAAAAAAAAAAA==" },
-  { ox: 9985.6, oz: -18.4, cell: 0.25, nx: 116, nz: 148, floorY: 3.4, b64: "///////////////////v//////////////////7//////////////////+4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAB//uAAAAAAAAAAA4AAAAf/7gAAAAAAAAAAOAAAAGAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAAAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAAAAAAAA7gAAAH/8AAAAAAAAAAAO4AAAB//AAAADgAAABgDuAAAAbewAAAA4AAAAf/7gAAAG1sAAAAOAAAAH/+4AAAB//AAAADgAAAB//uAAAAf/wAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAB////AAADgAAAAADv///////////4AAAAAA7///////////+AAAAAAO54eB////AAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAAAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAAAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAYAAAAAAAOAAAAAAO4AAGAAAAAAADgAAAAADuAABgAAAAAAA4AAAAAA7gAAYABwAAAAOAAAAAAO4AAGAB8AAAADgAAAAADuAABgAfAAAAA4AAAAAA7gAAYAPwAAAAOAAAAAAO4AAGAH+AAAADgAAAAADuAABgD/gAAAA4AAAAAA7gAAYAX4AAAAOAAAAAAO4AAGAH8AAAADgAAAAADuAABgB/AAHwA4AAAAAA7gAAYAfwAA4AOAAAAAAO4AAGAB8AAAADgAAAAADuAABgAfAAAAA4AAAAAA7gAAYAHwAAAAOAAAAAAO4AAGAB8AAAADgAAAAADuAABgAfAAAAA4AAAAAA7gAAYAHwAAAAOAAAAAAO4AAGAA8AAAADgAAAAADuAABgAAAAAAA4AAAAAA7gAAYAAAAAAAOAAAAAAO4AAGAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7g4A4AAA4A4AOAAAAAAO/////wP/////gAAAAADv////8D/////4AAAAAA7/////A/////+AAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAB/wAAAA4AAAAAA7gAAAAe8AAAAOAAAAAAO4AAAAHvAAAADgAAAAADuAAAAB/wAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAAAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAAAAAAAA7jgAAAAAAAAAOAAAAAAO///////////////////v//////////////////7//////////////////+AAAAAAAAAAAAAAAAAAAA==" }
+  { ox: -406.4, oz: -3.4, cell: 0.25, nx: 52, nz: 28, floorY: -59.9, b64: "////////5////////n////98F+YAAGBnwQ5gAAYGfBDmAAAAZ8EOYAAAAHwQ5gAAAAfBDmAAAAB8EOYAAAAHwQ5gAAAGAADmAAAAYAAOY//AB///5n/8AH///mf/wAf//+AB/+AAAAAAH/4AAAAAAf/gAAAAAB9+AAAAAAH24AAAAAAf/gAAAAAB/+AAAABgAAAAAADmAAAAAAAOf//4A///5///gD///g+AAAAAPgD8AAAAA+A=" },
+  { ox: -412.1, oz: -3.4, cell: 0.25, nx: 83, nz: 28, floorY: -56.71, b64: "AAAAAAAAAAAAAB/////////////5/////////////6AAAOf8YADAAMA0AAAc/4wAGAAYBoAAAB/xgAMAAADQAAAD/jAAYAAAGgAAAH/GAAwAAANAAAAMGMABgAAAaAAAAf8YADAAAA0AAAA/4AAAAAABoAAAB/wAAAAAADQAAAD/gAAAAAAGgAAAf/wAAH/8ANAAAAAAAAAAAAAaAAAAAAAAAAAAA0AAAAAAAAAAAABoAAAAAB/H8AAADQAAAAAD+P4AAAGgAAAAAAAAwAAANAAAAAAAABgAAAaAAAAAAYADAAAA0AAAcAAwAGAAYBoAAA4ABgAMAAwDQAAB///////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAA" },
+  { ox: 385.6, oz: -18.4, cell: 0.25, nx: 116, nz: 148, floorY: -59.91, b64: "f//////////////////P//////////////////7//////////////////+4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA////+AA7gAAAAAAAAAAP////wAO4AAAAAAAAAADwDAAAADuAAAAAAAAAAA4AwAAAA7gAAAAAAAAAAOAMAAQAO4AAAAAAAAAADgDAAEADuAAAAAAAAAAA4AwABAA7gAAAAAAAAAAPAMAAQAO4AAAAAAAAAAD//AAcADuAAAAAAAAAAA4AQAHAA7gAAAAAAAAAAP/8ABwAO4AAAAAAAAAADwDAAcADuAAAAAAAAAAA8AwAHAA7gAAAAAAAAAAPAMABwAO4AAAAAAAAAADwAAAcADuAAAAAAAAAAA8AAAHAA7gAAAAAAAAAAPAAABwAO4AAAAAAAAAADwAAAcADuAAAAAAAAAAA8AwAHAA7gAAAAAAAAAAPAMABwAO4AAAAAAAAAADwDAAcADuAAAAAAAAAAA//wAHAA7gAAAAAAAAAAP/8ABwAO4AAAAAAAAAAD//AAAADuAAAAAAAAAAA+AwAAAADgAAAAAAAAAAPgMAAAAA4AAAAAAAAAAD4AAAAAAOAAAAAAAAAAA+AAAAAADgAAAAAAAAAAPgAAAAAA4AAAAAAAAAAD4AAAAAAOAAAAAAAAAAA+AwAAAADgAAAAAAAAAAP/8AAAAG4AAAAAAAAAAD//AAcADuAAAAAAAAAAA//wAHAA7gAAAAAAAAAAPAMABwAO4AAAAAAAAAADwDAAcADuAAAAAAAAAAA8AwAHAA7gAAAAAAAAAAPAAABwAO4AAAAAAAAAADwAAAcADuAAAAAAAAAAA8AAAHAA7gAAAAAAAAAAPAAABwAO4AAAAAAAAAADwD//4ADuAAAAAAAAAAA8AgAGAA7gAAAAAAAAAAPAIABgAO4AAAAAAAAAAD/+AAYADuAAAAAAAAAAA////+AA7gAAAAAAAAAAP////wAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO///////////////////v//////////////////5//////////////////+AAAAAAAAAAAAAAAAAAAA==" },
+  { ox: 385.6, oz: -18.4, cell: 0.25, nx: 116, nz: 148, floorY: -55.85, b64: "f//////////////////P//////////////////7//////////////////+4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAAAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAOAAAAAAO4AAAB//AAAADgAAAAADuAAAAaSwAAAA4AAAAAA7gAAAGgsAAAAOAAAAAAO4AAABv7AAAADgAAAAADuAAAAf/wAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADv///////////4AAAAAA7///////////+AAAAAAO4QIAAAAAAAADgAAAAADuAAAAAAAAAAAYAAAAAA7gAAAAAAAAAAAAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAGAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA////+AA7gAAAAAAAAAAP////wAO4AAAAAAAAAADwBAAAADuAAAAAAAAAAA4AQAAAA7gAAAAAAAAAAOAEAAAAO4AAAAAAAAAADgBAAAADuAAAAAAAAAAA4AwAAAA7gAAAAAAAAAAPAMAAAAO4AAAAAAAAAAD//AAcADuAAAAAAAAAAA4AQAHAA7gAAAAAAAAAAP//ABwAO4AAAAAAAAAADwDwAcADuAAAAAAAAAAA8A8AHAA7gAAAAAAAAAAPAMABwAO4AAAAAAAAAADwBAAcADuAAAAAAAAAAA8AQAHAA7gAAAAAAAAAAPAEABwAO4AAAAAAAAAADwBAAcADuAAAAAAAAAAA8AwAHAA7gAAAAAAAAAAPAPABwAO4AAAAB8AAAADwDwAcADuAAAAAfAAAAA//8AHAA7gAAAAPwAAAAP/8ABwAO4AAAAH0AAAADwDAAAADuAAAABfgAAAA8AwAAAA7gAAAAXwAAAAPAMAAAAO4AAAAD8AAAADwAAAAADuAAAAB/AADwA8AAAAAA7gAAAAPwAAAAPAAAAAAO4AAAAB8AAAADwAAAAADuAAAAAfAAAAA8AwAAAA7gAAAAHwAAAAPAMAAAAO4AAAAB8AAAADwDAAcADuAAAAAfAAAAA//8AHAA7gAAAAHwAAAAPAPABwAO4AAAAAQAAAADwDwAcADuAAAAAAAAAAA8AwAHAA7gAAAAAAAAAAPAEABwAO4AAAAAAAAAADwBAAcADuAAAAAAAAAAA8AQAHAA7gAAAAAAAAAAPAEABwAO4AAAAAAAAAADwDAAYADuAAAAAAAAAAA8AwAGAA7gAAAAAAAAAAPAMABgAO4AAAAAAAAAAD//AAYADuAAAAAAAAAAA////+AA7gAAAAAAAAAAP////wAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO/////+f/////gAAAAADv////+H/////4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAA/gAAAA4AAAAAA7gAAAAMcAAAAOAAAAAAO4AAAAHGAAAADgAAAAADuAAAAA/gAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAABgAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAAAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAYAAAAAA7hAAAAAAAAAAOAAAAAAO///////////////////v//////////////////5//////////////////+AAAAAAAAAAAAAAAAAAAA==" }
 ];
 var igridData = [];
 function decodeIGrids() {
@@ -488,8 +494,8 @@ function igridBlocked(gi, x, z) {
 /* Exemption : la bande entre le canapé et la cloison du salon mesure
    0,55 m réels (trop étroite pour la grille) ; dans cette boîte on garde
    les anciens colliders rectangulaires. gi 0 = grille maison RDC,
-   boîte monde (coque maison déportée) x[4996.1,4999.5], z[-0.05,2.05]. */
-var IGRID_EXEMPT = [{ gi: 0, x0: 4996.1, x1: 4999.5, z0: -0.05, z1: 2.05 }];
+   boîte monde (coque maison sous la ville) x[-403.9,-400.5], z[-0.05,2.05]. */
+var IGRID_EXEMPT = [{ gi: 0, x0: -403.9, x1: -400.5, z0: -0.05, z1: 2.05 }];
 function circleHitsInterior(x, z, r, py) {
   var gr = 0.16; // les cellules sont déjà dilatées de 0,20 m (≈ rayon du corps)
   var pts = [[0, 0], [gr, 0], [-gr, 0], [0, gr], [0, -gr], [gr * 0.71, gr * 0.71], [-gr * 0.71, gr * 0.71], [gr * 0.71, -gr * 0.71], [-gr * 0.71, -gr * 0.71]];
@@ -513,6 +519,7 @@ var S = {
   gauges: { faim: 100, soif: 100, energie: 100 },
   mode: 'foot',            // 'foot' | 'car'
   sitting: null,           // null | 'canape'
+  deskSit: false,          // action « bureau moderne » en cours (collider du bureau ignoré, comme le canapé)
   lying: false,
   busyAction: false,       // une action minutée est en cours
   inputLocked: false,      // séquences (ascenseur, voiture…)
@@ -614,7 +621,8 @@ var SRT2 = {
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
-  { key: 'studio',    label: 'Studio de la tour',  path: 'studio-interieur.glb',      size: 4276052 },
+  { key: 'studio',    label: 'Studio de la tour',  path: 'studio-interieur.glb',      size: 7995348 },
+  { key: 'bureau',    label: 'Bureau moderne',     path: 'bureau-moderne.glb',        size: 911340 },
   { key: 'perso',     label: 'Personnage',         path: 'personnage-naya-jeu.glb',   size: 4280968 },
   { key: 'sedan1',    label: 'Berline',            path: 'vehicules/sedan1.glb',      size: 312384 },
   { key: 'car2',      label: 'Voiture 2',          path: 'vehicules/car2.glb',        size: 378056 },
@@ -726,12 +734,13 @@ var sedan = null;
 var vehicles = {};            // key -> { group, heading }
 var studioNodes = {}, houseNodes = {};
 var studioGroup = null, houseGroup = null;
+var bureauGroup = null, bureauLoaded = false;   // bureau moderne de la coque maison
 var houseShellGroup = null;   // copie déportée de la maison (InteriorShell)
 var ceilings = [];            // { node, x0,x1,z0,z1 (monde) }
 var shellRoofNode = null;     // toit de la coque maison (masqué quand on est dedans)
 var slidingDoors = [];        // { node, axis, closed, open, cx, cz, radius, t, forCar }
 var RECTS = [];               // colliders { x0,x1,z0,z1,y0,y1,who }
-var SOFA_RECT = null, BED_RECT = null;
+var SOFA_RECT = null, BED_RECT = null, DESK_RECT = null;
 var SURFACES = [];            // sols { x0,x1,z0,z1,y }
 
 function addRect(x0, z0, x1, z1, y0, y1, who) {
@@ -761,44 +770,60 @@ function buildCollidersAndSurfaces() {
   addRect(tx1 - 0.4, TOWER.z + 1.15, tx1, tz1, 0, 30);
   // Note : l'entrée (gap de 2,3 m) est franchissable à pied ; la berline
   // (cercle de collision 1,7 m) ne passe pas — elle reste dehors.
-  /* ===== STUDIO : murs du bloc (coordonnées locales mesurées sur le GLB) ===== */
-  var Y2 = 6.9; // les murs couvrent RDC + étage (coque studio déportée)
-  sRect(-14.15, -18.15, -13.85, 18.15, 0, Y2);            // Mur_Ouest
-  sRect(13.85, -18.15, 14.15, -1.12, 0, Y2);              // Mur_Est (sud de l'entrée)
-  sRect(13.85, 1.12, 14.15, 18.15, 0, Y2);                // Mur_Est (nord de l'entrée)
-  sRect(-14.15, -18.15, 14.15, -17.85, 0, Y2);            // Mur_Nord
-  sRect(-14.15, 17.85, 14.15, 18.15, 0, Y2);              // Mur_Sud
-  sRect(3.35, -18.15, 3.65, -15.18, 0, Y2);               // Cloison_Hall
-  sRect(3.35, -14.02, 3.65, -6.58, 0, Y2);
-  sRect(3.35, -5.42, 3.65, 16.12, 0, Y2);
-  sRect(3.35, 17.28, 3.65, 18.15, 0, Y2);
-  sRect(-14.15, -11.33, 3.5, -10.97, 0, Y2);              // Cloison_Regie (+ vitre)
-  sRect(-14.15, 11.0, -6.18, 11.3, 0, Y2);                // Cloison_Bureau
-  sRect(-5.02, 11.0, 3.5, 11.3, 0, Y2);
-  /* Gaine d'ascenseur (x 11..13,85 ; z -16..-13,2), face ouest = portes (gap) */
-  sRect(10.95, -16.0, 11.25, -15.25, 0, Y2);
-  sRect(10.95, -13.95, 11.25, -13.2, 0, Y2);
-  sRect(11.0, -16.1, 13.85, -15.9, 0, Y2);
-  sRect(11.0, -13.3, 13.85, -13.1, 0, Y2);
-  sRect(13.8, -16.0, 14.0, -13.2, 0, Y2);
-  /* Mobilier (le studio, la régie et le bureau sont à l'ÉTAGE depuis la
-     restructuration ; seul le comptoir reste au RDC, dans le hall) */
-  sRect(-5.9, -1.88, -4.5, 1.88, 3.3, 5.5);               // Studio_PosteEmission (étage)
-  sRect(-6.96, -13.85, -4.04, -12.75, 3.3, 4.4);          // Studio_BureauMiller (étage)
-  sRect(-5.84, 14.18, -4.16, 15.02, 3.3, 4.4);            // Bureau_BureauPC (étage)
-  sRect(10.13, 3.5, 11.08, 6.5, 0, 1.2);                   // Hall_Comptoir (RDC)
-  /* Mobilier de TEST du hall (provisoire, voir addHallTestFurniture) */
-  sRect(4.76, 2.9, 5.55, 5.1, 0, 1.0);                    // banquette
-  sRect(6.25, 3.72, 7.15, 4.28, 0, 0.6);                  // table basse
-  sRect(4.6, 8.1, 5.4, 8.9, 0, 1.4);                      // plante 1
-  sRect(12.6, 5.4, 13.4, 6.2, 0, 1.4);                    // plante 2
-  sRect(-9.28, -2.65, -8.72, 2.65, 3.3, 6.4);             // Logo_Studio (panneau, étage)
-  /* Sols studio */
-  sSurf(-14.15, -18.15, 14.15, 18.15, STUDIO_FLOOR_RDC);
-  sSurf(-14.15, -18.15, 14.15, 18.15, STUDIO_FLOOR_ETAGE); // toit du bloc / niveau supérieur (filtré par hauteur du joueur)
+  /* ===== STUDIO v2 : murs du bloc (coordonnées locales mesurées sur le
+     GLB v2 ; rappel conversion : three.z = -blender.y). Le bloc v2 n'a
+     plus ni gaine séparée ni comptoir : l'ascenseur est aligné sur le
+     front central (cabine locale x[4,0 ; 6,15], y[-1,1 ; 1,1], portes à
+     x ≈ 6,20), dans la bande x[3,65 ; 10,37], y[-4,68 ; 6,67]. ===== */
+  var SY = SHELL_STUDIO_POS.y;                       // -60
+  var YR = [SY, SY + 4.0], YE = [SY + 4.0, SY + 7.6]; // bandes de hauteur RDC / étage (monde)
+  sRect(-14.15, -18.15, -13.85, 18.15, SY, SY + 7.6);             // Mur_Ouest (2 niveaux)
+  sRect(13.85, -18.15, 14.15, -1.12, YR[0], YR[1]);               // Mur_Est RDC (sud de l'entrée)
+  sRect(13.85, 1.12, 14.15, 18.15, YR[0], YR[1]);                 // Mur_Est RDC (nord de l'entrée)
+  sRect(13.85, -18.15, 14.15, 18.15, YE[0], YE[1]);               // Mur_Est_Etage (vitre fermée au centre)
+  sRect(-14.15, -18.15, 14.15, -17.85, SY, SY + 7.6);             // Mur_Nord (2 niveaux)
+  sRect(-14.15, 17.85, 14.15, 18.15, SY, SY + 7.6);               // Mur_Sud (2 niveaux)
+  /* Cloison_Hall au RDC : FERMÉE dans le modèle v2 (bouchons) — aucun
+     passage vers les pièces ouest au RDC, on ne circule que dans le hall. */
+  sRect(3.35, -18.15, 3.65, 18.15, YR[0], YR[1]);                 // Cloison_Hall (RDC)
+  /* Cloison_Hall_Etage : portes (three.z) studio [-10,58 ; -9,42],
+     régie [-15,18 ; -14,02], bureau [16,12 ; 17,28]. */
+  sRect(3.35, -18.15, 3.65, -15.18, YE[0], YE[1]);                // Cloison_Hall_Etage
+  sRect(3.35, -14.02, 3.65, -10.58, YE[0], YE[1]);
+  sRect(3.35, -9.42, 3.65, 16.12, YE[0], YE[1]);
+  sRect(3.35, 17.28, 3.65, 18.15, YE[0], YE[1]);
+  /* Bande ascenseur : mur est de la bande (x ≈ 10,37), ouverture
+     (three.z) [-1,12 ; 0,93] aux deux niveaux. */
+  sRect(10.22, -6.67, 10.52, -1.12, SY, SY + 7.6);
+  sRect(10.22, 0.93, 10.52, 4.68, SY, SY + 7.6);
+  /* Front central de l'ascenseur (x ≈ 6,45) : encadrement des portes de
+     la cabine, ouverture (three.z) [-0,65 ; 0,65] aux deux niveaux. Les
+     deux autres fronts du modèle sont décoratifs et fermés (grille). */
+  sRect(6.30, -6.65, 6.60, -0.65, SY, SY + 7.6);
+  sRect(6.30, 0.65, 6.60, 3.59, SY, SY + 7.6);
+  /* Cloisons régie / bureau : à l'ÉTAGE uniquement dans le modèle v2. */
+  sRect(-14.15, -11.33, 3.5, -10.97, YE[0], YE[1]);               // Cloison_Regie (+ vitre)
+  sRect(-14.15, 11.0, -6.18, 11.3, YE[0], YE[1]);                 // Cloison_Bureau (porte Salon)
+  sRect(-5.02, 11.0, 3.5, 11.3, YE[0], YE[1]);
+  /* Mobilier de l'ÉTAGE (centres v2 : poste (-5,20 ; 0), Miller
+     (-5,50 ; 13,30), bureau PC (-5,00 ; -14,60) en repère Blender). */
+  sRect(-5.9, -1.88, -4.5, 1.88, SY + 4.0, SY + 6.3);              // Studio_PosteEmission
+  sRect(-6.96, -13.85, -4.04, -12.75, SY + 4.0, SY + 5.1);        // Studio_BureauMiller
+  sRect(-5.84, 14.18, -4.16, 15.02, SY + 4.0, SY + 5.1);          // Bureau_BureauPC
+  sRect(-13.95, -2.6, -13.7, 2.6, SY + 4.0, SY + 7.0);            // Logo_Studio (contre le mur ouest en v2)
+  /* Sols studio v2. Marche de 4 cm : le sol de la bande ascenseur est à
+     0,00 local, celui du hall et des pièces à 0,04 — gérée par zone via
+     groundHeightAt (montée/descente de 4 cm, aucun saut visible). */
+  sSurf(-14.15, -18.15, 14.15, 18.15, STUDIO_FLOOR_RDC - 0.04);   // base = sol de la bande (0,00 + lift)
+  sSurf(-14.15, -18.15, 3.65, 18.15, STUDIO_FLOOR_RDC);           // pièces ouest RDC (0,04 + lift)
+  sSurf(10.37, -18.15, 14.15, 18.15, STUDIO_FLOOR_RDC);           // hall d'entrée (0,04 + lift)
+  sSurf(3.65, -18.15, 10.37, -6.67, STUDIO_FLOOR_RDC);            // bande, marge sud (0,04 + lift)
+  sSurf(3.65, 4.68, 10.37, 18.15, STUDIO_FLOOR_RDC);              // bande, marge nord (0,04 + lift)
+  sSurf(-14.15, -18.15, 14.15, 18.15, STUDIO_FLOOR_ETAGE);        // étage complet (4,10 + lift, filtré par hauteur)
 
   /* ===== MAISON : murs extérieurs (local mesuré), RDC puis étage ===== */
-  var levels = [[0, 3.2], [3.2, 6.6]];
+  var HY = SHELL_HOUSE_POS.y; // -60 : la coque maison est SOUS la ville
+  var levels = [[HY, HY + 3.2], [HY + 3.2, HY + 6.6]];
   levels.forEach(function (lv, li) {
     var gaps = li === 0 ? { sud: [[-1.05, 1.05]], est: [[0.35, 2.1]], ouest: [[0.35, 2.1]] }
                         : { sud: [], est: [[0.35, 2.1]], ouest: [[0.35, 2.1]] };
@@ -818,32 +843,32 @@ function buildCollidersAndSurfaces() {
     }
   });
   /* Mobilier maison (RDC) */
-  SOFA_RECT = hRect(-3.58, 0.6, -0.83, 1.8, 0, 1.2);      // Canape_Salon (ignoré quand on est assis dessus)
-  hRect(1.9, -2.74, 4.7, -1.3, 0, 1.05);                  // Bureau_Bois
-  hRect(-0.42, 6.27, 4.9, 9.11, 0, 1.0);                  // Piscine (pas de baignade à l'étape 1)
-  hRect(9.84, 2.44, 11.36, 3.96, 0, 1.8);                 // Fontaine_Jardin
-  hRect(-5.21, 3.31, -4.2, 3.79, 0, 0.75);                // Jardinières
-  hRect(4.19, 3.31, 5.2, 3.79, 0, 0.75);
-  hRect(4.84, 4.76, 5.85, 5.24, 0, 0.75);
+  SOFA_RECT = hRect(-3.58, 0.6, -0.83, 1.8, HY, HY + 1.2); // Canape_Salon (ignoré quand on est assis dessus)
+  DESK_RECT = hRect(1.89, -2.86, 4.71, -0.99, HY, HY + 1.05); // Bureau MODERNE (2,82 x 1,88 m, contre le mur nord — remplace Bureau_Bois, masqué dans la coque ; ignoré pendant l'action bureau)
+  hRect(-0.42, 6.27, 4.9, 9.11, HY, HY + 1.0);            // Piscine (pas de baignade à l'étape 1)
+  hRect(9.84, 2.44, 11.36, 3.96, HY, HY + 1.8);           // Fontaine_Jardin
+  hRect(-5.21, 3.31, -4.2, 3.79, HY, HY + 0.75);          // Jardinières
+  hRect(4.19, 3.31, 5.2, 3.79, HY, HY + 0.75);
+  hRect(4.84, 4.76, 5.85, 5.24, HY, HY + 0.75);
   /* Mobilier étage */
-  BED_RECT = hRect(-4.94, -2.81, -2.96, -0.29, 3.2, 4.3); // Lit_Double (ignoré quand on est couché dedans)
+  BED_RECT = hRect(-4.94, -2.81, -2.96, -0.29, HY + 3.2, HY + 4.3); // Lit_Double (ignoré quand on est couché dedans)
   /* Balcons / terrasses : garde-corps */
-  hRect(8.3, -2.98, 8.42, 2.98, 3.2, 4.4);                // balcon est, bord extérieur
-  hRect(6.01, -3.04, 8.36, -2.92, 3.2, 4.4); hRect(6.01, 2.92, 8.36, 3.04, 3.2, 4.4);
-  hRect(-11.9, -2.98, -11.78, 2.98, 3.2, 4.4);            // terrasse ouest, bord extérieur
-  hRect(-11.85, -3.04, -6.0, -2.92, 3.2, 4.4); hRect(-11.85, 2.92, -6.0, 3.04, 3.2, 4.4);
+  hRect(8.3, -2.98, 8.42, 2.98, HY + 3.2, HY + 4.4);      // balcon est, bord extérieur
+  hRect(6.01, -3.04, 8.36, -2.92, HY + 3.2, HY + 4.4); hRect(6.01, 2.92, 8.36, 3.04, HY + 3.2, HY + 4.4);
+  hRect(-11.9, -2.98, -11.78, 2.98, HY + 3.2, HY + 4.4);  // terrasse ouest, bord extérieur
+  hRect(-11.85, -3.04, -6.0, -2.92, HY + 3.2, HY + 4.4); hRect(-11.85, 2.92, -6.0, 3.04, HY + 3.2, HY + 4.4);
   /* Clôture du terrain (local z = -3,24 nord avec portail coulissant ; Fence03 ouest/sud/est) */
-  hRect(-18.64, -3.3, -11.76, -3.18, 0, 2.0);
-  hRect(-5.89, -3.3, 6.07, -3.18, 0, 2.0);
-  hRect(6.96, -3.3, 9.0, -3.18, 0, 2.0);
-  hRect(-18.71, -3.27, -18.59, 17.25, 0, 2.0);
-  hRect(-18.65, 17.19, 9.0, 17.31, 0, 2.0);
-  hRect(8.94, -3.27, 9.06, 17.25, 0, 2.0);
+  hRect(-18.64, -3.3, -11.76, -3.18, HY, HY + 2.0);
+  hRect(-5.89, -3.3, 6.07, -3.18, HY, HY + 2.0);
+  hRect(6.96, -3.3, 9.0, -3.18, HY, HY + 2.0);
+  hRect(-18.71, -3.27, -18.59, 17.25, HY, HY + 2.0);
+  hRect(-18.65, 17.19, 9.0, 17.31, HY, HY + 2.0);
+  hRect(8.94, -3.27, 9.06, 17.25, HY, HY + 2.0);
   /* Sols maison */
-  hSurf(-6.05, -2.98, 6.05, 2.98, 0.10);                  // RDC
-  hSurf(-5.84, -2.89, 5.82, 2.85, 3.29);                  // étage (Floor2)
-  hSurf(6.01, -2.98, 8.36, 2.98, 3.29);                   // balcon est
-  hSurf(-11.85, -2.98, -6.0, 2.98, 3.29);                 // terrasse ouest
+  hSurf(-6.05, -2.98, 6.05, 2.98, HOUSE_FLOOR_RDC);       // RDC
+  hSurf(-5.84, -2.89, 5.82, 2.85, HOUSE_FLOOR_ETAGE);     // étage (Floor2)
+  hSurf(6.01, -2.98, 8.36, 2.98, HOUSE_FLOOR_ETAGE);      // balcon est
+  hSurf(-11.85, -2.98, -6.0, 2.98, HOUSE_FLOOR_ETAGE);    // terrasse ouest
 
   /* ===== MAISON EN VILLE : décor extérieur uniquement =====
      La maison de la ville n'est plus pénétrable physiquement : périmètre
@@ -872,16 +897,17 @@ function buildCollidersAndSurfaces() {
    (on ne « monte » que de 0,55 m d'un coup : marches, rampe d'escalier). */
 var STAIR_RECT = { x0: HX(-0.92), x1: HX(0), z0: HZ(-1.97), z1: HZ(0.09) };
 function groundHeightAt(x, z, py) {
-  var g = 0;
+  var g = py < -20 ? -Infinity : 0; // sous la ville (coques) : pas de sol à 0
   for (var i = 0; i < SURFACES.length; i++) {
     var s = SURFACES[i];
     if (x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1 && s.y <= py + 0.55 && s.y > g) g = s.y;
   }
   if (x >= STAIR_RECT.x0 && x <= STAIR_RECT.x1 && z >= STAIR_RECT.z0 && z <= STAIR_RECT.z1) {
     var lz = z - SHELL_HOUSE_POS.z;
-    var ramp = 0.10 + clamp((0.09 - lz) / 2.06, 0, 1) * (3.29 - 0.10);
+    var ramp = HOUSE_FLOOR_RDC + clamp((0.09 - lz) / 2.06, 0, 1) * (HOUSE_FLOOR_ETAGE - HOUSE_FLOOR_RDC);
     if (ramp <= py + 0.55 && ramp > g) g = ramp;
   }
+  if (g === -Infinity) g = SHELL_HOUSE_POS.y; // repli coque : niveau du niveau dédié
   return g;
 }
 function circleHitsRects(x, z, r, py, who) {
@@ -890,6 +916,7 @@ function circleHitsRects(x, z, r, py, who) {
     if (rc.who !== 'both' && rc.who !== who) continue;
     if (py + 1.7 < rc.y0 || py > rc.y1) continue;   // le collider ne concerne pas cette hauteur
     if (S.sitting === 'canape' && rc === SOFA_RECT) continue;
+    if (S.deskSit && rc === DESK_RECT) continue;
     if (S.lying && rc === BED_RECT) continue;
     var nx = clamp(x, rc.x0, rc.x1), nz = clamp(z, rc.z0, rc.z1);
     var dx = x - nx, dz = z - nz;
@@ -959,16 +986,19 @@ function applyAsset(key, gltf) {
     if (houseNodes['Gate_LG']) {
       slidingDoors.push({ node: houseNodes['Gate_LG'], axis: 'x', closed: houseNodes['Gate_LG'].position.x, open: houseNodes['Gate_LG'].position.x - 5.6, cx: HOUSE_POS.x - 8.82, cz: HOUSE_POS.z - 3.17, radius: 4.2, t: 0, forCar: true });
     }
-    // COQUE MAISON déportée (+5000 m) : copie complète du modèle, mobilier
-    // compris (canapé, bureau, lit…). C'est ELLE qu'on visite : ses portes
-    // vitrées sud coulissent à l'approche, son toit se masque de l'intérieur.
+    // COQUE MAISON déportée SOUS la ville (y = -60 m) : copie complète du
+    // modèle, mobilier compris (canapé, lit…). C'est ELLE qu'on visite :
+    // ses portes vitrées sud coulissent à l'approche, son toit se masque
+    // de l'intérieur, et son ancien bureau en bois y est masqué au profit
+    // du bureau moderne (voir hideOldDesk).
     if (houseShellGroup) { scene.remove(houseShellGroup); }
     var shellSc = sc.clone(true);
     houseShellGroup = shellSc;
-    shellSc.position.set(SHELL_HOUSE_POS.x, 0, SHELL_HOUSE_POS.z);
+    shellSc.position.set(SHELL_HOUSE_POS.x, SHELL_HOUSE_POS.y, SHELL_HOUSE_POS.z);
     setShadow(shellSc, true, true);
     scene.add(shellSc);
     shellRoofNode = findNode(shellSc, 'Roof');
+    hideOldDesk();
     var gd1 = findNode(shellSc, 'Door_glasswall1'), gd2 = findNode(shellSc, 'Door_glasswall2');
     if (gd1 && gd2) {
       slidingDoors.push({ node: gd1, axis: 'x', closed: gd1.position.x, open: gd1.position.x + 0.95, cx: HX(0), cz: HZ(2.9), radius: 2.3, t: 0 });
@@ -977,14 +1007,15 @@ function applyAsset(key, gltf) {
   } else if (key === 'studio') {
     if (studioGroup) { scene.remove(studioGroup); }
     studioGroup = sc;
-    // COQUE STUDIO déportée (+10000 m) : le bloc n'est PLUS dans la tour —
-    // la tour en ville n'est qu'un décor extérieur avec son seuil.
-    sc.position.set(SHELL_STUDIO_POS.x, STUDIO_LIFT, SHELL_STUDIO_POS.z);
+    // COQUE STUDIO déportée SOUS la ville (y = -60 m) : le bloc n'est PLUS
+    // dans la tour — la tour en ville n'est qu'un décor extérieur avec
+    // son seuil. Bloc v2 : plus d'Ascenseur_Gaine ni de Hall_Comptoir.
+    sc.position.set(SHELL_STUDIO_POS.x, SHELL_STUDIO_POS.y + STUDIO_LIFT, SHELL_STUDIO_POS.z);
     setShadow(sc, true, true);
     scene.add(sc);
     ['Studio_PosteEmission', 'Studio_BureauMiller', 'Ascenseur_Cabine', 'Ascenseur_Porte_Gauche', 'Ascenseur_Porte_Droite',
-     'Ascenseur_Portes_Etage', 'Ascenseur_Boutons', 'Porte_Entree_Gauche', 'Porte_Entree_Droite', 'Porte_Studio',
-     'Porte_Regie', 'Porte_Bureau', 'Porte_Salon', 'Plafond_Studio', 'Plafond_Regie', 'Plafond_Bureau', 'Plafond_Hall',
+     'Ascenseur_Portes_Etage', 'Ascenseur_Boutons', 'Ascenseur_Boutons_Etage', 'Porte_Entree_Gauche', 'Porte_Entree_Droite', 'Porte_Studio',
+     'Porte_Regie', 'Porte_Bureau', 'Porte_Salon', 'Plafond_Studio', 'Plafond_Regie', 'Plafond_Bureau', 'Sol_Palier',
      'Studio_DisqueOr_01'].forEach(function (n) { studioNodes[n] = findNode(sc, n); });
     // Portes coulissantes automatiques (proximité)
     function sDoor(name, axis, delta, cx, cz, radius) {
@@ -994,7 +1025,7 @@ function applyAsset(key, gltf) {
     }
     sDoor('Porte_Entree_Gauche', 'z', 1.05, SX(14.1), SZ(0), 2.6);
     sDoor('Porte_Entree_Droite', 'z', -1.05, SX(14.1), SZ(0), 2.6);
-    sDoor('Porte_Studio', 'z', -1.2, SX(3.5), SZ(-6), 2.0);
+    sDoor('Porte_Studio', 'z', -1.2, SX(3.5), SZ(-10.0), 2.0);   // porte DÉPLACÉE en v2 (blender y 9,42..10,58)
     sDoor('Porte_Regie', 'z', -1.2, SX(3.5), SZ(-14.6), 2.0);
     sDoor('Porte_Bureau', 'z', -1.2, SX(3.5), SZ(16.7), 2.0);
     sDoor('Porte_Salon', 'x', -1.2, SX(-5.6), SZ(11.15), 2.0);
@@ -1003,15 +1034,43 @@ function applyAsset(key, gltf) {
       { node: studioNodes['Plafond_Studio'], x0: SX(-14.15), x1: SX(3.35), z0: SZ(-11.15), z1: SZ(11.15) },
       { node: studioNodes['Plafond_Regie'], x0: SX(-14.15), x1: SX(3.35), z0: SZ(-18.15), z1: SZ(-11.0) },
       { node: studioNodes['Plafond_Bureau'], x0: SX(-14.15), x1: SX(3.35), z0: SZ(11.0), z1: SZ(18.15) },
-      { node: studioNodes['Plafond_Hall'], x0: SX(3.35), x1: SX(14.15), z0: SZ(-18.15), z1: SZ(18.15) }
+      { node: studioNodes['Sol_Palier'], x0: SX(3.35), x1: SX(14.15), z0: SZ(-18.15), z1: SZ(18.15) }  // le palier fait plafond du hall en v2
     ];
-    addHallTestFurniture(sc);
     syncElevatorVisual(true);
+  } else if (key === 'bureau') {
+    // BUREAU MODERNE de la coque maison : posé dans la pièce bureau du RDC,
+    // contre le mur nord, à la place de l'ancien Bureau_Bois (masqué).
+    // Repère du GLB : sol à y = 0, dos (écrans) côté -z three une fois en
+    // place (three.z = -blender.y) ; groupe centré sur l'ancienne emprise
+    // (x local 3,26 ; dos à z local -2,86, contre le mur nord à -2,90).
+    bureauGroup = sc;
+    // PIÈGE du fichier : Metallic = 1,0 (artefact de conversion) -> rendu
+    // quasi noir dans three.js. On force metalness à 0,3 sur ses matériaux.
+    sc.traverse(function (o) {
+      if (!o.isMesh) return;
+      var ms = Array.isArray(o.material) ? o.material : [o.material];
+      ms.forEach(function (mt) { if (mt && typeof mt.metalness === 'number') mt.metalness = 0.3; });
+    });
+    setShadow(sc, true, true);
+    sc.position.set(HX(3.26), HOUSE_FLOOR_RDC, HZ(-1.84));
+    scene.add(sc);
+    bureauLoaded = true;
+    hideOldDesk();
   } else if (key === 'perso') {
     buildPlayer(gltf);
   } else if (VEHICLE_SPOTS[key]) {
     placeVehicle(key, sc);
   }
+}
+/* Masque l'ancien Bureau_Bois DANS LA COQUE maison uniquement (la maison
+   en ville reste un décor extérieur complet). Aucun siège séparé n'est
+   identifiable dans maison-joueur.glb : Bureau_Bois est un mesh unique.
+   N'agit que si le bureau moderne est bien chargé : sinon l'ancien bureau
+   reste en place plutôt qu'un trou dans la pièce. */
+function hideOldDesk() {
+  if (!bureauLoaded || !houseShellGroup) return;
+  var old = findNode(houseShellGroup, 'Bureau_Bois');
+  if (old) old.visible = false;
 }
 function placeVehicle(key, sc) {
   var spot = VEHICLE_SPOTS[key];
@@ -1028,37 +1087,6 @@ function placeVehicle(key, sc) {
   if (v.door) v.doorClosedY = v.door.rotation.y;
   vehicles[key] = v;
   if (key === 'sedan1') sedan = v;
-}
-/* Mobilier de TEST du hall de la coque studio (PROVISOIRE, en attendant la
-   vraie décoration choisie avec Naya) : une banquette, une table basse et
-   deux plantes, pour juger les volumes, la caméra et les déplacements.
-   Coordonnées LOCALES du bloc studio ; colliders assortis dans
-   buildCollidersAndSurfaces(). Le reste du mobilier vient du modèle :
-   poste d'antenne, régie Miller, bureau PC, mur de disques d'or. */
-function addHallTestFurniture(sc) {
-  var g = new THREE.Group();
-  var navy = new THREE.MeshLambertMaterial({ color: 0x1b2f6e });
-  var gold = new THREE.MeshLambertMaterial({ color: 0xc9973f });
-  var wood = new THREE.MeshLambertMaterial({ color: 0x7a5230 });
-  var leaf = new THREE.MeshLambertMaterial({ color: 0x3f7d3a });
-  function box(w, h, d, mat, x, y, z) {
-    var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-    m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m;
-  }
-  // Banquette contre la cloison du hall (assise + dossier + coussin)
-  box(0.7, 0.45, 2.2, navy, 5.2, 0.27, 4.0);
-  box(0.18, 0.8, 2.2, navy, 4.9, 0.44, 4.0);
-  box(0.62, 0.1, 2.05, gold, 5.22, 0.52, 4.0);
-  // Table basse devant la banquette
-  box(0.9, 0.3, 0.55, wood, 6.7, 0.19, 4.0);
-  // Deux plantes (pot + feuillage)
-  [[5.0, 8.5], [13.0, 5.8]].forEach(function (p) {
-    var pot = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.23, 0.5, 12), wood);
-    pot.position.set(p[0], 0.29, p[1]); pot.castShadow = true; g.add(pot);
-    var fol = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), leaf);
-    fol.position.set(p[0], 1.15, p[1]); fol.castShadow = true; g.add(fol);
-  });
-  sc.add(g);
 }
 /* Remplaçants si un GLB échoue : le jeu continue (jamais d'écran noir). */
 function applyFallback(key) {
@@ -1084,12 +1112,12 @@ function applyFallback(key) {
     hg.position.set(HOUSE_POS.x, 0, HOUSE_POS.z);
     scene.add(hg);
     var hgShell = hg.clone();
-    hgShell.position.set(SHELL_HOUSE_POS.x, 0, SHELL_HOUSE_POS.z);
+    hgShell.position.set(SHELL_HOUSE_POS.x, SHELL_HOUSE_POS.y, SHELL_HOUSE_POS.z);
     scene.add(hgShell);
   } else if (key === 'studio') {
     var wire = new THREE.Mesh(new THREE.BoxGeometry(28.3, 6.9, 36.3),
       new THREE.MeshBasicMaterial({ color: 0xf2b63c, wireframe: true }));
-    wire.position.set(SHELL_STUDIO_POS.x, 3.45 + STUDIO_LIFT, SHELL_STUDIO_POS.z);
+    wire.position.set(SHELL_STUDIO_POS.x, SHELL_STUDIO_POS.y + 3.45 + STUDIO_LIFT, SHELL_STUDIO_POS.z);
     scene.add(wire);
   } else if (key === 'perso') {
     buildPlayer(null);
@@ -1296,9 +1324,9 @@ var camPos = null;
    donc jamais un mur de la coque. Plafonds par grille : maison RDC 3,20 /
    maison étage 6,60 / hall 3,35 / étage studio 6,90. Bande caméra :
    sol + 0,4 m à plafond - 0,3 m. */
-var IGRID_CEIL = [3.20, 6.60, 3.35, 6.90];
+var IGRID_CEIL = [-56.80, -53.40, -56.10, -52.80]; // monde : local 3,20 / 6,60 / 3,90 (palier) / 7,20 (plafonds étage v2), coques à -60 m
 function interiorGridFor(zone, py) {
-  if (zone === 'maison') return py < 2 ? 0 : 1;
+  if (zone === 'maison') return py < SHELL_HOUSE_POS.y + 2 ? 0 : 1;
   if (zone === 'hall') return 2;
   if (zone === 'etage') return 3;
   return -1;
@@ -1365,12 +1393,26 @@ function clampCameraToGrid(gi, tx, tz, desired) {
   if (farPlain.dist >= 0.3) { desired.x = farPlain.x; desired.z = farPlain.z; return desired; }
   var home = nearestErodedFree(gi, tx, tz);
   if (home) { desired.x = home.x; desired.z = home.z; }
+  /* Distance caméra-personnage MINIMALE garantie en intérieur : si la
+     contrainte de grille a ramené la caméra à moins d'1,05 m du
+     personnage (pièce étroite, retour d'action…), on la recule le long
+     de sa direction jusqu'à 1,05 m mini si l'espace libre le permet —
+     la caméra ne finit jamais dans la tête du personnage. */
+  var cdx = desired.x - tx, cdz = desired.z - tz, cd = Math.hypot(cdx, cdz);
+  if (cd < 1.05) {
+    var ux = cd > 0.01 ? cdx / cd : 0, uz = cd > 0.01 ? cdz / cd : 1;
+    var farMin = farthestFreeOnSegment(gi, tx, tz, tx + ux * 2.35, tz + uz * 2.35, false);
+    if (farMin.dist >= 1.05) {
+      var dd = Math.min(farMin.dist, 2.35);
+      desired.x = tx + ux * dd; desired.z = tz + uz * dd;
+    }
+  }
   return desired;
 }
 function playerZone() {
   if (!player) return 'out';
   if (S.isInside === 'maison') return 'maison';
-  if (S.isInside === 'studio') return player.position.y > 2.6 ? 'etage' : 'hall';
+  if (S.isInside === 'studio') return player.position.y > SHELL_STUDIO_POS.y + 2.6 ? 'etage' : 'hall';
   return 'out';
 }
 function updateCamera(dt) {
@@ -1388,19 +1430,19 @@ function updateCamera(dt) {
   var fx = Math.sin(camYaw), fz = Math.cos(camYaw);
   var ty = target.y + (inCar ? 1.1 : (indoor ? 1.45 : 1.65));
   var desired = new THREE.Vector3(target.x - fx * dist, target.y + hh, target.z - fz * dist);
-  if (desired.y < 0.55) desired.y = 0.55;
+  if (!indoor && desired.y < 0.55) desired.y = 0.55;
   // En intérieur, la caméra reste DANS la pièce de la coque : pré-contrainte
   // par la boîte de la coque, puis contrainte FINE par sa grille intérieure.
   var camGi = indoor && !inCar ? interiorGridFor(zone, target.y) : -1;
   if (zone === 'hall' || zone === 'etage') {
     desired.x = clamp(desired.x, SX(-13.9), SX(13.9));
     desired.z = clamp(desired.z, SZ(-17.9), SZ(17.9));
-    desired.y = clamp(desired.y, 0.35, 6.55);
+    desired.y = clamp(desired.y, SHELL_STUDIO_POS.y + 0.35, SHELL_STUDIO_POS.y + 7.55);
   } else if (zone === 'maison') {
     desired.x = clamp(desired.x, HX(-5.95), HX(5.95));
     desired.z = clamp(desired.z, HZ(-2.9), HZ(2.9));
-    if (player.position.y < 2) desired.y = Math.min(desired.y, 3.05);
-    else desired.y = clamp(desired.y, 3.45, 6.25);
+    if (player.position.y < SHELL_HOUSE_POS.y + 2) desired.y = Math.min(desired.y, SHELL_HOUSE_POS.y + 3.05);
+    else desired.y = clamp(desired.y, SHELL_HOUSE_POS.y + 3.45, SHELL_HOUSE_POS.y + 6.25);
   }
   if (camGi >= 0) clampCameraToGrid(camGi, target.x, target.z, desired);
   if (!camPos) camPos = desired.clone();
@@ -1468,14 +1510,34 @@ function timedPose(x, z, heading, clip, dur, onDone) {
 /* ---------- Interactions de l'étape 1 ---------- */
 function defineInteractables() {
   SRT2.registerInteractable({
-    id: 'bureau-maison', radius: 2.1,
-    pos: function () { return { x: HX(3.3), z: HZ(-1.0) }; },
-    available: function () { return S.mode === 'foot' && !S.lying && !S.sitting && player.position.y < 2; },
+    id: 'bureau-maison', radius: 3.0,
+    pos: function () { return { x: HX(3.76), z: HZ(-2.30) }; },   // chaise du bureau moderne
+    available: function () { return S.mode === 'foot' && !S.lying && !S.sitting && !S.deskSit && player.position.y < SHELL_HOUSE_POS.y + 2; },
     label: function () { return cdLeft('bureau-maison') ? 'Bureau — repos ' + cdLeft('bureau-maison') + ' s' : 'Travailler au bureau'; },
     sub: function () { return '+10 $'; },
     disabled: function () { return cdLeft('bureau-maison') > 0; },
     action: function () {
-      timedPose(HX(3.3), HZ(-0.88), Math.PI, 'type', 3.5, function () {
+      /* Patron « canapé » : le temps de l'action, le collider de l'ensemble
+         bureau est ignoré (S.deskSit) pour laisser le personnage approcher
+         la chaise ; il se place face aux écrans, juste devant le plateau
+         (le centre de la chaise est sous le plateau du bureau en L). */
+      if (S.deskSit) return;
+      S.inputLocked = true; S.deskSit = true;
+      walkTo(HX(3.76), HZ(-0.70), 3.2).then(function () {   // d'abord le long du bureau, côté sud
+        return walkTo(HX(3.76), HZ(-1.45), 3.2);            // puis montée devant la chaise
+      }).then(function () {
+        playerHeading = Math.PI;   // face au mur nord et aux écrans
+        player.rotation.y = playerHeading;
+        camPos = null; // recadrage instantané devant le bureau
+        playClip('type');
+        S.busyAction = true;
+        return wait(3.5);
+      }).then(function () {
+        playClip('idle');
+        S.deskSit = false;
+        player.position.set(HX(2.6), HOUSE_FLOOR_RDC, HZ(-1.15));   // recul devant le bureau
+        camPos = null;
+        S.busyAction = false; S.inputLocked = false;
         SRT2.addMoney(10); setCd('bureau-maison', 30); toast('Travail terminé : +10 $');
       });
     }
@@ -1483,20 +1545,22 @@ function defineInteractables() {
   SRT2.registerInteractable({
     id: 'canape', radius: 2.2,
     pos: function () { return { x: HX(-2.2), z: HZ(0.7) }; },
-    available: function () { return S.mode === 'foot' && !S.lying && (S.sitting === 'canape' || player.position.y < 2); },
+    available: function () { return S.mode === 'foot' && !S.lying && (S.sitting === 'canape' || player.position.y < SHELL_HOUSE_POS.y + 2); },
     label: function () { return S.sitting === 'canape' ? 'Se lever' : "S'asseoir sur le canapé"; },
     sub: function () { return S.sitting === 'canape' ? '' : 'Détente'; },
     action: function () {
       if (S.sitting === 'canape') {
         S.sitting = null;
-        player.position.set(HX(-2.2), 0.10, HZ(0.05));
+        player.position.set(HX(-2.2), HOUSE_FLOOR_RDC, HZ(0.05));
         playerHeading = Math.PI;
+        camPos = null; // retour d'action : la caméra se recadre d'un coup, jamais dans la tête
         playClip('idle');
         return;
       }
       S.inputLocked = true;
       walkTo(HX(-2.2), HZ(0.1), 3.2).then(function () {
-        player.position.set(HX(-2.2), 0.10, HZ(1.12));
+        player.position.set(HX(-2.2), HOUSE_FLOOR_RDC, HZ(1.12));
+        camPos = null; // assis : recadrage instantané derrière le personnage
         playerHeading = Math.PI;   // dos au dossier (côté mur vitré), face au salon
         player.rotation.y = playerHeading;
         S.sitting = 'canape';
@@ -1508,14 +1572,15 @@ function defineInteractables() {
   SRT2.registerInteractable({
     id: 'lit', radius: 2.4,
     pos: function () { return { x: HX(-3.95), z: HZ(-1.55) }; },
-    available: function () { return S.mode === 'foot' && !S.sitting && (S.lying || player.position.y > 2.4); },
+    available: function () { return S.mode === 'foot' && !S.sitting && (S.lying || player.position.y > SHELL_HOUSE_POS.y + 2.4); },
     label: function () { return S.lying ? 'Se réveiller' : 'Se coucher dans le lit'; },
     sub: function () { return S.lying ? '' : 'Restaure l\'énergie'; },
     action: function () {
       if (S.lying) {
         S.lying = false;
-        player.position.set(HX(-2.45), 3.29, HZ(-1.55));
+        player.position.set(HX(-2.45), HOUSE_FLOOR_ETAGE, HZ(-1.55));
         playerHeading = Math.PI / 2;
+        camPos = null; // réveil : recadrage instantané
         playClip('idle');
         toast('Énergie : ' + Math.round(S.gauges.energie) + ' %');
         return;
@@ -1524,7 +1589,8 @@ function defineInteractables() {
       walkTo(HX(-2.45), HZ(-1.55), 3.2).then(function () {
         // Lit de 2,51 m de long (axe Z local), matelas à y ≈ 3,82 : le corps
         // (2,10 m) repose SUR le matelas, centré, aligné à la longueur du lit.
-        player.position.set(HX(-3.95), 3.82, HZ(-1.55));
+        player.position.set(HX(-3.95), SHELL_HOUSE_POS.y + 3.82, HZ(-1.55));
+        camPos = null; // couché : recadrage instantané
         playerHeading = Math.PI;
         player.rotation.y = playerHeading;
         S.lying = true;
@@ -1536,13 +1602,13 @@ function defineInteractables() {
   });
   SRT2.registerInteractable({
     id: 'poste-emission', radius: 2.3,
-    pos: function () { return { x: SX(-6.7), z: SZ(-0.9) }; },
-    available: function () { return S.mode === 'foot' && !S.lying && !S.sitting && player.position.y > 2.6; },
+    pos: function () { return { x: SX(-5.2), z: SZ(0) }; },   // centre v2 du poste d'antenne
+    available: function () { return S.mode === 'foot' && !S.lying && !S.sitting && player.position.y > SHELL_STUDIO_POS.y + 2.6; },
     label: function () { return cdLeft('poste-emission') ? 'Micro — repos ' + cdLeft('poste-emission') + ' s' : 'Émettre au micro'; },
     sub: function () { return '+20 $ · +30 auditeurs'; },
     disabled: function () { return cdLeft('poste-emission') > 0; },
     action: function () {
-      timedPose(SX(-6.7), SZ(-0.9), Math.PI / 2, 'talk', 4, function () {
+      timedPose(SX(-6.7), SZ(0), Math.PI / 2, 'talk', 4, function () {
         SRT2.addMoney(20); SRT2.addListeners(30); setCd('poste-emission', 20);
         if (!S.firstEmit) {
           S.firstEmit = true;
@@ -1555,8 +1621,8 @@ function defineInteractables() {
   });
   SRT2.registerInteractable({
     id: 'regie-miller', radius: 2.3,
-    pos: function () { return { x: SX(-5.5), z: SZ(-12.15) }; },
-    available: function () { return S.mode === 'foot' && !S.lying && !S.sitting && player.position.y > 2.6; },
+    pos: function () { return { x: SX(-5.5), z: SZ(-13.3) }; },   // centre v2 du bureau Miller
+    available: function () { return S.mode === 'foot' && !S.lying && !S.sitting && player.position.y > SHELL_STUDIO_POS.y + 2.6; },
     label: function () { return cdLeft('regie-miller') ? 'Régie — repos ' + cdLeft('regie-miller') + ' s' : 'Travailler en régie (Miller)'; },
     sub: function () { return '+15 $'; },
     disabled: function () { return cdLeft('regie-miller') > 0; },
@@ -1638,10 +1704,18 @@ function updateTransitions() {
   if (act.type === 'enter') enterBuilding(entry); else exitBuilding(entry);
 }
 
-/* ---------- Ascenseur (spécification exacte) ----------
+/* ---------- Ascenseur v2 (spécification exacte) ----------
    Devant l'ascenseur : choix « Monter à l'étage supérieur » / « Descendre ».
    Les deux panneaux s'ouvrent, la cabine transporte le joueur, les portes
-   se referment. Dessert le RDC (y 0,09) et l'étage (y 3,40). */
+   se referment. Bloc v2 : cabine alignée sur le front central (centre
+   local (5,075 ; 0), ouverte vers +X, portes à x ≈ 6,20 — Gauche coulisse
+   vers -Y Blender soit +z three, Droite vers +Y soit -z) ; portes
+   d'étage = objet unique Ascenseur_Portes_Etage ; boutons d'appel aux
+   DEUX niveaux (Ascenseur_Boutons au RDC, Ascenseur_Boutons_Etage à
+   l'étage, même XY local (6,74 ; -1,90)) : la zone d'interaction devant
+   le front couvre les deux. Course : RDC (monde -59,91) -> étage
+   (monde -55,85), soit +4,06 m. Les deux autres fronts du modèle sont
+   décoratifs et fermés. */
 var elevBusy = false;
 var elevRefs = null; // { cab, dL, dR, dE, cabY, dLY, dRY, dLZ, dRZ, dEZ }
 function collectElevRefs() {
@@ -1656,7 +1730,7 @@ function collectElevRefs() {
     dEZ: dE ? dE.position.z : 0
   };
 }
-var ELEV_DELTA = STUDIO_FLOOR_ETAGE - STUDIO_FLOOR_RDC; // 3,31
+var ELEV_DELTA = STUDIO_FLOOR_ETAGE - STUDIO_FLOOR_RDC; // 4,06 (v2)
 function syncElevatorVisual(instant) {
   if (!studioNodes['Ascenseur_Cabine']) return;
   if (!elevRefs) collectElevRefs();
@@ -1689,8 +1763,8 @@ function rideElevator(toLevel) {
   elevBusy = true;
   S.inputLocked = true;
   playClip('idle');
-  var cabC = { x: SX(12.43), z: SZ(-14.6) };
-  var front = { x: SX(10.3), z: SZ(-14.6) };
+  var cabC = { x: SX(5.075), z: SZ(0) };    // centre de la cabine v2
+  var front = { x: SX(7.05), z: SZ(0) };    // devant les portes, côté boutons
   var fromY = toLevel === 1 ? STUDIO_FLOOR_RDC : STUDIO_FLOOR_ETAGE;
   var toY = toLevel === 1 ? STUDIO_FLOOR_ETAGE : STUDIO_FLOOR_RDC;
   var seq;
@@ -1743,10 +1817,10 @@ function rideCabine(fromY, toY) {
 }
 function inElevatorZone() {
   if (!player || S.mode !== 'foot') return false;
-  var dx = player.position.x - SX(10.3), dz = player.position.z - SZ(-14.6);
+  var dx = player.position.x - SX(7.05), dz = player.position.z - SZ(0);
   if (dx * dx + dz * dz > 2.1 * 2.1) return false;
-  if (S.elevLevel === 0 && player.position.y < 2) return true;
-  if (S.elevLevel === 1 && player.position.y > 2.6) return true;
+  if (S.elevLevel === 0 && player.position.y < SHELL_STUDIO_POS.y + 2) return true;
+  if (S.elevLevel === 1 && player.position.y > SHELL_STUDIO_POS.y + 2.6) return true;
   return false;
 }
 /* ---------- Conduite (berline sedan1) ---------- */
@@ -1892,7 +1966,7 @@ var GUIDE_STEPS = [
 ];
 var GUIDE_DONE_TEXTS = [
   'Te voilà chez toi ! Le bureau rapporte de l\'argent, le canapé détend, et le lit à l\'étage recharge ton énergie.',
-  'Bienvenue dans le hall de Shade Radio ! L\'ascenseur est au fond du hall, près du comptoir d\'accueil.',
+  'Bienvenue dans le hall de Shade Radio ! L\'ascenseur est au fond du hall, face à toi.',
   'Te voilà au studio, à l\'étage ! Le poste d\'antenne est dans la grande pièce, derrière la porte.',
   'Parfait, tu es au poste d\'antenne ! Émet régulièrement pour gagner de l\'argent et des auditeurs.'
 ];
@@ -2007,24 +2081,24 @@ function buildGuidePath() {
   leg(P.x, P.z, P.y);
   var step = S.guideStep;
   if (step === 0) {
-    if (S.isInside === 'maison') { leg(HX(-2.2), HZ(0.7), 0.1); }
+    if (S.isInside === 'maison') { leg(HX(-2.2), HZ(0.7), HOUSE_FLOOR_RDC); }
     else if (S.isInside === 'studio') { leg(SX(13.0), SZ(0), STUDIO_FLOOR_RDC); }  // vers la sortie de la coque studio
     else { doorLeg(maisonE); }
   } else if (step === 1) {
-    if (S.isInside === 'maison') { leg(HX(0), HZ(1.6), 0.1); }              // vers la porte vitrée (sortie)
-    else if (S.isInside === 'studio') { leg(SX(10.3), SZ(-14.6), STUDIO_FLOOR_RDC); }
+    if (S.isInside === 'maison') { leg(HX(0), HZ(1.6), HOUSE_FLOOR_RDC); }   // vers la porte vitrée (sortie)
+    else if (S.isInside === 'studio') { leg(SX(7.05), SZ(0), STUDIO_FLOOR_RDC); }
     else { doorLeg(studioE); }
   } else if (step === 2) {
-    if (S.isInside === 'studio') { leg(SX(10.3), SZ(-14.6), STUDIO_FLOOR_RDC); }
-    else if (S.isInside === 'maison') { leg(HX(0), HZ(1.6), 0.1); }
+    if (S.isInside === 'studio') { leg(SX(7.05), SZ(0), STUDIO_FLOOR_RDC); }
+    else if (S.isInside === 'maison') { leg(HX(0), HZ(1.6), HOUSE_FLOOR_RDC); }
     else { doorLeg(studioE); }
   } else if (step === 3) {
     if (S.isInside === 'studio') {
-      if (player.position.y < 2.6) leg(SX(10.3), SZ(-14.6), STUDIO_FLOOR_RDC);
-      leg(SX(3.5), SZ(-6), STUDIO_FLOOR_ETAGE);
-      leg(SX(-6.7), SZ(-0.9), STUDIO_FLOOR_ETAGE);
+      if (player.position.y < SHELL_STUDIO_POS.y + 2.6) leg(SX(7.05), SZ(0), STUDIO_FLOOR_RDC);
+      leg(SX(3.5), SZ(-10.0), STUDIO_FLOOR_ETAGE);
+      leg(SX(-5.2), SZ(0), STUDIO_FLOOR_ETAGE);
     }
-    else if (S.isInside === 'maison') { leg(HX(0), HZ(1.6), 0.1); }
+    else if (S.isInside === 'maison') { leg(HX(0), HZ(1.6), HOUSE_FLOOR_RDC); }
     else { doorLeg(studioE); }
   }
   guidePath = pts;
@@ -2071,7 +2145,7 @@ function updateGuide(dt) {
   if (step === 0 && S.isInside === 'maison') done = true;
   else if (step === 1 && S.isInside === 'studio') done = true;
   else if (step === 2 && S.isInside === 'studio' && S.elevLevel === 1) done = true;
-  else if (step === 3 && S.isInside === 'studio' && Math.hypot(player.position.x - SX(-6.7), player.position.z - SZ(-0.9)) < 2.4) done = true;
+  else if (step === 3 && S.isInside === 'studio' && Math.hypot(player.position.x - SX(-5.2), player.position.z - SZ(0)) < 2.4) done = true;
   if (done) {
     toast(GUIDE_DONE_TEXTS[step], 5600);
     S.guideStep++;
@@ -2204,7 +2278,7 @@ function initScene() {
   scene.add(sunLight);
   scene.add(sunLight.target);
 
-  /* Éclairage propre aux coques intérieures déportées : chaque coque a ses
+  /* Éclairage propre aux coques intérieures SOUS la ville : chaque coque a ses
      lumières chaudes pour des pièces bien lisibles (le ciel de la scène
      reste visible par les fenêtres). */
   function shellLight(x, y, z, intensity, dist) {
@@ -2212,13 +2286,14 @@ function initScene() {
     pl.position.set(x, y, z);
     scene.add(pl);
   }
-  shellLight(SHELL_HOUSE_POS.x, 2.7, SHELL_HOUSE_POS.z, 0.85, 17);            // salon maison
-  shellLight(SHELL_HOUSE_POS.x + 3.2, 2.6, SHELL_HOUSE_POS.z - 1, 0.55, 12);  // bureau maison
-  shellLight(SHELL_HOUSE_POS.x - 3, 5.9, SHELL_HOUSE_POS.z - 1, 0.7, 15);     // étage maison
-  shellLight(SHELL_STUDIO_POS.x + 8, 2.9, SHELL_STUDIO_POS.z - 2, 0.8, 20);   // hall
-  shellLight(SHELL_STUDIO_POS.x - 5, 6.3, SHELL_STUDIO_POS.z, 0.85, 22);      // studio (étage)
-  shellLight(SHELL_STUDIO_POS.x - 6, 6.3, SHELL_STUDIO_POS.z - 14, 0.7, 16);  // régie
-  shellLight(SHELL_STUDIO_POS.x - 5, 6.3, SHELL_STUDIO_POS.z + 14, 0.6, 16);  // bureau étage
+  shellLight(SHELL_HOUSE_POS.x, SHELL_HOUSE_POS.y + 2.7, SHELL_HOUSE_POS.z, 0.85, 17);            // salon maison
+  shellLight(SHELL_HOUSE_POS.x + 3.2, SHELL_HOUSE_POS.y + 2.6, SHELL_HOUSE_POS.z - 1, 0.55, 12);  // bureau maison
+  shellLight(SHELL_HOUSE_POS.x - 3, SHELL_HOUSE_POS.y + 5.9, SHELL_HOUSE_POS.z - 1, 0.7, 15);     // étage maison
+  shellLight(SHELL_STUDIO_POS.x + 7.5, SHELL_STUDIO_POS.y + 2.9, SHELL_STUDIO_POS.z - 1, 0.8, 20);   // hall RDC (bande ascenseur)
+  shellLight(SHELL_STUDIO_POS.x + 7.5, SHELL_STUDIO_POS.y + 6.9, SHELL_STUDIO_POS.z - 1, 0.7, 18);   // palier (étage)
+  shellLight(SHELL_STUDIO_POS.x - 5, SHELL_STUDIO_POS.y + 7.0, SHELL_STUDIO_POS.z, 0.85, 22);      // studio (étage)
+  shellLight(SHELL_STUDIO_POS.x - 6, SHELL_STUDIO_POS.y + 7.0, SHELL_STUDIO_POS.z - 14, 0.7, 16);  // régie
+  shellLight(SHELL_STUDIO_POS.x - 5, SHELL_STUDIO_POS.y + 7.0, SHELL_STUDIO_POS.z + 14, 0.6, 16);  // bureau étage
 
   window.addEventListener('resize', function () {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -2264,6 +2339,7 @@ function startGame() {
       if (player && !inShell) {
         player.position.set(ent0.shell.x + ent0.spawn.lx, ent0.spawn.y, ent0.shell.z + ent0.spawn.lz);
         playerHeading = ent0.spawn.h; camYaw = playerHeading;
+        if (save.isInside === 'studio') S.elevLevel = 0; // respawn au RDC : la cabine y est aussi
       }
       S.doorCooldownUntil = Date.now() + 1000;
     }
@@ -2275,14 +2351,14 @@ function startGame() {
     if (S.firstEmit) SRT2.setObjective('<b>Objectif :</b> fais grandir Shade Radio — émet au studio, travaille, reviens souvent');
   }
   /* Crochets de test (invisibles dans l'interface) : ?goto=maison|hall|studio|regie
-     téléporte le personnage dans les COQUES déportées après le chargement
+     téléporte le personnage dans les COQUES sous la ville après le chargement
      pour vérifier les intérieurs (isInside positionné en conséquence). */
   if (gotoName && player) {
     var GP = {
-      maison: { x: HX(-2.2), y: 0.10, z: HZ(0.6), h: Math.PI, elev: null, inside: 'maison' },
-      hall:   { x: SX(8.8),  y: STUDIO_FLOOR_RDC,   z: SZ(-2),    h: Math.PI, elev: 0, inside: 'studio' },
+      maison: { x: HX(-2.2), y: HOUSE_FLOOR_RDC, z: HZ(0.6), h: Math.PI, elev: null, inside: 'maison' },
+      hall:   { x: SX(10.8), y: STUDIO_FLOOR_RDC,   z: SZ(0.8),    h: Math.PI, elev: 0, inside: 'studio' },
       studio: { x: SX(-5.2), y: STUDIO_FLOOR_ETAGE, z: SZ(2.6),   h: Math.PI, elev: 1, inside: 'studio' },
-      regie:  { x: SX(-5.5), y: STUDIO_FLOOR_ETAGE, z: SZ(-10.4), h: Math.PI, elev: 1, inside: 'studio' }
+      regie:  { x: SX(-5.5), y: STUDIO_FLOOR_ETAGE, z: SZ(-12.15), h: Math.PI, elev: 1, inside: 'studio' }
     }[gotoName];
     if (GP) {
       player.position.set(GP.x, GP.y, GP.z);
