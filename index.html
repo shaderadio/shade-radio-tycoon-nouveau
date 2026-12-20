@@ -1361,9 +1361,12 @@ function updatePlayer(dt) {
    géométrie de ville autour — la caméra ne peut rencontrer ni la façade
    de la tour ni un mur de la ville.
    - ExteriorRig (ville) : derrière le personnage, 3 zooms.
-   - InteriorRig (coques uniquement) : 3e personne RAPPROCHÉE (2,35 m,
-     plus basse), contenue dans l'espace libre réel de la coque par les
-     grilles intérieures ; toit de la coque maison masqué de l'intérieur. */
+   - InteriorRig (coques uniquement) : 3e personne contenue dans l'espace
+     libre réel de la coque par les grilles intérieures ; distance selon
+     le zoom (camDist × 0,95/1,25/1,55), SNAP explicite ≥ 2,6 m à chaque
+     arrivée et séparation minimale garantie à chaque frame (bloc
+     « SNAP d'arrivée + séparation garantie » plus bas) ; toit de la
+     coque maison masqué de l'intérieur. */
 var camYaw = PLAYER_START.h;
 var ZOOMS = [{ d: 6.5, h: 3.1 }, { d: 10.5, h: 4.6 }, { d: 16, h: 7.2 }];
 var camPos = null;
@@ -1432,7 +1435,8 @@ function farthestFreeOnSegment(gi, x0, z0, x1, z1, eroded) {
 /* Contraint la position visée de la caméra à l'espace libre réel :
    XZ ramené à la cellule libre érodée la plus proche, hauteur dans la
    bande de l'étage, puis point libre le plus éloigné sur personnage->caméra. */
-function clampCameraToGrid(gi, tx, tz, desired) {
+function clampCameraToGrid(gi, tx, tz, desired, wantDist) {
+  if (!wantDist) wantDist = 2.35;
   var g = IGRIDS[gi]; if (!g) return desired;
   desired.y = clamp(desired.y, g.floorY + 0.4, IGRID_CEIL[gi] - 0.3);
   var nf = nearestErodedFree(gi, desired.x, desired.z);
@@ -1468,21 +1472,21 @@ function clampCameraToGrid(gi, tx, tz, desired) {
      sud de la maison…), reculer dans l'axe est impossible — on cherche
      AUTOUR du personnage (par pas de ~29°, jusqu'au demi-tour) la
      direction la plus dégagée et on y place la caméra, jusqu'à la
-     distance intérieure normale de 2,35 m. La caméra ne reste donc
+     distance intérieure visée (wantDist, selon le zoom). La caméra ne reste donc
      jamais collée dans la tête faute de place dans l'axe, à AUCUN spawn
      intérieur (portes, ?goto, ascenseur, retours d'action). */
-  if (bd < 2.0) {
+  if (bd < wantDist - 0.35) {
     var baseAng = Math.atan2(desired.x - ox, desired.z - oz);
     if (bd > 0.01 && best) baseAng = Math.atan2(best.x - ox, best.z - oz);
     var OFFS = [0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.0, -2.0, 2.5, -2.5, Math.PI];
     for (var oi = 0; oi < OFFS.length; oi++) {
       var a = baseAng + OFFS[oi];
-      var fd = farthestFreeOnSegment(gi, ox, oz, ox + Math.sin(a) * 3.6, oz + Math.cos(a) * 3.6, true);
+      var fd = farthestFreeOnSegment(gi, ox, oz, ox + Math.sin(a) * (wantDist + 1.2), oz + Math.cos(a) * (wantDist + 1.2), true);
       var pd = Math.hypot(fd.x - tx, fd.z - tz);
       if (pd > bd + 0.05) {
         bd = pd;
         best = { x: fd.x, z: fd.z };
-        if (bd >= 2.3) break;
+        if (bd >= wantDist - 0.05) break;
       }
     }
     /* 2e passe, segments « plain » (sans érosion) : dans les poches très
@@ -1491,10 +1495,10 @@ function clampCameraToGrid(gi, tx, tz, desired) {
        plain — le même critère que le garde-fou caméra d'updateCamera —
        puis on recale le point sur la cellule érodée la plus proche, en
        vérifiant que le segment origine -> point reste libre. */
-    if (bd < 2.0) {
+    if (bd < wantDist - 0.35) {
       for (var pj = 0; pj < OFFS.length; pj++) {
         var a2 = baseAng + OFFS[pj];
-        var fp = farthestFreeOnSegment(gi, ox, oz, ox + Math.sin(a2) * 3.6, oz + Math.cos(a2) * 3.6, false);
+        var fp = farthestFreeOnSegment(gi, ox, oz, ox + Math.sin(a2) * (wantDist + 1.2), oz + Math.cos(a2) * (wantDist + 1.2), false);
         if (fp.dist < 0.3) continue;
         var snap = nearestErodedFree(gi, fp.x, fp.z);
         if (!snap) continue;
@@ -1502,16 +1506,16 @@ function clampCameraToGrid(gi, tx, tz, desired) {
         var segOk = farthestFreeOnSegment(gi, ox, oz, snap.x, snap.z, false);
         if (segOk.dist < segLen - 0.13) continue;
         var pd2 = Math.hypot(snap.x - tx, snap.z - tz);
-        if (pd2 > bd + 0.05) { bd = pd2; best = { x: snap.x, z: snap.z }; if (bd >= 2.3) break; }
+        if (pd2 > bd + 0.05) { bd = pd2; best = { x: snap.x, z: snap.z }; if (bd >= wantDist - 0.05) break; }
       }
     }
-    /* La recherche peut aboutir un peu au-delà de 2,35 m du personnage
-       (origine décalée) : on ramène le point à 2,35 m le long du segment
-       origine -> point, qui est libre par construction. */
-    if (best && bd > 2.35) {
+    /* La recherche peut aboutir un peu au-delà de la distance visée
+       (origine décalée) : on ramène le point à wantDist le long du
+       segment origine -> point, qui est libre par construction. */
+    if (best && bd > wantDist) {
       var segLen = Math.hypot(best.x - ox, best.z - oz);
       if (segLen > 0.01) {
-        var back = Math.max(0, segLen - (bd - 2.35));
+        var back = Math.max(0, segLen - (bd - wantDist));
         best = { x: ox + (best.x - ox) * back / segLen, z: oz + (best.z - oz) * back / segLen };
         bd = Math.hypot(best.x - tx, best.z - tz);
       }
@@ -1524,12 +1528,95 @@ function clampCameraToGrid(gi, tx, tz, desired) {
   var cdx = desired.x - tx, cdz = desired.z - tz, cd = Math.hypot(cdx, cdz);
   if (cd < 1.05) {
     var ux = cd > 0.01 ? cdx / cd : 0, uz = cd > 0.01 ? cdz / cd : 1;
-    var farMin = farthestFreeOnSegment(gi, ox, oz, ox + ux * 2.35, oz + uz * 2.35, false);
+    var farMin = farthestFreeOnSegment(gi, ox, oz, ox + ux * wantDist, oz + uz * wantDist, false);
     if (farMin.dist >= 1.05 && Math.hypot(farMin.x - tx, farMin.z - tz) > cd) {
       desired.x = farMin.x; desired.z = farMin.z;
     }
   }
   return desired;
+}
+/* ---------- Caméra intérieure : SNAP d'arrivée + séparation garantie ----------
+   PASSE CORRECTIVE N°2 (2026-12-20). Diagnostic : le harnais de la passe
+   précédente mesurait la DISTANCE XZ produite par clampCameraToGrid
+   (2,28–2,41 m, exacts) mais jamais le CADRAGE ÉCRAN réel. Or le rig de
+   suivi plaçait la caméra à +1,15 m en regardant la tête à +1,45 m (visée
+   montante) : à 2,35 m, les pieds (à 33,3° sous l'axe) sortent du champ
+   vertical (demi-FOV 29°) — personnage entier dehors (6,5 m et plus),
+   pieds coupés dedans, à TOUTE distance que le clamp autorisait. Et les
+   boutons zoom ne changeaient rien en intérieur (distance fixe). D'où le
+   réel : « énorme, pieds coupés, dézoomer sans effet ». Correctif
+   STRUCTUREL, indépendant de l'ordre des mises à jour et de l'état
+   antérieur (zoom, lissage, camPos) :
+   1) à CHAQUE arrivée en intérieur, snapInteriorCamera() ÉCRASE camPos et
+      camYaw par un placement explicite cherché dans TOUTES les directions
+      autour du personnage (grille de la coque), à au moins 2,6 m et
+      ~1,6 m de haut ; le lissage est suspendu pour la frame du snap ;
+   2) en régime permanent, updateCamera garantit CHAQUE frame une
+      séparation minimale caméra<->personnage (recul le long de l'axe
+      jusqu'au minimum ou jusqu'au mur, éventail de secours si l'axe est
+      scellé) ;
+   3) le zoom agit enfin en intérieur : 3 distances autour de camDist. */
+var INZOOM_FACTORS = [0.95, 1.25, 1.55]; // zoom 0/1/2 en intérieur (défaut 1)
+function indoorCamDist() {
+  var e = interiorById(S.isInside);
+  var base = e ? e.camDist : 2.35;
+  return base * INZOOM_FACTORS[clamp(S.zoom, 0, 2)];
+}
+var CAM_IN_SNAP_MIN = 2.6;  // distance de cadrage minimale au snap d'arrivée
+var CAM_IN_MIN_SEP = 2.6;   // séparation minimale permanente en intérieur (= distance de cadrage validée ; le plancher effectif est min(2,6, distance du zoom courant) pour ne pas combattre un zoom avant délibéré, et « jusqu'au mur » dans les poches trop étroites)
+var camSnapFresh = false;   // vrai pendant la frame qui suit un snap (lissage suspendu)
+var camLastZone = 'out';    // filet de sécurité : snap sur toute transition extérieur -> intérieur
+/* Meilleur point caméra autour du personnage dans la grille intérieure :
+   éventail complet (pas de 15°) en partant de la direction préférée
+   (preferAng, angle personnage->caméra) ; pour chaque direction, point
+   libre le plus éloigné (érodé d'abord, plain sinon) jusqu'à wantDist.
+   Renvoie { x, z, d } (d = distance XZ au personnage) ou null. */
+function findInteriorCamSpot(gi, tx, tz, wantDist, preferAng) {
+  var homePt = nearestErodedFree(gi, tx, tz);
+  var ox = tx, oz = tz;
+  if (homePt && !igridErodedFreeAt(gi, tx, tz)) { ox = homePt.x; oz = homePt.z; }
+  var best = null, bestScore = -1;
+  for (var k = 0; k < 24; k++) {
+    var off = (k === 0) ? 0 : ((k % 2 === 1) ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 12);
+    var a = preferAng + off;
+    var dx = Math.sin(a), dz = Math.cos(a);
+    var far = farthestFreeOnSegment(gi, ox, oz, ox + dx * (wantDist + 0.8), oz + dz * (wantDist + 0.8), true);
+    if (far.dist < 0.55) far = farthestFreeOnSegment(gi, ox, oz, ox + dx * (wantDist + 0.8), oz + dz * (wantDist + 0.8), false);
+    if (far.dist < 0.3) continue;
+    var px = far.x, pz = far.z;
+    var pd = Math.hypot(px - tx, pz - tz);
+    if (pd > wantDist) { // ramener à wantDist le long du segment (libre par construction)
+      var sl = Math.hypot(px - ox, pz - oz);
+      if (sl > 0.01) {
+        var back = Math.max(0, sl - (pd - wantDist));
+        px = ox + (px - ox) * back / sl; pz = oz + (pz - oz) * back / sl;
+        pd = Math.hypot(px - tx, pz - tz);
+      }
+    }
+    var score = Math.min(pd, wantDist);
+    if (score > bestScore + 0.05) { best = { x: px, z: pz, d: pd }; bestScore = score; }
+    if (bestScore >= wantDist - 0.02) break; // direction la plus proche de la préférée à pleine distance
+  }
+  return best;
+}
+/* SNAP d'arrivée en intérieur : écrase position, orientation et lissage.
+   Appelé par TOUTES les arrivées : porte (enterBuilding), ascenseur,
+   ?goto, restauration de sauvegarde, retours d'action (bureau, canapé,
+   lit). Hors intérieur, retombe sur l'ancien reset (camPos = null). */
+function snapInteriorCamera() {
+  if (!player) return;
+  var zone = playerZone();
+  if (zone === 'out') { camPos = null; return; }
+  var gi = interiorGridFor(zone, player.position.y);
+  if (gi < 0 || !IGRIDS[gi]) { camPos = null; return; }
+  var want = Math.max(CAM_IN_SNAP_MIN, indoorCamDist());
+  var spot = findInteriorCamSpot(gi, player.position.x, player.position.z, want, playerHeading + Math.PI);
+  if (!spot) { camPos = null; return; }
+  var g = IGRIDS[gi];
+  var y = clamp(player.position.y + 1.6, g.floorY + 0.4, IGRID_CEIL[gi] - 0.3);
+  camPos = new THREE.Vector3(spot.x, y, spot.z);
+  camYaw = Math.atan2(player.position.x - spot.x, player.position.z - spot.z);
+  camSnapFresh = true; // la frame suivante conserve ce placement, sans lissage
 }
 function playerZone() {
   if (!player) return 'out';
@@ -1546,11 +1633,15 @@ function updateCamera(dt) {
   var zone = inCar ? 'out' : playerZone();
   var indoor = zone !== 'out';
   var z = ZOOMS[S.zoom];
-  var curInterior = indoor ? interiorById(S.isInside) : null;
-  var dist = indoor ? (curInterior ? curInterior.camDist : 2.35) : z.d;
-  var hh = indoor ? 1.15 : z.h;
+  var dist = indoor ? indoorCamDist() : z.d;
+  /* Cadrage intérieur corrigé : caméra à +1,50 m regardant le buste
+     (+1,35 m) — visée quasi horizontale. À 2,6 m, les pieds sont à
+     ~24° sous l'axe et le haut de la tête à ~15° au-dessus : le
+     personnage de 2,10 m tient ENTIER dans le demi-FOV vertical de 29°
+     (avant : caméra +1,15 / visée +1,45, pieds hors champ dès 2,9 m). */
+  var hh = indoor ? 1.5 : z.h;
   var fx = Math.sin(camYaw), fz = Math.cos(camYaw);
-  var ty = target.y + (inCar ? 1.1 : (indoor ? 1.45 : 1.65));
+  var ty = target.y + (inCar ? 1.1 : (indoor ? 1.35 : 1.65));
   var desired = new THREE.Vector3(target.x - fx * dist, target.y + hh, target.z - fz * dist);
   if (!indoor && desired.y < 0.55) desired.y = 0.55;
   // En intérieur, la caméra reste DANS la pièce de la coque : pré-contrainte
@@ -1566,9 +1657,14 @@ function updateCamera(dt) {
     if (player.position.y < SHELL_HOUSE_POS.y + 2) desired.y = Math.min(desired.y, SHELL_HOUSE_POS.y + 3.05);
     else desired.y = clamp(desired.y, SHELL_HOUSE_POS.y + 3.45, SHELL_HOUSE_POS.y + 6.25);
   }
-  if (camGi >= 0) clampCameraToGrid(camGi, target.x, target.z, desired);
+  if (camGi >= 0) clampCameraToGrid(camGi, target.x, target.z, desired, dist);
+  /* Filet structurel : toute transition extérieur -> intérieur non
+     couverte par un hook d'arrivée déclenche quand même le snap. */
+  if (indoor && camLastZone === 'out' && S.started) snapInteriorCamera();
+  camLastZone = zone;
   if (!camPos) camPos = desired.clone();
-  camPos.lerp(desired, 1 - Math.exp(-9 * dt));
+  else if (camSnapFresh) camSnapFresh = false; // frame du snap : placement conservé tel quel, aucun lissage
+  else camPos.lerp(desired, 1 - Math.exp(-9 * dt));
   /* Le lissage ne doit jamais faire traverser un mur à la caméra : si le
      segment personnage -> caméra lissée croise une cellule bloquée (ou si
      la caméra lissée est elle-même dans un mur de la coque), on la replace
@@ -1589,6 +1685,30 @@ function updateCamera(dt) {
            grille, dont le segment est libre par construction. */
         if (segFar.dist >= 1.05) camPos.set(segFar.x, camPos.y, segFar.z);
         else camPos.copy(desired);
+      }
+    }
+    /* SÉPARATION MINIMALE PERMANENTE (intérieur) : la caméra ne peut
+       JAMAIS rester collée au personnage, quelle que soit la cause
+       (état hérité, lissage, garde-fou ci-dessus…). Si la distance XZ
+       passe sous le minimum, on recule la caméra le long de l'axe
+       personnage -> caméra jusqu'au minimum ou jusqu'au mur ; si l'axe
+       est scellé et la caméra quasi dans la tête (< 1,2 m), l'éventail
+       complet cherche la direction libre la plus proche de l'axe. */
+    var sdx = camPos.x - target.x, sdz = camPos.z - target.z;
+    var sd = Math.hypot(sdx, sdz);
+    var minSep = Math.min(CAM_IN_MIN_SEP, dist);
+    if (sd < minSep) {
+      var ux = sd > 0.01 ? sdx / sd : -Math.sin(camYaw);
+      var uz = sd > 0.01 ? sdz / sd : -Math.cos(camYaw);
+      var orgPt = nearestErodedFree(camGi, target.x, target.z);
+      var gox = target.x, goz = target.z;
+      if (orgPt && !igridErodedFreeAt(camGi, target.x, target.z)) { gox = orgPt.x; goz = orgPt.z; }
+      var pf = farthestFreeOnSegment(camGi, gox, goz, gox + ux * minSep, goz + uz * minSep, false);
+      var pfd = Math.hypot(pf.x - target.x, pf.z - target.z);
+      if (pf.dist >= 0.3 && pfd > sd) { camPos.x = pf.x; camPos.z = pf.z; sd = pfd; }
+      if (sd < 1.2) {
+        var spot2 = findInteriorCamSpot(camGi, target.x, target.z, minSep, Math.atan2(camPos.x - target.x, camPos.z - target.z));
+        if (spot2 && spot2.d > sd) { camPos.x = spot2.x; camPos.z = spot2.z; }
       }
     }
   }
@@ -1656,9 +1776,17 @@ function defineInteractables() {
       walkTo(HX(3.76), HZ(-0.70), 3.2).then(function () {   // d'abord le long du bureau, côté sud
         return walkTo(HX(3.76), HZ(-1.45), 3.2);            // puis montée devant la chaise
       }).then(function () {
+        /* Assise EXACTE sur la chaise (passe n°2) : la pose « type » est
+           une pose ASSISE (hanches à ~0,50 m) ; jouée à -1,45, elle le
+           laissait assis dans le vide à 0,85 m devant la chaise. Le
+           centre réel de la Chaise_Moderne du GLB, une fois le groupe
+           posé en (3,26 ; -1,84), est (3,76 ; -2,30) : on l'y place
+           (patron canapé/lit). Orientation inchangée : cap π, face aux
+           écrans du bureau en L (dos du bureau contre le mur nord). */
+        player.position.set(HX(3.76), HOUSE_FLOOR_RDC, HZ(-2.30));
         playerHeading = Math.PI;   // face au mur nord et aux écrans
         player.rotation.y = playerHeading;
-        camPos = null; // recadrage instantané devant le bureau
+        snapInteriorCamera(); // recadrage d'action : snap explicite (≥ 2,6 m si la pièce le permet)
         playClip('type');
         S.busyAction = true;
         return wait(3.5);
@@ -1666,7 +1794,7 @@ function defineInteractables() {
         playClip('idle');
         S.deskSit = false;
         player.position.set(HX(2.6), HOUSE_FLOOR_RDC, HZ(-1.15));   // recul devant le bureau
-        camPos = null;
+        snapInteriorCamera(); // retour d'action : snap de cadrage
         S.busyAction = false; S.inputLocked = false;
         SRT2.addMoney(10); setCd('bureau-maison', 30); toast('Travail terminé : +10 $');
       });
@@ -1683,14 +1811,14 @@ function defineInteractables() {
         S.sitting = null;
         player.position.set(HX(-2.2), HOUSE_FLOOR_RDC, HZ(0.05));
         playerHeading = Math.PI;
-        camPos = null; // retour d'action : la caméra se recadre d'un coup, jamais dans la tête
+        snapInteriorCamera(); // retour d'action : snap explicite, jamais dans la tête
         playClip('idle');
         return;
       }
       S.inputLocked = true;
       walkTo(HX(-2.2), HZ(0.1), 3.2).then(function () {
         player.position.set(HX(-2.2), HOUSE_FLOOR_RDC, HZ(1.12));
-        camPos = null; // assis : recadrage instantané derrière le personnage
+        snapInteriorCamera(); // assis : snap de cadrage autour du canapé
         playerHeading = Math.PI;   // dos au dossier (côté mur vitré), face au salon
         player.rotation.y = playerHeading;
         S.sitting = 'canape';
@@ -1710,7 +1838,7 @@ function defineInteractables() {
         S.lying = false;
         player.position.set(HX(-2.45), HOUSE_FLOOR_ETAGE, HZ(-1.55));
         playerHeading = Math.PI / 2;
-        camPos = null; // réveil : recadrage instantané
+        snapInteriorCamera(); // réveil : snap de cadrage
         playClip('idle');
         toast('Énergie : ' + Math.round(S.gauges.energie) + ' %');
         return;
@@ -1720,7 +1848,7 @@ function defineInteractables() {
         // Lit de 2,51 m de long (axe Z local), matelas à y ≈ 3,82 : le corps
         // (2,10 m) repose SUR le matelas, centré, aligné à la longueur du lit.
         player.position.set(HX(-3.95), SHELL_HOUSE_POS.y + 3.82, HZ(-1.55));
-        camPos = null; // couché : recadrage instantané
+        snapInteriorCamera(); // couché : snap de cadrage
         playerHeading = Math.PI;
         player.rotation.y = playerHeading;
         S.lying = true;
@@ -1738,7 +1866,23 @@ function defineInteractables() {
     sub: function () { return '+20 $ · +30 auditeurs'; },
     disabled: function () { return cdLeft('poste-emission') > 0; },
     action: function () {
-      timedPose(SX(-6.7), SZ(0), Math.PI / 2, 'talk', 4, function () {
+      /* Poste d'antenne VÉRIFIÉ (passe n°2) : l'animateur se tient à
+         l'OUEST du poste (local (-6,7 ; 0)), cap π/2 (+X) — le bras de
+         micro est monté au bord ouest du poste (x ≈ -5,9), donc micro
+         et console bien devant lui : orientation déjà correcte. Même
+         durcissement que la régie : placement EXACT après le walkTo,
+         pour qu'un blocage contre le poste ne le laisse jamais de dos. */
+      S.inputLocked = true; S.busyAction = true;
+      walkTo(SX(-6.7), SZ(0), 3.4).then(function () {
+        player.position.set(SX(-6.7), STUDIO_FLOOR_ETAGE, SZ(0));
+        playerHeading = Math.PI / 2;   // face au poste d'antenne (+X) : micro et console devant lui
+        player.rotation.y = playerHeading;
+        snapInteriorCamera();
+        playClip('talk');
+        return wait(4);
+      }).then(function () {
+        playClip('idle');
+        S.busyAction = false; S.inputLocked = false;
         SRT2.addMoney(20); SRT2.addListeners(30); setCd('poste-emission', 20);
         if (!S.firstEmit) {
           S.firstEmit = true;
@@ -1757,7 +1901,27 @@ function defineInteractables() {
     sub: function () { return '+15 $'; },
     disabled: function () { return cdLeft('regie-miller') > 0; },
     action: function () {
-      timedPose(SX(-5.5), SZ(-12.15), Math.PI, 'type', 3.5, function () {
+      /* ASSISE RÉGIE CORRIGÉE (passe n°2, capture de Naya) : l'ancien
+         point (local (-5,5 ; -12,15), cap π) plaçait le personnage au SUD
+         de la console Miller, et le walkTo sans placement final pouvait
+         le laisser bloqué contre la console, assis dans le vide DE DOS
+         (constaté en réel). Le poste de l'ingénieur est au NORD de la
+         console : assis en (-5,5 ; -14,6), cap 0 (+Z), il fait face à la
+         console devant lui, à la vitre de la régie (z -11,15) et au
+         studio au-delà. Marche vers le couloir nord, puis placement
+         EXACT à l'assise (patron canapé/lit : insensible aux blocages
+         du walkTo contre la console). */
+      S.inputLocked = true; S.busyAction = true;
+      walkTo(SX(-5.5), SZ(-15.4), 3.4).then(function () {
+        player.position.set(SX(-5.5), STUDIO_FLOOR_ETAGE, SZ(-14.6));
+        playerHeading = 0;   // face à la console Miller (+Z), vitre et studio au-delà
+        player.rotation.y = playerHeading;
+        snapInteriorCamera();
+        playClip('type');
+        return wait(3.5);
+      }).then(function () {
+        playClip('idle');
+        S.busyAction = false; S.inputLocked = false;
         SRT2.addMoney(15); setCd('regie-miller', 30); toast('Régie : +15 $');
       });
     }
@@ -1808,7 +1972,7 @@ function enterBuilding(entry) {
     playerHeading = entry.spawn.h;   // yaw aligné sur le sens d'entrée : aucune rotation surprise
     player.rotation.y = playerHeading;
     camYaw = playerHeading;
-    camPos = null; // la caméra se replace derrière le personnage, dans la coque
+    snapInteriorCamera(); // SNAP d'arrivée : placement explicite ≥ 2,6 m dans la coque (voir passe n°2)
     S.doorCooldownUntil = Date.now() + 1000;
   }).then(function () { buildGuidePath(); saveGame(); });
 }
@@ -1924,6 +2088,7 @@ function rideElevator(toLevel) {
       .then(function () { return slideCabDoors(false); });
   }
   seq.then(function () {
+    snapInteriorCamera(); // arrivée d'ascenseur : snap de cadrage dans le hall / sur le palier
     elevBusy = false;
     S.inputLocked = false;
     saveGame();
@@ -2475,6 +2640,7 @@ function startGame() {
         if (save.isInside === 'studio') S.elevLevel = 0; // respawn au RDC : la cabine y est aussi
       }
       S.doorCooldownUntil = Date.now() + 1000;
+      snapInteriorCamera(); // rechargement en intérieur : snap d'arrivée, comme par une porte
     }
     if (save.car && sedan) {
       sedan.group.position.set(save.car.x, 0, save.car.z);
@@ -2489,7 +2655,7 @@ function startGame() {
   if (gotoName && player) {
     var GP = {
       maison: { x: HX(-2.2), y: HOUSE_FLOOR_RDC, z: HZ(0.6), h: Math.PI, elev: null, inside: 'maison' },
-      hall:   { x: SX(9.6), y: STUDIO_FLOOR_RDC,   z: SZ(0),    h: -Math.PI / 2, elev: 0, inside: 'studio' },   // dans la bande ouverte, face aux fronts d'ascenseur (l'ancienne ancre tombait dans le couloir d'entrée, dos au hall)
+      hall:   { x: SX(9.3), y: STUDIO_FLOOR_RDC,   z: SZ(5.5),  h: -2.90, elev: 0, inside: 'studio' },   // PASSE N°2 — ancre RÉELLEMENT déplacée. AVANT : local (9,6 ; 0), cap -π/2 : le personnage arrivait dans le vestibule d'entrée, et la caméra, derrière lui à l'est, regardait à travers la fente (z -1,25..0,75) du panneau du logo ; le logo (plan local x = 10,36, z -5,8..-1,4, face ouest) restait derrière la caméra, tronqué (« SHA… 100%… »). APRÈS : local (9,3 ; 5,5) dans le hall ouvert, cap -2,90 rad (nord-nord-ouest) : depuis la caméra (~(10,0 ; 8,35)), les 3 fronts d'ascenseur (x 6,2) ET le logo entier tiennent dans un cône de ~25° autour de l'axe de visée. Le spawn d'entrée par la porte (registre : local (12,3 ; 0), vestibule) est inchangé ; le snap d'arrivée y cadre le personnage dans le vestibule ouvert.
       studio: { x: SX(-5.2), y: STUDIO_FLOOR_ETAGE, z: SZ(2.6),   h: Math.PI, elev: 1, inside: 'studio' },
       regie:  { x: SX(-5.5), y: STUDIO_FLOOR_ETAGE, z: SZ(-12.15), h: Math.PI, elev: 1, inside: 'studio' }
     }[gotoName];
@@ -2500,6 +2666,7 @@ function startGame() {
       S.isInside = GP.inside;
       S.doorCooldownUntil = Date.now() + 1000;
       S.guideAsked = true; S.guideOn = false;
+      snapInteriorCamera(); // arrivée par hook de test : même snap que les portes (le hook ne réinitialisait pas camPos avant la passe n°2)
     }
   }
   if (wasFreshBoot) suppressSave = false; // partie neuve lancée : sauvegardes réactivées
