@@ -74,6 +74,14 @@
       #hud{position:absolute;inset:0;pointer-events:none;z-index:20;}
       #hud .pe{pointer-events:auto;}
       .hud-topleft{position:absolute;top:calc(.55rem + env(safe-area-inset-top,0px));left:.6rem;display:flex;flex-direction:column;gap:.32rem;}
+      /* Boutons repères Maison / Studio (passe corrective : remplacent les
+         marqueurs flottants supprimés) — discrets, dans le style du jeu,
+         présents uniquement dans le HUD donc uniquement en jeu. */
+      #nav-btns{display:flex;gap:.35rem;margin-top:.18rem;}
+      .nav-btn{pointer-events:auto;background:var(--panel);border:1.5px solid rgba(103,232,249,.5);color:var(--ink);
+        border-radius:999px;padding:.36rem .85rem;font-weight:800;font-size:.78rem;letter-spacing:.02em;cursor:pointer;min-height:2.1rem;}
+      .nav-btn:active{transform:translateY(1px);}
+      .nav-btn.active{background:rgba(34,211,238,.30);border-color:#22d3ee;color:#a5f3fc;}
       .gauge{display:flex;align-items:center;gap:.45rem;background:var(--panel);border:1px solid rgba(255,255,255,.14);
         border-radius:999px;padding:.28rem .6rem .28rem .45rem;min-height:2rem;}
       .gauge svg{flex:0 0 auto;}
@@ -186,6 +194,10 @@
           <div class="gauge" id="g-energie">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="#57d977" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg>
             <div class="gbar"><i style="width:100%"></i></div><span class="gval">100</span>
+          </div>
+          <div id="nav-btns">
+            <button class="nav-btn pe" id="btn-nav-maison">Maison</button>
+            <button class="nav-btn pe" id="btn-nav-studio">Studio</button>
           </div>
         </div>
         <div class="hud-topcenter">
@@ -413,19 +425,19 @@ var INTERIORS = [
     door: { x0: TOWER.x + 14.8, z0: TOWER.z - 1.4, x1: TOWER.x + 17.8, z1: TOWER.z + 1.4 },
     anchor: { x: TOWER.x + 19.8, z: TOWER.z, h: -Math.PI / 2 },
     shell: SHELL_STUDIO_POS,
-    /* VERSION CONSOLIDÉE (B2) — arrivée hall : l'ancien spawn (12,3 ; 0)
-       était dans le VESTIBULE, derrière le mur x ≈ 10,37 qui porte le
-       logo : on voyait le DOS du logo, jamais le hall. Nouveau spawn
-       DANS la bande du hall, en (8,2 ; -1,1), cap 1,81 rad (vers le mur
-       du logo, au sud-est) : le snap place la caméra au nord-ouest
-       (~(7,2 ; 2,4), à 3,63 m) et le frustum réel contient le logo
-       ENTIER (5/5 points touchés, 16:9 et 4:3) et le front central de
-       l'ascenseur (moitié sud des portes dorées + encadrement visibles
-       par l'ouverture du front) — preuve par rayons dans le rapport de
-       la passe. Le spawn reste dans la zone d'interaction de
-       l'ascenseur (1,59 m du front) : le panneau « Monter au studio »
-       s'affiche dès l'arrivée, ce qui guide le débutant. */
-    spawn: { lx: 8.2, lz: -1.1, y: STUDIO_FLOOR_RDC, h: 1.81 },
+    /* PASSE CORRECTIVE (2026-12-20, décision de Naya + rendus Blender
+       diag9/diag10 sur le GLB réel) — arrivée hall CÔTÉ ENTRÉE : le logo
+       du hall est un plan en x local = 10,36, z de -5,8 à -1,4, dans une
+       niche ; il est fait pour être vu depuis l'ENTRÉE (est, portes en
+       x = 14). L'arrivée précédente (8,2 ; -1,1) était à l'OUEST du
+       logo, un pilier le masquait. Spawn d'entrée conservé en
+       (12,3 ; 0) — côté entrée — mais cap TOURNÉ VERS LE CENTRE DU LOGO
+       (10,36 ; -3,6) : h = atan2(-1,94 ; -3,6) ≈ -2,65 rad ; le snap
+       place la caméra derrière lui, côté est. Les fronts d'ascenseur
+       sont ~4 m à l'ouest, DERRIÈRE le mur du logo : ils ne peuvent
+       PAS tenir dans le même cadre que le logo entier — priorité au
+       logo entier (décision assumée, voir le rapport de la passe). */
+    spawn: { lx: 12.3, lz: 0, y: STUDIO_FLOOR_RDC, h: -2.65 },
     exit: { lx0: 13.1, lz0: -1.7, lx1: 14.7, lz1: 1.7 },
     camDist: 2.9
   }
@@ -559,6 +571,7 @@ var S = {
   zoom: 1,                 // niveau de zoom 0..2
   guideStep: 0,            // étape du guide débutant (0..3, 4 = terminé)
   guideOn: false,          // ligne cyan active
+  navTarget: null,         // PASSE CORRECTIVE : guidage libre des boutons HUD ('maison' | 'studio' | null) — indépendant du guide du débutant, non sauvegardé
   guideAsked: false,       // la proposition de guide a déjà été faite
   isInside: null,          // id du bâtiment du registre INTERIORS où est le joueur (null = extérieur)
   doorCooldownUntil: 0     // anti-rebond des seuils : aucun trigger ne refire avant ce timestamp
@@ -1197,6 +1210,7 @@ function applyAsset(key, gltf) {
     ];
     syncElevatorVisual(true);
     buildStudioDeco();
+    registerStudioWalls(sc);   // PASSE CORRECTIVE : murs du bloc studio enregistrés pour la transparence d'occlusion intérieure
   } else if (key === 'bureau') {
     // BUREAU MODERNE de la coque maison : posé dans la pièce BUREAU de
     // la nouvelle maison, dos contre le mur nord (z local -6,35).
@@ -1357,15 +1371,17 @@ function booksTexture() {   // dos de livres de la bibliothèque du bureau
 /* ---------- Écrans VIVANTS (bloc C) : textures canvas animées ----------
    TV du salon, écran du poste d'antenne, écran de régie, écrans des
    bureaux : un visuel « SHADE RADIO » / « ON AIR » avec des barres
-   d'equalizer qui bougent (redessin ~toutes les 120 ms), au lieu des
-   surfaces noires unies d'avant. */
+   d'equalizer qui bougent (redessin ~toutes les 300 ms, limité à
+   l'espace du joueur — passe performance), au lieu des surfaces
+   noires unies d'avant. */
 var liveScreens = [];
 function makeLiveScreen(kind) {
   var cv = document.createElement('canvas');
   cv.width = 512; cv.height = 288;
   var tex = new THREE.CanvasTexture(cv);
   tex.encoding = THREE.sRGBEncoding;
-  var sc = { cv: cv, ctx: cv.getContext('2d'), tex: tex, kind: kind, seed: Math.random() * 10 };
+  var sc = { cv: cv, ctx: cv.getContext('2d'), tex: tex, kind: kind, seed: Math.random() * 10, space: null };
+  tex.userData.screen = sc;   // PASSE PERF : permet au créateur de déclarer l'espace ('maison' | 'studio') de l'écran
   liveScreens.push(sc);
   drawLiveScreen(sc, 0);
   return tex;
@@ -1411,10 +1427,21 @@ var lastScreenDraw = 0;
 function updateLiveScreens() {
   if (!liveScreens.length) return;
   var now = performance.now();
-  if (now - lastScreenDraw < 120) return;
+  /* PASSE PERFORMANCE (2026-12-20, ralentissements en course signalés
+     par Naya) : rafraîchissement ramené de ~120 ms à ~300 ms (les barres
+     d'equalizer restent fluides à l'œil) ET seuls les écrans de l'espace
+     où se trouve le joueur sont redessinés — en ville ou dans l'autre
+     coque, un écran n'est ni visible ni mis à jour. Avant le démarrage,
+     aucun redessin (l'image initiale est peinte à la création). */
+  if (now - lastScreenDraw < 300) return;
   lastScreenDraw = now;
+  if (!S.started) return;
   var t = now / 1000;
-  for (var i = 0; i < liveScreens.length; i++) { drawLiveScreen(liveScreens[i], t); liveScreens[i].tex.needsUpdate = true; }
+  for (var i = 0; i < liveScreens.length; i++) {
+    var sc = liveScreens[i];
+    if (sc.space && sc.space !== S.isInside) continue;
+    drawLiveScreen(sc, t); sc.tex.needsUpdate = true;
+  }
 }
 
 /* ---------- Construction de la NOUVELLE MAISON (bloc A + déco C) ----------
@@ -1428,6 +1455,7 @@ function updateLiveScreens() {
 function buildHouseShell(sofaNode, bedNode) {
   if (!scene) return;
   if (houseShellGroup) { scene.remove(houseShellGroup); }
+  fadeWalls = fadeWalls.filter(function (e) { return e.space !== 'maison'; });   // reconstruction : les anciens murs enregistrés disparaissent avec l'ancien groupe
   slidingDoors = slidingDoors.filter(function (d) { return !d.houseShell; });
   var G = new THREE.Group();
   G.position.set(SHELL_HOUSE_POS.x, HOUSE_FLOOR_RDC, SHELL_HOUSE_POS.z);
@@ -1450,7 +1478,11 @@ function buildHouseShell(sofaNode, bedNode) {
 
   /* ----- Murs (segments alignés sur les colliders) ----- */
   function wall(x0, z0, x1, z1, mat) {
-    return pbox(Math.max(Math.abs(x1 - x0), 0.24), WH, Math.max(Math.abs(z1 - z0), 0.24), mat, (x0 + x1) / 2, WH / 2, (z0 + z1) / 2, G);
+    var wm = pbox(Math.max(Math.abs(x1 - x0), 0.24), WH, Math.max(Math.abs(z1 - z0), 0.24), mat, (x0 + x1) / 2, WH / 2, (z0 + z1) / 2, G);
+    // PASSE CORRECTIVE : chaque mur de la maison est enregistré pour la
+    // transparence d'occlusion intérieure (matériau cloné par mesh).
+    registerFadeWall(wm, HX(Math.min(x0, x1)), HZ(Math.min(z0, z1)), HX(Math.max(x0, x1)), HZ(Math.max(z0, z1)), 'maison');
+    return wm;
   }
   wall(-10, 6.35, -1.15, 6.65, wallCuisine); wall(1.15, 6.35, 10, 6.65, wallCuisine);   // sud (porte au centre)
   wall(-10, -6.65, 10, -6.35, wallSalon);                                              // nord
@@ -1517,7 +1549,8 @@ function buildHouseShell(sofaNode, bedNode) {
   /* ----- SALON ----- */
   pbox(0.4, 0.55, 2.2, woodDark, -9.65, 0.275, 0.5, G);                                  // meuble TV
   pbox(0.07, 1.3, 2.3, black, -9.80, 1.6, 0.5, G);                                      // panneau TV
-  var tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(2.14, 1.14), new THREE.MeshBasicMaterial({ map: makeLiveScreen('tv') }));
+  var tvTex = makeLiveScreen('tv'); tvTex.userData.screen.space = 'maison';
+  var tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(2.14, 1.14), new THREE.MeshBasicMaterial({ map: tvTex }));
   tvScreen.position.set(-9.75, 1.6, 0.5); tvScreen.rotation.y = Math.PI / 2;
   G.add(tvScreen);
   pfloor(3.8, 4.6, new THREE.MeshLambertMaterial({ map: rugTexture() }), -7.7, 0.5, G, 0.02); // tapis
@@ -1600,7 +1633,8 @@ function buildHouseShell(sofaNode, bedNode) {
   G.add(books);
   pbox(0.08, 0.24, 0.08, black, 1.0, 0.85, -6.03, G);                                    // pied du moniteur posé sur le bureau moderne
   pbox(0.66, 0.42, 0.03, black, 1.0, 1.08, -6.02, G);                                    // moniteur (cadre)
-  var deskScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.36), new THREE.MeshBasicMaterial({ map: makeLiveScreen('bureau') }));
+  var deskTex = makeLiveScreen('bureau'); deskTex.userData.screen.space = 'maison';
+  var deskScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.36), new THREE.MeshBasicMaterial({ map: deskTex }));
   deskScreen.position.set(1.0, 1.08, -6.0);
   G.add(deskScreen);
 
@@ -1646,15 +1680,40 @@ function buildStudioDeco() {
     var fr = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, h + 0.08, 0.04), new THREE.MeshLambertMaterial({ color: 0x14161a }));
     fr.position.set(x, y, z); fr.rotation.y = ry;
     G.add(fr);
-    var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: makeLiveScreen(kind) }));
+    var tex = makeLiveScreen(kind); tex.userData.screen.space = 'studio';
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
     m.position.set(x, y, z); m.rotation.y = ry;
     m.translateZ(0.03);
     G.add(m);
     return m;
   }
-  screen(1.5, 0.9, 'poste', SX(-5.96), SHELL_STUDIO_POS.y + 5.3, SZ(0), -Math.PI / 2);        // poste d'antenne : « ON AIR » face à l'animateur
+  /* PASSE CORRECTIVE (2026-12-20, capture de Naya) — écran du poste
+     d'antenne DANS le moniteur : l'ancien plan (1,5 x 0,9 en x = -5,96)
+     FLOTTAIT devant le bureau, le vrai moniteur éteint derrière. La
+     face écran réelle du moniteur a été MESURÉE dans le GLB
+     (Studio_PosteEmission, primitive « Screen | dark glass ») : plan
+     vertical en x local = -4,728, y 1,291..2,041 (centre 1,666 au-dessus
+     du nœud, soit +5,776 dans la coque), z -0,715..0,665 (largeur
+     1,38 m, hauteur 0,75 m, centre z = -0,025), face tournée vers
+     l'animateur (-x). Le plan animé est posé EXACTEMENT sur cette face,
+     6 mm devant, même taille, même inclinaison (verticale, ry = -π/2),
+     SANS cadre flottant. Plus aucun plan libre au poste. */
+  var posteTex = makeLiveScreen('poste'); posteTex.userData.screen.space = 'studio';
+  var posteScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 0.75), new THREE.MeshBasicMaterial({ map: posteTex }));
+  posteScreen.position.set(SX(-4.734), SHELL_STUDIO_POS.y + 5.776, SZ(-0.025));
+  posteScreen.rotation.y = -Math.PI / 2;
+  G.add(posteScreen);
   screen(1.6, 0.55, 'regie', SX(-5.5), SHELL_STUDIO_POS.y + 5.15, SZ(-13.94), Math.PI);       // régie : mixage face à l'ingénieur
   screen(1.3, 0.7, 'bureau', SX(-5.0), SHELL_STUDIO_POS.y + 5.2, SZ(15.10), Math.PI);         // bureau de l'étage
+  /* Même famille VÉRIFIÉE (passe corrective) : l'écran de régie est un
+     moniteur cadré posé au bord arrière de la console Miller (z local
+     -13,94, juste derrière le plateau -13,85, base sous le plateau) et
+     celui du bureau de l'étage est cadré au bord du BureauPC — aucun
+     des deux ne flotte au milieu d'un poste : ils sont conservés tels
+     quels. Le moniteur du bureau de la MAISON, lui, est déjà plaqué sur
+     son cadre (plan à 5 mm de la face du cadre, buildHouseShell) : rien
+     à corriger. La TV du salon est correcte (consigne : ne pas y
+     toucher). */
   /* Touches dorées du hall : deux pilastres dorés encadrent le logo
      détouré (plan x = 10,36, z -5,8..-1,4) et un bandeau lumineux
      court au plafond de la bande — écho à la tour, sans toucher ni au
@@ -1670,81 +1729,14 @@ function buildStudioDeco() {
   G.add(strip);
 }
 
-/* ---------- Points clés de la ville (bloc D) ----------
-   Il n'existe NI carte NI boussole dans ce jeu (vérifié dans le code) :
-   conformément à la consigne, on ne crée ni l'une ni l'autre — les
-   repères sont des marqueurs flottants visibles de loin, à travers les
-   bâtiments (depthTest désactivé), dans le style du jeu : pastille
-   bleu nuit cerclée d'or, icône dessinée, libellé « MAISON » /
-   « STUDIO ». Léger flottement vertical, jamais agressifs. */
-var markerSprites = [];
-function roundRectPath(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-function makeMarkerTexture(kind) {
-  var cv = document.createElement('canvas');
-  cv.width = 256; cv.height = 320;
-  var ctx = cv.getContext('2d');
-  ctx.beginPath(); ctx.arc(128, 104, 78, 0, 7);
-  ctx.fillStyle = 'rgba(13,22,38,0.88)'; ctx.fill();
-  ctx.lineWidth = 7; ctx.strokeStyle = '#f2b63c'; ctx.stroke();
-  ctx.fillStyle = '#f2b63c';
-  if (kind === 'maison') {
-    ctx.beginPath();
-    ctx.moveTo(62, 108); ctx.lineTo(128, 52); ctx.lineTo(194, 108); ctx.lineTo(178, 108); ctx.lineTo(178, 158); ctx.lineTo(78, 158); ctx.lineTo(78, 108); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(13,22,38,0.9)';
-    ctx.fillRect(116, 124, 24, 34);
-  } else {
-    ctx.beginPath();
-    for (var i = 0; i < 10; i++) {
-      var ang = -Math.PI / 2 + i * Math.PI / 5, rad = i % 2 === 0 ? 56 : 23;
-      var px = 128 + rad * Math.cos(ang), py = 106 + rad * Math.sin(ang);
-      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-    }
-    ctx.closePath(); ctx.fill();
-  }
-  ctx.beginPath(); ctx.moveTo(112, 172); ctx.lineTo(144, 172); ctx.lineTo(128, 204); ctx.closePath();
-  ctx.fillStyle = '#f2b63c'; ctx.fill();
-  var label = kind === 'maison' ? 'MAISON' : 'STUDIO';
-  ctx.font = 'bold 44px sans-serif';
-  ctx.textAlign = 'center';
-  var tw = ctx.measureText(label).width + 44;
-  ctx.fillStyle = 'rgba(13,22,38,0.88)';
-  roundRectPath(ctx, 128 - tw / 2, 224, tw, 62, 14); ctx.fill();
-  ctx.lineWidth = 3; ctx.strokeStyle = '#f2b63c'; roundRectPath(ctx, 128 - tw / 2, 224, tw, 62, 14); ctx.stroke();
-  ctx.fillStyle = '#ffffff';
-  ctx.fillText(label, 128, 268);
-  var tex = new THREE.CanvasTexture(cv);
-  tex.encoding = THREE.sRGBEncoding;
-  return tex;
-}
-function buildMarkers() {
-  if (!scene || markerSprites.length) return;
-  [['maison', HOUSE_POS.x, 25, HOUSE_POS.z, 0], ['studio', TOWER.x, 79, TOWER.z, 2.1]].forEach(function (mk) {
-    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeMarkerTexture(mk[0]), depthTest: false, transparent: true, fog: false }));
-    sp.position.set(mk[1], mk[2], mk[3]);
-    sp.scale.set(11, 13.75, 1);
-    sp.renderOrder = 998;
-    sp.userData.baseY = mk[2];
-    sp.userData.phase = mk[4];
-    scene.add(sp);
-    markerSprites.push(sp);
-  });
-}
-function updateMarkers() {
-  if (!markerSprites.length) return;
-  var t = performance.now() / 1000;
-  for (var i = 0; i < markerSprites.length; i++) {
-    var sp = markerSprites[i];
-    sp.position.y = sp.userData.baseY + Math.sin(t * 1.1 + sp.userData.phase) * 0.9;
-  }
-}
+/* ---------- Points clés (bloc D) — PASSE CORRECTIVE (2026-12-20) ----------
+   Décision explicite de Naya : les marqueurs flottants « MAISON » /
+   « STUDIO » sont SUPPRIMÉS (ils se voyaient même en intérieur, à
+   travers les murs). Ils sont remplacés par deux petits boutons du HUD,
+   « Maison » et « Studio » (voir #nav-btns dans le HTML et
+   startNavGuide dans le guidage) : un clic lance le trait de parcours
+   cyan vers le point demandé, un second clic l'arrête, et le guide
+   s'arrête tout seul à l'arrivée. */
 function placeVehicle(key, sc) {
   var spot = VEHICLE_SPOTS[key];
   sc.position.set(spot.x, 0, spot.z);
@@ -2353,6 +2345,94 @@ function playerZone() {
   if (S.isInside === 'studio') return player.position.y > SHELL_STUDIO_POS.y + 2.6 ? 'etage' : 'hall';
   return 'out';
 }
+/* ---------- PASSE CORRECTIVE (2026-12-20) : MURS TRANSPARENTS EN INTÉRIEUR ----------
+   Décision explicite de Naya, qui REMPLACE tout système de caméra qui se
+   rapproche : quand un mur / une cloison se trouve entre la caméra et le
+   personnage, CE mur devient totalement transparent (fondu rapide,
+   opacité -> 0) le temps de l'occlusion, et il est restauré en fondu dès
+   que la vue est libre. La caméra NE BOUGE PAS pour ça : seuls les murs
+   occlusants changent d'opacité. Actif uniquement en intérieur (maison,
+   hall, studio, régie), pendant le suivi en mouvement comme aux
+   arrivées ; en extérieur, aucun mur ne devient transparent (le
+   dispositif extérieur existant reste tel quel).
+   Technique : les murs des deux coques sont enregistrés à leur
+   construction (maison : chaque segment du helper wall() ; studio :
+   meshes du GLB filtrés par forme — hauts et fins — hors portes,
+   ascenseur, sols, plafonds, logos et disques d'or). Chaque frame, le
+   segment caméra -> personnage (en XZ) est testé contre les rectangles
+   des murs enregistrés (les mêmes emprises que les collisions) ; les
+   matériaux sont CLONÉS par mesh à l'enregistrement, pour ne jamais
+   rendre transparent un mur qui partage son matériau avec un autre. */
+var fadeWalls = [];
+function registerFadeWall(mesh, x0, z0, x1, z1, space) {
+  if (!mesh || !mesh.material) return;
+  var mats = [];
+  function prep(m) {
+    var c = m.clone();
+    mats.push({ m: c, base: (typeof c.opacity === 'number' ? c.opacity : 1), baseT: !!c.transparent });
+    return c;
+  }
+  if (Array.isArray(mesh.material)) mesh.material = mesh.material.map(prep);
+  else mesh.material = prep(mesh.material);
+  fadeWalls.push({ mesh: mesh, mats: mats, x0: x0, z0: z0, x1: x1, z1: z1, space: space, cur: 1, target: 1 });
+}
+function registerStudioWalls(sc) {
+  fadeWalls = fadeWalls.filter(function (e) { return e.space !== 'studio'; });
+  sc.updateMatrixWorld(true);
+  var skip = /^(Sol_|Plafond_|Porte_|Ascenseur_|Logo_|Studio_DisqueOr|Studio_PosteEmission|Studio_BureauMiller|Bureau_|Regie_Props|Studio_MicroBras|Studio_StreamDeck|Studio_Casque|Studio_PanneauxAcoustiques)/;
+  sc.traverse(function (o) {
+    if (!o.isMesh) return;
+    var nm = o.name || '';
+    if (skip.test(nm)) return;
+    var bb = new THREE.Box3().setFromObject(o);
+    var sx = bb.max.x - bb.min.x, sy = bb.max.y - bb.min.y, sz = bb.max.z - bb.min.z;
+    if (sy < 1.3) return;                    // sol, meuble bas, déco : pas un mur
+    if (Math.min(sx, sz) > 0.75) return;    // bloc épais dans les deux sens : pas une cloison
+    if (sx + sz < 1.0) return;              // trop petit : poteau / accessoire
+    if (nm.indexOf('Palier_Mats') === 0 || nm.indexOf('HallRDC_Mats') === 0) {
+      if (sy < 1.6 || Math.min(sx, sz) > 0.5) return;   // modèle du hall fusionné : seuls les panneaux muraux nets
+    }
+    registerFadeWall(o, bb.min.x, bb.min.z, bb.max.x, bb.max.z, 'studio');
+  });
+}
+/* Le segment caméra -> personnage traverse-t-il ce mur ? (test segment /
+   rectangle en XZ, marges exclues aux deux extrémités ; si le joueur ou
+   la caméra est DANS l'emprise du mur — seuil de porte — pas
+   d'occlusion.) */
+function segHitsWallRect(cx, cz, px, pz, e) {
+  var x0 = e.x0 - 0.04, x1 = e.x1 + 0.04, z0 = e.z0 - 0.04, z1 = e.z1 + 0.04;
+  if (px > x0 - 0.25 && px < x1 + 0.25 && pz > z0 - 0.25 && pz < z1 + 0.25) return false;
+  if (cx > x0 && cx < x1 && cz > z0 && cz < z1) return false;
+  var dx = px - cx, dz = pz - cz;
+  var tmin = 0.02, tmax = 0.98, ta, tb, tt;
+  if (Math.abs(dx) < 1e-9) { if (cx < x0 || cx > x1) return false; }
+  else { ta = (x0 - cx) / dx; tb = (x1 - cx) / dx; if (ta > tb) { tt = ta; ta = tb; tb = tt; } tmin = Math.max(tmin, ta); tmax = Math.min(tmax, tb); if (tmin > tmax) return false; }
+  if (Math.abs(dz) < 1e-9) { if (cz < z0 || cz > z1) return false; }
+  else { ta = (z0 - cz) / dz; tb = (z1 - cz) / dz; if (ta > tb) { tt = ta; ta = tb; tb = tt; } tmin = Math.max(tmin, ta); tmax = Math.min(tmax, tb); if (tmin > tmax) return false; }
+  return true;
+}
+function updateWallFade(dt) {
+  if (!fadeWalls.length || !player || !camera) return;
+  var indoor = S.mode === 'foot' && playerZone() !== 'out';   // jamais de transparence en extérieur
+  var cx = camera.position.x, cz = camera.position.z;
+  var px = player.position.x, pz = player.position.z;
+  var k = Math.min(1, dt * 9);   // fondu rapide (~0,25 s)
+  for (var i = 0; i < fadeWalls.length; i++) {
+    var e = fadeWalls[i];
+    e.target = (indoor && segHitsWallRect(cx, cz, px, pz, e)) ? 0 : 1;
+    if (e.cur !== e.target) {
+      e.cur += (e.target - e.cur) * k;
+      if (Math.abs(e.target - e.cur) < 0.02) e.cur = e.target;
+      for (var j = 0; j < e.mats.length; j++) {
+        var mm = e.mats[j];
+        mm.m.opacity = mm.base * e.cur;
+        mm.m.transparent = e.cur < 0.999 || mm.baseT;
+        mm.m.depthWrite = e.cur > 0.6;
+      }
+      e.mesh.visible = e.cur > 0.02;
+    }
+  }
+}
 /* PASSE N°3 — point bloquant pour la caméra EXTÉRIEURE : cellule de la
    grille ville bloquée, ou intérieur d'un RECT qui couvre la hauteur de
    la caméra (façades de la ville, périmètre de la tour, murs de la
@@ -2611,7 +2691,25 @@ function defineInteractables() {
       walkTo(HX(-7.5), HZ(3.2), 3.2).then(function () {
         return walkTo(HX(-7.5), HZ(0.5), 3.2);
       }).then(function () {
-        player.position.set(HX(-6.22), HOUSE_FLOOR_RDC, HZ(0.5));
+        /* PASSE CORRECTIVE (2026-12-20, capture de Naya : « dans le
+           canapé, pas sur le canapé ») — ancre d'assise RELEVÉE et
+           AVANCÉE, sur mesures prises dans les GLB réels :
+           - dessus d'assise du canapé cloné, au point d'assise :
+             0,60 m au-dessus du sol (raycasts verticaux sur la
+             géométrie de Canape_Salon : couronnes des coussins
+             0,53..0,61 m, 0,60 m au centre) ;
+           - clip « sit » du personnage : os Hips à 0,239 (unités du
+             modèle) x 2,10 = 0,50 m au-dessus de l'origine, et le
+             bassin descend ~0,10 m sous l'articulation ;
+           - ancienne ancre (origine AU SOL en x = -6,22) : bassin à
+             ~0,40 m, soit ~0,20 m SOUS le dessus du coussin — le corps
+             était avalé par l'assise.
+           Nouvelle ancre : origine relevée de +0,20 m (bassin posé SUR
+           le coussin : 0,60 - 0,50 + 0,10) et avancée de 0,08 m vers
+           le bord de l'assise (x -6,22 -> -6,30 ; bord avant à -6,90,
+           dossier contre le dos à l'est). La caméra d'action canapé
+           (côté ouvert, visage visible) est inchangée. */
+        player.position.set(HX(-6.30), HOUSE_FLOOR_RDC + 0.20, HZ(0.5));
         playerHeading = -Math.PI / 2;   // face à la TV (-x), dos contre le dossier (à l'est)
         player.rotation.y = playerHeading;
         S.sitting = 'canape';
@@ -3285,7 +3383,7 @@ function astarInterior(gi, x0, z0, x1, z1) {
 }
 function buildGuidePath() {
   guidePath = [];
-  if (!player || !S.guideOn || S.guideStep > 3) { buildGuideLine(); return; }
+  if (!player || (!S.guideOn && !S.navTarget) || (!S.navTarget && S.guideStep > 3)) { buildGuideLine(); guideSig = guideSignature(); return; }
   var P = player.position;
   var pts = [];
   function leg(x, z, py) { pts.push({ x: x, z: z, y: guideY(x, z, py) }); }
@@ -3336,6 +3434,36 @@ function buildGuidePath() {
     if (giS !== targetGi) ileg(giS, SX(7.05), SZ(0));   // jusqu'au devant d'ascenseur (seuil), la suite après le changement d'étage
     else ileg(giS, tx, tz);
   }
+  /* PASSE CORRECTIVE — guidage libre des boutons HUD « Maison » /
+     « Studio » (S.navTarget) : il RÉUTILISE exactement les mêmes
+     segments routés que le guide du débutant (rues et portes en ville,
+     A* par les portes dans les coques, enchaînement par les seuils :
+     sortie du bâtiment courant, entrée de la tour, devant d'ascenseur,
+     puis étage). Le tracé se reconstruit à chaque changement d'espace
+     (signature) : aucun segment ne traverse un mur, une voiture ou une
+     clôture, et chaque morceau reste dans son espace. Le guide du
+     débutant n'est pas modifié dans son principe : si les deux sont
+     actifs, le guidage libre a la priorité d'affichage et le tracé du
+     débutant est reconstruit quand le guidage libre s'arrête. */
+  if (S.navTarget) {
+    if (S.navTarget === 'maison') {
+      if (S.isInside === 'maison') maisonLeg(HX(0), HZ(5.6));            // déjà dedans : vers l'entrée, côté intérieur
+      else if (S.isInside === 'studio') studioLeg(SX(13.0), SZ(0), 2);   // sortir de la tour d'abord ; la suite après le franchissement du seuil
+      else doorLeg(maisonE);                                             // en ville : rues -> portail -> porte de la maison
+    } else {
+      if (S.isInside === 'studio') {
+        if (P.y < SHELL_STUDIO_POS.y + 2.6) studioLeg(SX(7.05), SZ(0), 3);   // hall -> devant d'ascenseur ; l'étage après la montée
+        else { ileg(3, SX(3.5), SZ(-10.0)); ileg(3, SX(-5.2), SZ(0)); }      // étage -> porte du studio -> poste d'antenne
+      }
+      else if (S.isInside === 'maison') maisonLeg(HX(0), HZ(5.6));       // sortir de la maison d'abord
+      else doorLeg(studioE);                                             // en ville : rues -> entrée de la tour
+    }
+    guidePath = pts;
+    guideBuildPos = { x: P.x, z: P.z };
+    guideSig = guideSignature();
+    buildGuideLine();
+    return;
+  }
   var step = S.guideStep;
   if (step === 0) {
     if (S.isInside === 'maison') { maisonLeg(HX(-6), HZ(0.5)); }   // VERSION CONSOLIDÉE : cible = le canapé du nouveau salon
@@ -3359,6 +3487,7 @@ function buildGuidePath() {
   }
   guidePath = pts;
   guideBuildPos = { x: P.x, z: P.z };
+  guideSig = guideSignature();
   buildGuideLine();
 }
 function buildGuideLine() {
@@ -3396,7 +3525,41 @@ function setGuideLineVisible(v) {
   if (guideDot) guideDot.visible = v && !!guideLine;
 }
 function updateGuide(dt) {
-  if (!S.guideOn || S.guideStep > 3 || !player) { setGuideLineVisible(false); return; }
+  if ((!S.guideOn && !S.navTarget) || !player) { setGuideLineVisible(false); return; }
+  if (S.navTarget) {
+    /* Guidage libre (boutons Maison / Studio) : arrêt à l'arrivée sur le
+       point demandé — l'entrée de la maison (franchissement du seuil ou
+       proximité immédiate de la porte) ou le poste du studio à l'étage
+       (fin de l'enchaînement hall -> ascenseur -> étage). */
+    var nP = player.position, nDone = false;
+    if (S.navTarget === 'maison') nDone = S.isInside === 'maison' || (!S.isInside && Math.hypot(nP.x - HOUSE_POS.x, nP.z - (HOUSE_POS.z + 3.2)) < 1.4);
+    else nDone = S.isInside === 'studio' && nP.y > SHELL_STUDIO_POS.y + 2.6 && Math.hypot(nP.x - SX(-5.2), nP.z - SZ(0)) < 2.4;
+    if (nDone) {
+      var nWas = S.navTarget;
+      stopNavGuide();
+      toast(nWas === 'maison' ? 'Te voilà à la maison.' : 'Te voilà au studio.', 3200);
+      if (S.guideOn && S.guideStep <= 3) buildGuidePath();   // le guide du débutant reprend la main s'il était actif
+      return;
+    }
+    if (guideSignature() !== guideSig || !guideBuildPos || Math.hypot(nP.x - guideBuildPos.x, nP.z - guideBuildPos.z) > 2.5) buildGuidePath();
+    setGuideLineVisible(S.mode === 'foot');
+    guidePulse += dt;
+    if (guideLine && guideLine.material) guideLine.material.opacity = 0.82 + 0.18 * Math.sin(guidePulse * 5);
+    if (guideDot && guideLine && guideLine.visible && guidePath.length > 1 && guideCum.length > 1) {
+      var nTotal = guideCum[guideCum.length - 1];
+      if (nTotal > 0.5) {
+        guideDist = (guideDist + dt * 5) % nTotal;
+        var nsi = 1;
+        while (nsi < guideCum.length - 1 && guideCum[nsi] < guideDist) nsi++;
+        var nSeg = (guideCum[nsi] - guideCum[nsi - 1]) || 1;
+        var nt = (guideDist - guideCum[nsi - 1]) / nSeg;
+        var na = guidePath[nsi - 1], nb = guidePath[nsi];
+        guideDot.position.set(na.x + (nb.x - na.x) * nt, na.y + (nb.y - na.y) * nt + 0.05, na.z + (nb.z - na.z) * nt);
+      }
+    }
+    return;
+  }
+  if (S.guideStep > 3) { setGuideLineVisible(false); return; }
   var step = S.guideStep, done = false;
   if (step === 0 && S.isInside === 'maison') done = true;
   else if (step === 1 && S.isInside === 'studio') done = true;
@@ -3410,9 +3573,12 @@ function updateGuide(dt) {
     saveGame();
     return;
   }
-  guideTimer += dt;
+  /* PASSE PERFORMANCE : le tracé n'est recalculé QUE si la cible ou
+     l'espace a changé (signature) ou si le joueur a changé de zone de
+     2,5 m — l'ancien recalcul périodique toutes les 0,9 s relançait des
+     A* en continu pour rien. */
   var moved = guideBuildPos ? Math.hypot(player.position.x - guideBuildPos.x, player.position.z - guideBuildPos.z) : 99;
-  if (guideTimer > 0.9 || moved > 2.5) { guideTimer = 0; buildGuidePath(); }
+  if (guideSignature() !== guideSig || moved > 2.5) { buildGuidePath(); }
   setGuideLineVisible(S.mode === 'foot');
   // Flux animé : pulsation de la ligne en plus du point qui la parcourt.
   guidePulse += dt;
@@ -3450,6 +3616,7 @@ function showGuideStep() {
 function hideGuideCard() { $('guide-card').classList.add('hidden'); }
 function endGuide(finished) {
   S.guideOn = false;
+  S.navTarget = null; refreshNavBtns();
   if (finished) S.guideStep = 4;
   hideGuideCard();
   if (guideLine) { scene.remove(guideLine); guideLine.geometry.dispose(); guideLine = null; }
@@ -3457,6 +3624,32 @@ function endGuide(finished) {
   guidePath = [];
   if (!S.firstEmit) SRT2.setObjective('<b>Objectif :</b> découvre ta maison, puis va au studio Shade Radio');
   saveGame();
+}
+/* ---------- Guidage libre des boutons HUD « Maison » / « Studio » ----------
+   (passe corrective : remplace les marqueurs flottants supprimés) */
+var guideSig = '';
+function guideSignature() { return S.guideStep + '|' + (S.navTarget || '') + '|' + (S.isInside || '') + '|' + S.elevLevel + '|' + (S.guideOn ? 1 : 0); }
+function refreshNavBtns() {
+  var bm = $('btn-nav-maison'), bs = $('btn-nav-studio');
+  if (bm) bm.classList.toggle('active', S.navTarget === 'maison');
+  if (bs) bs.classList.toggle('active', S.navTarget === 'studio');
+}
+function startNavGuide(target) {
+  if (!S.started || !player) return;
+  if (S.navTarget === target) { stopNavGuide(); toast('Guidage arrêté.'); return; }   // second clic sur le même bouton : on arrête
+  S.navTarget = target;
+  refreshNavBtns();
+  buildGuidePath();
+  toast(target === 'maison' ? 'Suis la ligne cyan jusqu\'à la maison.' : 'Suis la ligne cyan jusqu\'au studio.', 3200);
+}
+function stopNavGuide() {
+  S.navTarget = null;
+  refreshNavBtns();
+  if (!S.guideOn) {
+    if (guideLine) { scene.remove(guideLine); guideLine.geometry.dispose(); guideLine.material.dispose(); guideLine = null; }
+    if (guideDot) guideDot.visible = false;
+    guidePath = [];
+  }
 }
 
 /* ---------- HUD ---------- */
@@ -3500,18 +3693,27 @@ function animate() {
     saveTimer += dt;
     if (saveTimer > 6) { saveTimer = 0; saveGame(); }
   }
-  updateLiveScreens();   // VERSION CONSOLIDÉE : écrans vivants (throttle interne 120 ms)
-  updateMarkers();       // VERSION CONSOLIDÉE : flottement des repères MAISON / STUDIO
+  updateLiveScreens();   // écrans vivants (throttle interne 300 ms, limité à l'espace du joueur)
   updateCamera(dt);
+  updateWallFade(dt);    // PASSE CORRECTIVE : transparence des murs occlusants en intérieur — APRÈS updateCamera, sur la position caméra finale de la frame (la caméra ne bouge pas pour ça)
   if (renderer) renderer.render(scene, camera);
 }
 
 /* ---------- Initialisation ---------- */
 function initScene() {
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  /* PASSE PERFORMANCE (2026-12-20) : pixelRatio plafonné à 1,5 (au lieu
+     de 2) — le nombre de pixels à dessiner chute de ~44 % sur les écrans
+     denses, sans différence visible sur ce style cartoon. */
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
+  /* Ombres : résolution de la shadow map ramenée de 2048 à 1024.
+     L'alternative « shadowMap.autoUpdate = false » a été ÉCARTÉE : le
+     soleil SUIT le joueur à chaque frame (voir updateCamera), donc une
+     carte figée afficherait des ombres décalées dès que le joueur
+     avance ; la baisse de résolution est la voie sûre, sans régression
+     visible à cette échelle de caméra. */
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -3528,7 +3730,7 @@ function initScene() {
   scene.add(hemi);
   sunLight = new THREE.DirectionalLight(0xfff1d6, 1.25);  // lumière chaude
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(2048, 2048);
+  sunLight.shadow.mapSize.set(1024, 1024);   // passe performance : 2048 -> 1024 (voir initScene)
   sunLight.shadow.camera.left = -55; sunLight.shadow.camera.right = 55;
   sunLight.shadow.camera.top = 55; sunLight.shadow.camera.bottom = -55;
   sunLight.shadow.camera.near = 5; sunLight.shadow.camera.far = 220;
@@ -3566,7 +3768,6 @@ function initScene() {
     renderer.setSize(window.innerWidth, window.innerHeight);
     checkPortrait();
   });
-  buildMarkers();   // VERSION CONSOLIDÉE (bloc D) : repères flottants MAISON / STUDIO
 }
 function checkPortrait() {
   var touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
@@ -3651,7 +3852,7 @@ function startGame() {
   if (gotoName && player) {
     var GP = {
       maison: { x: HX(0), y: HOUSE_FLOOR_RDC, z: HZ(4.9), h: Math.PI, elev: null, inside: 'maison' },   // VERSION CONSOLIDÉE : spawn de la NOUVELLE maison (= spawn du registre)
-      hall:   { x: SX(8.2), y: STUDIO_FLOOR_RDC,   z: SZ(-1.1),  h: 1.81, elev: 0, inside: 'studio' },   // VERSION CONSOLIDÉE (B2) : même arrivée que le spawn du registre — dans la bande du hall, cap 1,81 vers le mur du logo ; preuve par rayons du frustum réel contre la géométrie décodée : logo entier touché en 5/5 points (16:9 et 4:3), front central visible (moitié sud des portes dorées + encadrement), personnage à ~51 % du cadre. Historique : passe n°2 (9,3 ; 5,5) était HORS de la boîte du modèle (mur gris) ; passe n°3 (8,3 ; 0,2, cap π) voyait le logo en angle rasant illisible depuis la caméra réelle.
+      hall:   { x: SX(12.2), y: STUDIO_FLOOR_RDC,   z: SZ(-3.6),  h: -Math.PI / 2, elev: 0, inside: 'studio' },   // PASSE CORRECTIVE (2026-12-20) : arrivée CÔTÉ ENTRÉE, en (12,2 ; -3,6), cap -π/2 = face au logo (direction -x locale, logo en x = 10,36, z -5,8..-1,4) ; le snap place la caméra derrière lui (côté est) : le logo entier tient dans le champ VERTICAL du jeu (FOV 58°), personnage cadré avec marge. Les fronts d'ascenseur (~4 m à l'ouest, derrière le mur du logo) ne peuvent PAS tenir dans le même cadre — priorité au logo. Historique : (8,2 ; -1,1) cap 1,81 était à l'ouest du logo, masqué par un pilier ; les « preuves » antérieures utilisaient une FOV horizontale alors que le jeu rend en FOV verticale.
       studio: { x: SX(-5.2), y: STUDIO_FLOOR_ETAGE, z: SZ(2.6),   h: Math.PI, elev: 1, inside: 'studio' },
       regie:  { x: SX(-5.5), y: STUDIO_FLOOR_ETAGE, z: SZ(-12.15), h: Math.PI, elev: 1, inside: 'studio' }
     }[gotoName];
@@ -3708,6 +3909,8 @@ function initUI() {
   });
   $('btn-guide-no').addEventListener('click', function () { S.guideAsked = true; hideGuideCard(); saveGame(); });
   $('btn-guide-stop').addEventListener('click', function () { endGuide(false); toast('Guide arrêté. L\'objectif reste affiché en haut de l\'écran.'); });
+  $('btn-nav-maison').addEventListener('click', function () { startNavGuide('maison'); });
+  $('btn-nav-studio').addEventListener('click', function () { startNavGuide('studio'); });
   $('btn-elev-up').addEventListener('click', function () { rideElevator(1); });
   $('btn-elev-down').addEventListener('click', function () { rideElevator(0); });
   $('btn-zoom-in').addEventListener('click', function () { S.zoom = clamp(S.zoom - 1, 0, 2); });
