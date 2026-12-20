@@ -102,6 +102,13 @@
       #joystick{position:absolute;right:1rem;left:auto;bottom:calc(1rem + var(--bottom-pad));width:8.2rem;height:8.2rem;border-radius:50%;
         background:rgba(10,18,51,.45);border:1.5px solid rgba(255,255,255,.25);pointer-events:auto;touch-action:none;display:none;}
       body.touch #joystick{display:block;}
+      /* Rappel des contrôles ORDINATEUR (flèches uniquement) : visible
+         uniquement sans tactile — sur téléphone, le joystick parle de lui-même. */
+      #kbd-hint{position:absolute;left:.6rem;bottom:calc(1rem + var(--bottom-pad));background:var(--panel);
+        border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:.34rem .8rem;
+        font-size:.74rem;font-weight:700;color:var(--ink-dim);letter-spacing:.02em;}
+      #kbd-hint b{color:var(--gold2);}
+      body.touch #kbd-hint{display:none;}
       /* Sur tactile, le bouton d'action passe à gauche pour laisser la droite au joystick. */
       body.touch #btn-action{right:auto;left:1rem;}
 
@@ -204,6 +211,7 @@
           <button class="icon-btn zoom-btn pe" id="btn-zoom-in" aria-label="Zoomer">+</button>
           <button class="icon-btn zoom-btn pe" id="btn-zoom-out" aria-label="Dézoomer">−</button>
         </div>
+        <div id="kbd-hint"><b>↑</b> avancer · <b>↓</b> reculer · <b>← →</b> tourner</div>
         <div id="joystick"><div id="joy-knob"></div></div>
         <button class="btn btn-gold hidden" id="btn-action"><span id="action-label">Action</span><small id="action-sub"></small></button>
         <div id="elevator-panel" class="hidden">
@@ -234,7 +242,7 @@
             <li><b>Au studio :</b> émet au poste d'émission et travaille en régie au bureau Miller.</li>
             <li><b>Surveille tes jauges :</b> faim, soif et énergie baissent avec le temps.</li>
           </ul>
-          <p>Déplacement : ZQSD / flèches sur ordinateur, joystick sur téléphone. Caméra : boutons + / − ou molette. Bouton doré = action. Un guide avec ligne cyan peut te mener pas à pas au début.</p>
+          <p>Déplacement (ordinateur) : flèches du clavier — ↑ avancer, ↓ reculer, ← et → pour tourner. Joystick sur téléphone. Caméra : boutons + / − ou molette. Bouton doré = action. Un guide avec ligne cyan peut te mener pas à pas au début.</p>
           <div class="center"><button class="btn btn-gold" id="btn-goal-close">FERMER</button></div>
         </div>
       </div>
@@ -1017,6 +1025,24 @@ function applyAsset(key, gltf) {
      'Ascenseur_Portes_Etage', 'Ascenseur_Boutons', 'Ascenseur_Boutons_Etage', 'Porte_Entree_Gauche', 'Porte_Entree_Droite', 'Porte_Studio',
      'Porte_Regie', 'Porte_Bureau', 'Porte_Salon', 'Plafond_Studio', 'Plafond_Regie', 'Plafond_Bureau', 'Sol_Palier',
      'Studio_DisqueOr_01'].forEach(function (n) { studioNodes[n] = findNode(sc, n); });
+    /* DISQUES D'OR (mur ouest du studio, x local -13,80, z 4,14..7,86) :
+       présents et dégagés dans le modèle, mais leur matériau « record »
+       (n°48, réservé aux 6 plaques) n'a pas de metallicFactor dans le
+       GLB -> défaut glTF 1,0 ; sans carte d'environnement dans la scène,
+       un métal à 1,0 rend quasi NOIR sur le mur sombre : disques
+       invisibles en jeu (même piège que le bureau moderne). On ramène le
+       métal à 0,25 pour que la texture dorée ressorte sous l'éclairage
+       du studio — plus une lumière chaude dédiée devant le mur des
+       disques (voir initScene). */
+    ['Studio_DisqueOr_01', 'Studio_DisqueOr_02', 'Studio_DisqueOr_03', 'Studio_DisqueOr_04', 'Studio_DisqueOr_05', 'Studio_DisqueOr_06'].forEach(function (n) {
+      var nd = findNode(sc, n);
+      if (!nd) return;
+      nd.traverse(function (o) {
+        if (!o.isMesh) return;
+        var ms = Array.isArray(o.material) ? o.material : [o.material];
+        ms.forEach(function (mt) { if (mt && typeof mt.metalness === 'number') mt.metalness = 0.25; });
+      });
+    });
     // Portes coulissantes automatiques (proximité)
     function sDoor(name, axis, delta, cx, cz, radius) {
       var nd = studioNodes[name];
@@ -1224,11 +1250,21 @@ function initJoystick() {
   }
 }
 function readInput() {
+  /* CONTRÔLES ORDINATEUR (schéma décidé par Naya) : UNIQUEMENT les
+     flèches directionnelles, lues par e.code (position physique,
+     indépendante de la disposition AZERTY/QWERTY — vérifié sur la
+     version déployée : les touches étaient bien en e.code, le souci
+     n'était pas là). L'ancien schéma déplaçait en « strafe » relatif à
+     la caméra : ←/→ faisaient des pas de côté au lieu de tourner, et ↓
+     déclenchait une boucle cap/caméra qui faisait pirouetter le
+     personnage (cap mesuré à -673° en 1 s dans le harnais) au lieu de
+     le faire reculer — d'où le ressenti « le personnage n'avance pas ».
+     Désormais : ↑ = avancer, ↓ = reculer, dans l'orientation du
+     personnage ; ←/→ = TOURNER (voir updatePlayer). Le joystick
+     tactile, lui, fournit f et r (translation libre). */
   var f = 0, r = 0;
-  if (keys['KeyW'] || keys['ArrowUp']) f += 1;
-  if (keys['KeyS'] || keys['ArrowDown']) f -= 1;
-  if (keys['KeyD'] || keys['ArrowRight']) r += 1;
-  if (keys['KeyA'] || keys['ArrowLeft']) r -= 1;
+  if (keys['ArrowUp']) f += 1;
+  if (keys['ArrowDown']) f -= 1;
   if (joy.active) { f += -joy.y; r += joy.x; }
   var mag = Math.hypot(f, r);
   if (mag > 1) { f /= mag; r /= mag; mag = 1; }
@@ -1278,14 +1314,28 @@ function updatePlayer(dt) {
     }
   } else if (!S.inputLocked && !S.busyAction) {
     var inp = readInput();
+    /* ←/→ : ROTATION du personnage sur place (2,4 rad/s), le déplacement
+       suit ensuite son orientation — schéma « flèches » de Naya. */
+    var turning = 0;
+    if (keys['ArrowLeft']) turning += 1;
+    if (keys['ArrowRight']) turning -= 1;
+    if (turning) playerHeading += turning * 2.4 * dt;
     if (inp.mag > 0.08) {
-      var F = { x: Math.sin(camYaw), z: Math.cos(camYaw) };
-      var R = { x: -Math.cos(camYaw), z: Math.sin(camYaw) };
-      var mx = F.x * inp.f + R.x * inp.r, mz = F.z * inp.f + R.z * inp.r;
-      var ml = Math.hypot(mx, mz) || 1;
-      mx /= ml; mz /= ml;
-      var th2 = Math.atan2(mx, mz);
-      playerHeading = angleLerp(playerHeading, th2, 1 - Math.exp(-13 * dt));
+      var mx, mz;
+      if (joy.active) {
+        // Joystick tactile : translation libre relative à la caméra.
+        var F = { x: Math.sin(camYaw), z: Math.cos(camYaw) };
+        var R = { x: -Math.cos(camYaw), z: Math.sin(camYaw) };
+        mx = F.x * inp.f + R.x * inp.r; mz = F.z * inp.f + R.z * inp.r;
+        var ml = Math.hypot(mx, mz) || 1;
+        mx /= ml; mz /= ml;
+        var th2 = Math.atan2(mx, mz);
+        playerHeading = angleLerp(playerHeading, th2, 1 - Math.exp(-13 * dt));
+      } else {
+        // Clavier : on avance/recule DANS l'orientation du personnage.
+        mx = Math.sin(playerHeading) * inp.f;
+        mz = Math.cos(playerHeading) * inp.f;
+      }
       var sp = (inp.run ? 6.4 : 3.4) * Math.min(1, inp.mag + 0.25);
       var res2 = collideMove(player.position.x, player.position.z, mx * sp * dt, mz * sp * dt, 0.45, player.position.y, 'player');
       player.position.x = res2.x; player.position.z = res2.z;
@@ -1387,24 +1437,96 @@ function clampCameraToGrid(gi, tx, tz, desired) {
   desired.y = clamp(desired.y, g.floorY + 0.4, IGRID_CEIL[gi] - 0.3);
   var nf = nearestErodedFree(gi, desired.x, desired.z);
   if (nf) { desired.x = nf.x; desired.z = nf.z; }
-  var far = farthestFreeOnSegment(gi, tx, tz, desired.x, desired.z, true);
-  if (far.dist >= 0.55) { desired.x = far.x; desired.z = far.z; return desired; }
-  var farPlain = farthestFreeOnSegment(gi, tx, tz, desired.x, desired.z, false);
-  if (farPlain.dist >= 0.3) { desired.x = farPlain.x; desired.z = farPlain.z; return desired; }
-  var home = nearestErodedFree(gi, tx, tz);
-  if (home) { desired.x = home.x; desired.z = home.z; }
-  /* Distance caméra-personnage MINIMALE garantie en intérieur : si la
-     contrainte de grille a ramené la caméra à moins d'1,05 m du
-     personnage (pièce étroite, retour d'action…), on la recule le long
-     de sa direction jusqu'à 1,05 m mini si l'espace libre le permet —
-     la caméra ne finit jamais dans la tête du personnage. */
+  /* Point libre le plus éloigné sur le rayon personnage -> visée. Le
+     point retenu est mémorisé (best) SANS retour anticipé : le contrôle
+     de cadrage ci-dessous s'applique TOUJOURS. (Avant ce correctif, les
+     retours anticipés à 0,55/0,30 m sautaient la distance minimale dès
+     qu'un mur ou un meuble raccourcissait le rayon : caméra à 0,71 m au
+     spawn régie, 0,92 m au spawn maison — tête+torse au mieux.) */
+  /* ORIGINE des rayons : aux spawns maison (canapé, bureau), la cellule
+     du personnage est ELLE-MÊME bloquée dans la grille (meuble rasterisé
+     puis dilaté ; le joueur y tient grâce à l'exemption de collision,
+     pas la caméra). Tout segment partant du personnage y casse donc à
+     0,00 m dans TOUTES les directions — mesuré en simulation. Dans ce
+     cas, les rayons partent du point libre érodé le plus proche du
+     personnage (≤ ~1,2 m, même pièce) : la recherche redevient possible,
+     la caméra survole le meuble bas au lieu de rester dans la tête. */
+  var homePt = nearestErodedFree(gi, tx, tz);
+  var ox = tx, oz = tz;
+  if (homePt && !igridErodedFreeAt(gi, tx, tz)) { ox = homePt.x; oz = homePt.z; }
+  var best = null;
+  var far = farthestFreeOnSegment(gi, ox, oz, desired.x, desired.z, true);
+  if (far.dist >= 0.55) best = { x: far.x, z: far.z };
+  else {
+    var farPlain = farthestFreeOnSegment(gi, ox, oz, desired.x, desired.z, false);
+    if (farPlain.dist >= 0.3) best = { x: farPlain.x, z: farPlain.z };
+  }
+  if (!best && homePt) best = { x: homePt.x, z: homePt.z };
+  var bd = best ? Math.hypot(best.x - tx, best.z - tz) : 0;
+  /* CADRAGE GARANTI : si le rayon derrière le personnage est bloqué à
+     moins de 2,0 m (cloison de la régie à 0,82 m du spawn, canapé et mur
+     sud de la maison…), reculer dans l'axe est impossible — on cherche
+     AUTOUR du personnage (par pas de ~29°, jusqu'au demi-tour) la
+     direction la plus dégagée et on y place la caméra, jusqu'à la
+     distance intérieure normale de 2,35 m. La caméra ne reste donc
+     jamais collée dans la tête faute de place dans l'axe, à AUCUN spawn
+     intérieur (portes, ?goto, ascenseur, retours d'action). */
+  if (bd < 2.0) {
+    var baseAng = Math.atan2(desired.x - ox, desired.z - oz);
+    if (bd > 0.01 && best) baseAng = Math.atan2(best.x - ox, best.z - oz);
+    var OFFS = [0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.0, -2.0, 2.5, -2.5, Math.PI];
+    for (var oi = 0; oi < OFFS.length; oi++) {
+      var a = baseAng + OFFS[oi];
+      var fd = farthestFreeOnSegment(gi, ox, oz, ox + Math.sin(a) * 3.6, oz + Math.cos(a) * 3.6, true);
+      var pd = Math.hypot(fd.x - tx, fd.z - tz);
+      if (pd > bd + 0.05) {
+        bd = pd;
+        best = { x: fd.x, z: fd.z };
+        if (bd >= 2.3) break;
+      }
+    }
+    /* 2e passe, segments « plain » (sans érosion) : dans les poches très
+       étroites de la grille (autour du bureau moderne, l'érosion 3x3
+       scelle toutes les directions), on suit le segment libre au sens
+       plain — le même critère que le garde-fou caméra d'updateCamera —
+       puis on recale le point sur la cellule érodée la plus proche, en
+       vérifiant que le segment origine -> point reste libre. */
+    if (bd < 2.0) {
+      for (var pj = 0; pj < OFFS.length; pj++) {
+        var a2 = baseAng + OFFS[pj];
+        var fp = farthestFreeOnSegment(gi, ox, oz, ox + Math.sin(a2) * 3.6, oz + Math.cos(a2) * 3.6, false);
+        if (fp.dist < 0.3) continue;
+        var snap = nearestErodedFree(gi, fp.x, fp.z);
+        if (!snap) continue;
+        var segLen = Math.hypot(snap.x - ox, snap.z - oz);
+        var segOk = farthestFreeOnSegment(gi, ox, oz, snap.x, snap.z, false);
+        if (segOk.dist < segLen - 0.13) continue;
+        var pd2 = Math.hypot(snap.x - tx, snap.z - tz);
+        if (pd2 > bd + 0.05) { bd = pd2; best = { x: snap.x, z: snap.z }; if (bd >= 2.3) break; }
+      }
+    }
+    /* La recherche peut aboutir un peu au-delà de 2,35 m du personnage
+       (origine décalée) : on ramène le point à 2,35 m le long du segment
+       origine -> point, qui est libre par construction. */
+    if (best && bd > 2.35) {
+      var segLen = Math.hypot(best.x - ox, best.z - oz);
+      if (segLen > 0.01) {
+        var back = Math.max(0, segLen - (bd - 2.35));
+        best = { x: ox + (best.x - ox) * back / segLen, z: oz + (best.z - oz) * back / segLen };
+        bd = Math.hypot(best.x - tx, best.z - tz);
+      }
+    }
+  }
+  if (best) { desired.x = best.x; desired.z = best.z; }
+  /* Distance caméra-personnage MINIMALE absolue (1,05 m) : tentée le long
+     de la direction RETENUE (qui peut être la direction dégagée trouvée
+     ci-dessus), pas seulement le long de l'axe d'origine bloqué. */
   var cdx = desired.x - tx, cdz = desired.z - tz, cd = Math.hypot(cdx, cdz);
   if (cd < 1.05) {
     var ux = cd > 0.01 ? cdx / cd : 0, uz = cd > 0.01 ? cdz / cd : 1;
-    var farMin = farthestFreeOnSegment(gi, tx, tz, tx + ux * 2.35, tz + uz * 2.35, false);
-    if (farMin.dist >= 1.05) {
-      var dd = Math.min(farMin.dist, 2.35);
-      desired.x = tx + ux * dd; desired.z = tz + uz * dd;
+    var farMin = farthestFreeOnSegment(gi, ox, oz, ox + ux * 2.35, oz + uz * 2.35, false);
+    if (farMin.dist >= 1.05 && Math.hypot(farMin.x - tx, farMin.z - tz) > cd) {
+      desired.x = farMin.x; desired.z = farMin.z;
     }
   }
   return desired;
@@ -1459,7 +1581,15 @@ function updateCamera(dt) {
     } else {
       var segFar = farthestFreeOnSegment(camGi, target.x, target.z, camPos.x, camPos.z, false);
       var segFull = Math.hypot(camPos.x - target.x, camPos.z - target.z);
-      if (segFar.dist < segFull - 0.13) camPos.set(segFar.x, camPos.y, segFar.z);
+      if (segFar.dist < segFull - 0.13) {
+        /* Si le segment est bloqué presque dès le personnage (spawn contre
+           un meuble rasterisé : canapé, lit…), segFar vaut ~0 et plaquait
+           la caméra SUR le personnage (distance 0,00 m à la 1re image).
+           En dessous d'1,05 m on retombe donc sur la visée du clamp par
+           grille, dont le segment est libre par construction. */
+        if (segFar.dist >= 1.05) camPos.set(segFar.x, camPos.y, segFar.z);
+        else camPos.copy(desired);
+      }
     }
   }
   camera.position.copy(camPos);
@@ -1641,7 +1771,7 @@ function defineInteractables() {
     },
     available: function () { return S.mode === 'foot' && !!sedan && !S.lying && !S.sitting && player.position.y < 2; },
     label: function () { return 'Monter dans la berline'; },
-    sub: function () { return 'Conduite : joystick ou ZQSD'; },
+    sub: function () { return 'Conduite : flèches ou joystick'; },
     action: function () { enterCar(); }
   });
 }
@@ -1846,7 +1976,7 @@ function enterCar() {
       S.mode = 'car';
       S.inputLocked = false;
       camYaw = sedan.heading;
-      toast('Conduite : joystick ou ZQSD · descendre = bouton doré');
+      toast('Conduite : flèches du clavier (ou joystick) · descendre = bouton doré');
     });
 }
 function exitCar() {
@@ -1873,7 +2003,9 @@ function updateCar(dt) {
   if (S.mode !== 'car') return;
   var inp = readInput();
   var v = sedan;
-  var steerTarget = -inp.r * 0.5;
+  // Direction : ←/→ au clavier (mêmes flèches qu'à pied), joystick sinon.
+  var rKey = (keys['ArrowRight'] ? 1 : 0) - (keys['ArrowLeft'] ? 1 : 0);
+  var steerTarget = -(rKey + inp.r) * 0.5;
   v.steer = lerp(v.steer, steerTarget, 1 - Math.exp(-10 * dt));
   if (inp.f > 0.05) v.speed += 9 * inp.f * dt;
   else if (inp.f < -0.05) v.speed += (v.speed > 0.2 ? 16 : 7) * inp.f * dt;
@@ -2294,6 +2426,7 @@ function initScene() {
   shellLight(SHELL_STUDIO_POS.x - 5, SHELL_STUDIO_POS.y + 7.0, SHELL_STUDIO_POS.z, 0.85, 22);      // studio (étage)
   shellLight(SHELL_STUDIO_POS.x - 6, SHELL_STUDIO_POS.y + 7.0, SHELL_STUDIO_POS.z - 14, 0.7, 16);  // régie
   shellLight(SHELL_STUDIO_POS.x - 5, SHELL_STUDIO_POS.y + 7.0, SHELL_STUDIO_POS.z + 14, 0.6, 16);  // bureau étage
+  shellLight(SHELL_STUDIO_POS.x - 11.2, SHELL_STUDIO_POS.y + 6.2, SHELL_STUDIO_POS.z + 6.0, 0.85, 13); // mur des disques d'or (mur ouest du studio, côté sud)
 
   window.addEventListener('resize', function () {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -2356,7 +2489,7 @@ function startGame() {
   if (gotoName && player) {
     var GP = {
       maison: { x: HX(-2.2), y: HOUSE_FLOOR_RDC, z: HZ(0.6), h: Math.PI, elev: null, inside: 'maison' },
-      hall:   { x: SX(10.8), y: STUDIO_FLOOR_RDC,   z: SZ(0.8),    h: Math.PI, elev: 0, inside: 'studio' },
+      hall:   { x: SX(9.6), y: STUDIO_FLOOR_RDC,   z: SZ(0),    h: -Math.PI / 2, elev: 0, inside: 'studio' },   // dans la bande ouverte, face aux fronts d'ascenseur (l'ancienne ancre tombait dans le couloir d'entrée, dos au hall)
       studio: { x: SX(-5.2), y: STUDIO_FLOOR_ETAGE, z: SZ(2.6),   h: Math.PI, elev: 1, inside: 'studio' },
       regie:  { x: SX(-5.5), y: STUDIO_FLOOR_ETAGE, z: SZ(-12.15), h: Math.PI, elev: 1, inside: 'studio' }
     }[gotoName];
