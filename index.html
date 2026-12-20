@@ -809,6 +809,13 @@ function buildCollidersAndSurfaces() {
      deux autres fronts du modèle sont décoratifs et fermés (grille). */
   sRect(6.30, -6.65, 6.60, -0.65, SY, SY + 7.6);
   sRect(6.30, 0.65, 6.60, 3.59, SY, SY + 7.6);
+  /* PASSE N°3 — murs d'extrémité du modèle de hall (boîte fermée mesurée
+     sur le GLB : paroi nord à z ≈ 3,58, paroi sud à z ≈ -6,66, x 6,30 à
+     10,37). La grille intérieure les bloque déjà pour le DÉPLACEMENT ;
+     ces RECTS (bande RDC uniquement) les rendent aussi visibles du
+     MASQUE HAUT anti-occlusion de la caméra (passe n°3). */
+  sRect(6.30, 3.42, 10.37, 3.74, YR[0], YR[1]);                 // Mur_Nord du hall (modèle)
+  sRect(6.30, -6.82, 10.37, -6.50, YR[0], YR[1]);               // Mur_Sud du hall (modèle)
   /* Cloisons régie / bureau : à l'ÉTAGE uniquement dans le modèle v2. */
   sRect(-14.15, -11.33, 3.5, -10.97, YE[0], YE[1]);               // Cloison_Regie (+ vitre)
   sRect(-14.15, 11.0, -6.18, 11.3, YE[0], YE[1]);                 // Cloison_Bureau (porte Salon)
@@ -940,6 +947,28 @@ function circleHitsGrid(x, z, r, py) {
   for (var i = 0; i < pts.length; i++) if (gridBlocked(x + pts[i][0], z + pts[i][1])) return true;
   return false;
 }
+/* PASSE N°3 — collision du joueur À PIED avec les véhicules stationnés
+   (berline de l'allée ET voitures décor : captures réelles de Naya
+   traversant une voiture, tête à travers le toit). Test cercle contre
+   l'emprise orientée du véhicule (v.hit, calculée dans placeVehicle).
+   Extérieur uniquement : dans une coque (isInside), aucun véhicule.
+   Le point d'accès à la portière (local (2,15 ; 1,2)) reste à 0,82 m
+   de l'emprise de la berline — au-delà du rayon joueur (0,45 m) :
+   « monter en voiture » continue de fonctionner. */
+function circleHitsVehicles(x, z, r) {
+  for (var key in vehicles) {
+    var v = vehicles[key];
+    if (!v || !v.hit || !v.group) continue;
+    var dx = x - v.group.position.x, dz = z - v.group.position.z;
+    var th = v.group.rotation.y, ct = Math.cos(th), st = Math.sin(th);
+    var lx = dx * ct - dz * st, lz = dx * st + dz * ct;
+    var qx = clamp(lx, v.hit.cx - v.hit.hx, v.hit.cx + v.hit.hx);
+    var qz = clamp(lz, v.hit.cz - v.hit.hz, v.hit.cz + v.hit.hz);
+    var ddx = lx - qx, ddz = lz - qz;
+    if (ddx * ddx + ddz * ddz < r * r) return true;
+  }
+  return false;
+}
 /* Déplacement avec sous-pas (≤ 0,18 m) et glissement le long des murs
    (axes séparés à chaque sous-pas) : impossible de traverser un mur,
    même à basse fréquence d'images. Collisions : grille ville, grilles
@@ -952,9 +981,9 @@ function collideMove(px, pz, dx, dz, r, py, who) {
   var cx = px, cz = pz;
   for (var i = 0; i < steps; i++) {
     var nx = cx + sx;
-    if ((!S.isInside && circleHitsGrid(nx, cz, r, py)) || circleHitsRects(nx, cz, r, py, who) || circleHitsInterior(nx, cz, r, py)) nx = cx;
+    if ((!S.isInside && circleHitsGrid(nx, cz, r, py)) || circleHitsRects(nx, cz, r, py, who) || circleHitsInterior(nx, cz, r, py) || (who === 'player' && !S.isInside && circleHitsVehicles(nx, cz, r))) nx = cx;
     var nz = cz + sz;
-    if ((!S.isInside && circleHitsGrid(nx, nz, r, py)) || circleHitsRects(nx, nz, r, py, who) || circleHitsInterior(nx, nz, r, py)) nz = cz;
+    if ((!S.isInside && circleHitsGrid(nx, nz, r, py)) || circleHitsRects(nx, nz, r, py, who) || circleHitsInterior(nx, nz, r, py) || (who === 'player' && !S.isInside && circleHitsVehicles(nx, nz, r))) nz = cz;
     cx = nx; cz = nz;
   }
   return { x: cx, z: cz };
@@ -969,12 +998,28 @@ function findNode(root, name) {
   root.traverse(function (o) { if (o.name === name && !found) found = o; });
   return found;
 }
+/* PASSE N°3 — ROUTES / VÉHICULES DÉCOR (capture réelle : « positionnées
+   n'importe comment »). Mesures faites sur la géométrie du pack ville
+   (matériaux Roads / Asphalt_Dark_Gray de ville-grande.glb) : la rue
+   nord-sud devant la tour couvre x [61,5 ; 70,8], l'avenue est-ouest
+   couvre z [-108,5 ; -99,2]. AVANT : car2 (64 ; 44) et sportcar2
+   (64 ; 52,5) étaient dans la voie ouest de la rue, microbus4
+   dépassait de 0,24 m sur le trottoir sud. APRÈS : car2 et sportcar2
+   garées le long du trottoir EST de la rue (centre x = 69,4 = bord
+   70,8 - demi-largeur 1,37), alignées nord-sud ; microbus4 recalé à
+   fleur du trottoir sud de l'avenue ; jeep2 était déjà à fleur du
+   trottoir nord (emprise z [-101,98 ; -99,22] pour un bord à -99,2) —
+   inchangé. Le point de départ du joueur (-101,45 ; 179,7) a été
+   vérifié sur la même géométrie : il n'est PAS sur une route (bande
+   d'asphalte la plus proche à z ≥ 183,2 = l'allée) — inchangé.
+   La géométrie des rues elle-même est FIGÉE dans le GLB de la ville
+   (maillage fusionné) : aucun code ne peut la « repositionner ». */
 var VEHICLE_SPOTS = {
   sedan1:    { x: -101.48, z: 184.81, ry: Math.PI },        // allée de la maison, nez vers le portail
-  car2:      { x: 64, z: 44, ry: 0 },                        // parking près de la tour
-  sportcar2: { x: 64, z: 52.5, ry: Math.PI },                // parking près de la tour
-  jeep2:     { x: -30, z: -100.6, ry: Math.PI / 2 },         // avenue
-  microbus4: { x: 30, z: -107.3, ry: -Math.PI / 2 }          // avenue
+  car2:      { x: 69.4, z: 44, ry: 0 },                      // garée le long du trottoir est de la rue de la tour
+  sportcar2: { x: 69.4, z: 52.5, ry: Math.PI },              // même trottoir, 8,5 m derrière car2
+  jeep2:     { x: -30, z: -100.6, ry: Math.PI / 2 },        // avenue, à fleur du trottoir nord (vérifié)
+  microbus4: { x: 30, z: -107.05, ry: -Math.PI / 2 }        // avenue, à fleur du trottoir sud
 };
 function applyAsset(key, gltf) {
   if (!scene) return;
@@ -1111,6 +1156,26 @@ function placeVehicle(key, sc) {
   });
   v.door = findNode(sc, 'Porte_AvantGauche');
   if (v.door) v.doorClosedY = v.door.rotation.y;
+  /* PASSE N°3 — COLLISION JOUEUR–VOITURE : emprise au sol du véhicule,
+     mesurée sur son GLB (boîte englobante ramenée dans le repère local
+     du groupe : centre + demi-largeurs). Les véhicules stationnés
+     deviennent des obstacles pour le joueur À PIED (circleHitsVehicles,
+     testé dans collideMove) ; la conduite (who = 'car') n'est pas
+     concernée. Vaut aussi pour la berline de remplacement (applyFallback
+     passe par placeVehicle). */
+  try {
+    var bb = new THREE.Box3().setFromObject(sc);
+    var ct = Math.cos(spot.ry), st = Math.sin(spot.ry);
+    var lx0 = Infinity, lx1 = -Infinity, lz0 = Infinity, lz1 = -Infinity;
+    for (var bxi = 0; bxi < 8; bxi++) {
+      var wx = (bxi & 1) ? bb.max.x : bb.min.x, wz = (bxi & 2) ? bb.max.z : bb.min.z;
+      var ddx = wx - spot.x, ddz = wz - spot.z;
+      var llx = ddx * ct - ddz * st, llz = ddx * st + ddz * ct;
+      if (llx < lx0) lx0 = llx; if (llx > lx1) lx1 = llx;
+      if (llz < lz0) lz0 = llz; if (llz > lz1) lz1 = llz;
+    }
+    v.hit = { cx: (lx0 + lx1) / 2, cz: (lz0 + lz1) / 2, hx: (lx1 - lx0) / 2, hz: (lz1 - lz0) / 2 };
+  } catch (e) { v.hit = null; }
   vehicles[key] = v;
   if (key === 'sedan1') sedan = v;
 }
@@ -1566,16 +1631,64 @@ var CAM_IN_SNAP_MIN = 2.6;  // distance de cadrage minimale au snap d'arrivée
 var CAM_IN_MIN_SEP = 2.6;   // séparation minimale permanente en intérieur (= distance de cadrage validée ; le plancher effectif est min(2,6, distance du zoom courant) pour ne pas combattre un zoom avant délibéré, et « jusqu'au mur » dans les poches trop étroites)
 var camSnapFresh = false;   // vrai pendant la frame qui suit un snap (lissage suspendu)
 var camLastZone = 'out';    // filet de sécurité : snap sur toute transition extérieur -> intérieur
+/* ---------- PASSE CORRECTIVE N°3 (2026-12-20) : anti-occlusion du snap ----------
+   Constat réel n°3 : un point caméra « libre » sur la grille ne garantit
+   PAS une vue dégagée — à ?goto=maison, la caméra retenue voyait le
+   personnage À TRAVERS le canapé (jambes masquées par le dossier, haut
+   de 1,16 m). Deux ajouts :
+   1) MASQUE HAUT par grille intérieure : rasterisation des RECTS qui
+      dépassent de ≥ 0,85 m le sol de la grille et dont la base est à
+      ≤ 0,55 m du sol (murs, canapé, bureau, lit, fronts d'ascenseur… ;
+      la table basse, sans RECT, n'y figure pas). Marge de 0,12 m.
+   2) SÉLECTION PAR PALIERS dans findInteriorCamSpot : pour chaque
+      direction candidate, on teste si le segment caméra -> personnage
+      traverse une cellule du masque haut (camViewBlocked, hors marges
+      de 0,30 m côté caméra et 0,55 m côté personnage). Palier A :
+      directions DERRIÈRE le cap d'arrivée (±60°) à vue dégagée et
+      ≥ 2,2 m — la règle demandée pour les arrivées, ascenseur compris ;
+      palier B : vue dégagée, toute direction ; palier C : repli sur
+      l'ancien critère (distance seule). */
+var TALL_MASKS = [null, null, null, null];
+function tallMaskFor(gi) {
+  if (TALL_MASKS[gi]) return TALL_MASKS[gi];
+  var g = IGRIDS[gi]; if (!g) return null;
+  var m = new Uint8Array(g.nx * g.nz);
+  for (var i = 0; i < RECTS.length; i++) {
+    var rc = RECTS[i];
+    if (rc.y1 - g.floorY < 0.85 || rc.y0 > g.floorY + 0.55) continue;
+    var cx0 = Math.max(0, Math.floor((rc.x0 - 0.12 - g.ox) / g.cell)), cx1 = Math.min(g.nx - 1, Math.floor((rc.x1 + 0.12 - g.ox) / g.cell));
+    var cz0 = Math.max(0, Math.floor((rc.z0 - 0.12 - g.oz) / g.cell)), cz1 = Math.min(g.nz - 1, Math.floor((rc.z1 + 0.12 - g.oz) / g.cell));
+    for (var cz = cz0; cz <= cz1; cz++) for (var cx = cx0; cx <= cx1; cx++) m[cz * g.nx + cx] = 1;
+  }
+  TALL_MASKS[gi] = m;
+  return m;
+}
+function camViewBlocked(gi, x0, z0, x1, z1) {
+  var m = tallMaskFor(gi); if (!m) return false;
+  var g = IGRIDS[gi];
+  var d = Math.hypot(x1 - x0, z1 - z0);
+  if (d < 0.8) return false;
+  var n = Math.max(1, Math.ceil((d - 0.85) / 0.15));
+  for (var i = 0; i <= n; i++) {
+    var s = 0.3 + (d - 0.85) * (i / n);
+    var px = x0 + (x1 - x0) * (s / d), pz = z0 + (z1 - z0) * (s / d);
+    var cx = Math.floor((px - g.ox) / g.cell), cz = Math.floor((pz - g.oz) / g.cell);
+    if (cx < 0 || cz < 0 || cx >= g.nx || cz >= g.nz) continue;
+    if (m[cz * g.nx + cx]) return true;
+  }
+  return false;
+}
 /* Meilleur point caméra autour du personnage dans la grille intérieure :
    éventail complet (pas de 15°) en partant de la direction préférée
    (preferAng, angle personnage->caméra) ; pour chaque direction, point
-   libre le plus éloigné (érodé d'abord, plain sinon) jusqu'à wantDist.
-   Renvoie { x, z, d } (d = distance XZ au personnage) ou null. */
+   libre le plus éloigné (érodé d'abord, plain sinon) jusqu'à wantDist,
+   puis sélection par paliers (voir ci-dessus). Renvoie { x, z, d }
+   (d = distance XZ au personnage) ou null. */
 function findInteriorCamSpot(gi, tx, tz, wantDist, preferAng) {
   var homePt = nearestErodedFree(gi, tx, tz);
   var ox = tx, oz = tz;
   if (homePt && !igridErodedFreeAt(gi, tx, tz)) { ox = homePt.x; oz = homePt.z; }
-  var best = null, bestScore = -1;
+  var cands = [];
   for (var k = 0; k < 24; k++) {
     var off = (k === 0) ? 0 : ((k % 2 === 1) ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 12);
     var a = preferAng + off;
@@ -1593,11 +1706,25 @@ function findInteriorCamSpot(gi, tx, tz, wantDist, preferAng) {
         pd = Math.hypot(px - tx, pz - tz);
       }
     }
-    var score = Math.min(pd, wantDist);
-    if (score > bestScore + 0.05) { best = { x: px, z: pz, d: pd }; bestScore = score; }
-    if (bestScore >= wantDist - 0.02) break; // direction la plus proche de la préférée à pleine distance
+    cands.push({ x: px, z: pz, d: pd, off: Math.abs(off), blocked: camViewBlocked(gi, px, pz, tx, tz) });
   }
-  return best;
+  if (!cands.length) return null;
+  function pickSpot(list) {
+    var b = null, bs = -1;
+    for (var i = 0; i < list.length; i++) {
+      var sc = Math.min(list[i].d, wantDist);
+      if (sc > bs + 0.05) { b = list[i]; bs = sc; }
+    }
+    return b;
+  }
+  var tierA = [], tierB = [];
+  for (var j = 0; j < cands.length; j++) {
+    if (cands[j].blocked) continue;
+    tierB.push(cands[j]);
+    if (cands[j].off <= Math.PI / 3 + 0.001 && cands[j].d >= 2.2) tierA.push(cands[j]);
+  }
+  var chosen = pickSpot(tierA) || pickSpot(tierB) || pickSpot(cands);
+  return chosen ? { x: chosen.x, z: chosen.z, d: chosen.d } : null;
 }
 /* SNAP d'arrivée en intérieur : écrase position, orientation et lissage.
    Appelé par TOUTES les arrivées : porte (enterBuilding), ascenseur,
@@ -1624,12 +1751,26 @@ function playerZone() {
   if (S.isInside === 'studio') return player.position.y > SHELL_STUDIO_POS.y + 2.6 ? 'etage' : 'hall';
   return 'out';
 }
+/* PASSE N°3 — point bloquant pour la caméra EXTÉRIEURE : cellule de la
+   grille ville bloquée, ou intérieur d'un RECT qui couvre la hauteur de
+   la caméra (façades de la ville, périmètre de la tour, murs de la
+   maison en ville…). Les RECTS des coques (y ≈ -60) sont exclus par le
+   filtre de hauteur. */
+function extCamBlocked(x, z, y) {
+  if (gridBlocked(x, z)) return true;
+  for (var i = 0; i < RECTS.length; i++) {
+    var rc = RECTS[i];
+    if (y < rc.y0 || y > rc.y1) continue;
+    if (x >= rc.x0 && x <= rc.x1 && z >= rc.z0 && z <= rc.z1) return true;
+  }
+  return false;
+}
 function updateCamera(dt) {
   if (!camera || !player) return;
   var inCar = S.mode === 'car' && sedan;
   var target = inCar ? sedan.group.position : player.position;
   var head = inCar ? sedan.heading : playerHeading;
-  camYaw = angleLerp(camYaw, head, 1 - Math.exp(-4.2 * dt));
+  camYaw = angleLerp(camYaw, head, 1 - Math.exp(-6.0 * dt));   // PASSE N°3 : suivi plus réactif (4,2 -> 6,0) — la caméra « ne suivait pas assez » en marchant
   var zone = inCar ? 'out' : playerZone();
   var indoor = zone !== 'out';
   var z = ZOOMS[S.zoom];
@@ -1709,6 +1850,31 @@ function updateCamera(dt) {
       if (sd < 1.2) {
         var spot2 = findInteriorCamSpot(camGi, target.x, target.z, minSep, Math.atan2(camPos.x - target.x, camPos.z - target.z));
         if (spot2 && spot2.d > sd) { camPos.x = spot2.x; camPos.z = spot2.z; }
+      }
+    }
+  }
+  /* PASSE N°3 — SUIVI EXTÉRIEUR ANTI-MUR (capture réelle : en marchant,
+     la caméra finissait DANS un mur, écran rempli par une façade). Avant
+     cette passe, l'ExteriorRig n'avait AUCUNE contrainte : camYaw
+     suivait à 4,2/s (désormais 6,0/s) et camPos lissait librement à
+     travers les bâtiments. Désormais, CHAQUE frame à pied dehors : si
+     le segment personnage -> caméra traverse un bâtiment (grille ville
+     ou RECT à hauteur de caméra), la caméra est ramenée au dernier
+     point libre du segment (moins 0,15 m, plancher 0,35 m) — elle reste
+     derrière le personnage, du bon côté du mur, et ressort dès que la
+     voie se dégage. La conduite (inCar) n'est pas concernée. */
+  if (!indoor && !inCar && camPos) {
+    var edx2 = camPos.x - target.x, edz2 = camPos.z - target.z;
+    var ed2 = Math.hypot(edx2, edz2);
+    if (ed2 > 0.5) {
+      var estep = Math.max(1, Math.ceil(ed2 / 0.25)), lastFree = ed2, blockedSeg = false;
+      for (var esi = 1; esi <= estep; esi++) {
+        var et = esi / estep;
+        if (extCamBlocked(target.x + edx2 * et, target.z + edz2 * et, camPos.y)) { lastFree = ed2 * (esi - 1) / estep; blockedSeg = true; break; }
+      }
+      if (blockedSeg) {
+        var keep = Math.max(0.35, lastFree - 0.15);
+        if (keep < ed2) { camPos.x = target.x + edx2 * keep / ed2; camPos.z = target.z + edz2 * keep / ed2; }
       }
     }
   }
@@ -1809,18 +1975,27 @@ function defineInteractables() {
     action: function () {
       if (S.sitting === 'canape') {
         S.sitting = null;
-        player.position.set(HX(-2.2), HOUSE_FLOOR_RDC, HZ(0.05));
-        playerHeading = Math.PI;
+        player.position.set(HX(-2.2), HOUSE_FLOOR_RDC, HZ(2.35));   // PASSE N°3 : on se lève DEVANT le canapé (côté assise, au sud)
+        playerHeading = 0;
         snapInteriorCamera(); // retour d'action : snap explicite, jamais dans la tête
         playClip('idle');
         return;
       }
       S.inputLocked = true;
-      walkTo(HX(-2.2), HZ(0.1), 3.2).then(function () {
+      /* PASSE N°3 — ASSISE CANAPÉ INVERSÉE CORRIGÉE (capture réelle de
+         Naya : assis face au dossier). Mesure sur le GLB maison : la
+         partie HAUTE du canapé (dossier, 1,16-1,18 m) est au NORD de
+         l'emprise (z local 0,60..1,20), l'assise s'ouvre au SUD (+z).
+         L'ancien cap π faisait donc face au dossier. Désormais :
+         approche par le sud (devant l'assise) et cap 0 = face au salon,
+         dos contre le dossier nord. Les hanches restent à z = 1,12
+         (les pieds du clip assis, qui s'étendent dans le sens du cap,
+         atteignent alors le bord avant de l'assise, z ≈ 1,7). */
+      walkTo(HX(-2.2), HZ(2.35), 3.2).then(function () {
         player.position.set(HX(-2.2), HOUSE_FLOOR_RDC, HZ(1.12));
-        snapInteriorCamera(); // assis : snap de cadrage autour du canapé
-        playerHeading = Math.PI;   // dos au dossier (côté mur vitré), face au salon
+        playerHeading = 0;   // face au salon (+z), dos au dossier (au nord)
         player.rotation.y = playerHeading;
+        snapInteriorCamera(); // assis : snap de cadrage autour du canapé
         S.sitting = 'canape';
         playClip('sit');
         S.inputLocked = false;
@@ -1847,10 +2022,14 @@ function defineInteractables() {
       walkTo(HX(-2.45), HZ(-1.55), 3.2).then(function () {
         // Lit de 2,51 m de long (axe Z local), matelas à y ≈ 3,82 : le corps
         // (2,10 m) repose SUR le matelas, centré, aligné à la longueur du lit.
+        // PASSE N°3 : la tête de lit est au NORD (montée à z local ≈ -2,8,
+        // mesurée sur le GLB) et, dans le clip couché, la tête repose à
+        // l'OPPOSÉ du cap — l'ancien cap π mettait donc la tête au pied
+        // du lit. Cap 0 : tête au nord, contre la tête de lit.
         player.position.set(HX(-3.95), SHELL_HOUSE_POS.y + 3.82, HZ(-1.55));
-        snapInteriorCamera(); // couché : snap de cadrage
-        playerHeading = Math.PI;
+        playerHeading = 0;
         player.rotation.y = playerHeading;
+        snapInteriorCamera(); // couché : snap de cadrage
         S.lying = true;
         playClipOnce('lie_down', 'lie_idle');
         S.inputLocked = false;
@@ -2073,6 +2252,7 @@ function rideElevator(toLevel) {
         return slideEtageDoors(true);
       })
       .then(function () { return walkTo(front.x, front.z, 2.8); })
+      .then(function () { playerHeading = Math.PI; player.rotation.y = playerHeading; })   // PASSE N°3 (E) : face au studio (-z) dès la sortie — le snap place alors la caméra DERRIÈRE lui, pas dans les portes
       .then(function () { return slideEtageDoors(false); });
   } else {
     seq = slideEtageDoors(true)
@@ -2085,6 +2265,7 @@ function rideElevator(toLevel) {
       .then(function () { return rideCabine(fromY, toY); })
       .then(function () { S.elevLevel = 0; return slideCabDoors(true); })
       .then(function () { return walkTo(front.x, front.z, 2.8); })
+      .then(function () { playerHeading = Math.PI; player.rotation.y = playerHeading; })   // PASSE N°3 (E) : face au hall (-z, fronts et logo) dès la sortie — le snap place alors la caméra DERRIÈRE lui, pas dans les portes
       .then(function () { return slideCabDoors(false); });
   }
   seq.then(function () {
@@ -2269,10 +2450,30 @@ var GUIDE_DONE_TEXTS = [
 ];
 var guideLine = null, guideDot = null, guidePath = [], guideCum = [0], guideTimer = 0, guideBuildPos = null, guideDist = 0, guidePulse = 0;
 
+/* PASSE N°3 — TRACEUR CYAN (point F) : la grille ville a les emprises
+   de la tour et de la parcelle maison DÉGAGÉES, et le tracé ignorait
+   les RECTS — la ligne coupait donc à travers la maison, sa clôture et
+   le périmètre de la tour, et TOUS les segments intérieurs étaient des
+   lignes droites à travers les cloisons. Désormais : (1) la
+   marchabilité extérieure (cellules + lignes de vue) tient compte des
+   RECTS au sol (murs de la maison en ville, clôture et son portail,
+   périmètre de la tour et sa porte) ; (2) les segments intérieurs sont
+   routés par A* sur la grille de collision RÉELLE de chaque coque
+   (astarInterior), segmentés par espace avec passage par les seuils
+   (porte d'entrée, escalier, devant d'ascenseur). */
+function guideRectBlocked(x, z) {
+  for (var i = 0; i < RECTS.length; i++) {
+    var rc = RECTS[i];
+    if (rc.y0 > 1.7 || rc.y1 < 0) continue;   // seuls les obstacles au sol extérieur (les coques sont à y ≈ -60)
+    if (x > rc.x0 - 0.3 && x < rc.x1 + 0.3 && z > rc.z0 - 0.3 && z < rc.z1 + 0.3) return true;
+  }
+  return false;
+}
 function gridCellFree(cx, cz) {
   if (!gridData || cx < 0 || cz < 0 || cx >= GRID.nx || cz >= GRID.nz) return false;
   var i = cz * GRID.nx + cx;
-  return ((gridData[i >> 3] >> (7 - (i & 7))) & 1) === 0;
+  if (((gridData[i >> 3] >> (7 - (i & 7))) & 1) !== 0) return false;
+  return !guideRectBlocked(GRID.ox + (cx + 0.5) * GRID.cell, GRID.oz + (cz + 0.5) * GRID.cell);
 }
 function nearestFreeCell(cx, cz) {
   if (gridCellFree(cx, cz)) return { cx: cx, cz: cz };
@@ -2288,7 +2489,8 @@ function losFree(x0, z0, x1, z1) {
   var d = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(d / 0.4));
   for (var i = 1; i < n; i++) {
     var t = i / n;
-    if (gridBlocked(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t)) return false;
+    var px = x0 + (x1 - x0) * t, pz = z0 + (z1 - z0) * t;
+    if (gridBlocked(px, pz) || guideRectBlocked(px, pz)) return false;   // PASSE N°3 : les RECTS comptent aussi dans les lignes de vue
   }
   return true;
 }
@@ -2349,6 +2551,83 @@ function astarPath(x0, z0, x1, z1) {
    entièrement). Le matériau passe donc en depthTest:false + renderOrder
    très élevé + frustumCulled:false : rien ne peut plus la recouvrir. */
 function guideY(x, z, py) { return groundHeightAt(x, z, py) + 0.06; }
+/* PASSE N°3 — A* sur une grille INTÉRIEURE (cellule 0,25 m, murs et
+   mobilier rasterisés depuis les GLB) : même structure que astarPath
+   (8 directions, pas de coupe de coin, lissage par lignes de vue
+   échantillonnées à 0,12 m sur la grille elle-même). Départ et arrivée
+   sont recalés sur la cellule libre la plus proche. Renvoie la liste
+   des points (coordonnées monde) ou null. */
+function igridLosFree(gi, x0, z0, x1, z1) {
+  var g = IGRIDS[gi]; if (!g) return false;
+  var d = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(d / 0.12));
+  for (var i = 1; i < n; i++) {
+    var t = i / n;
+    var px = x0 + (x1 - x0) * t, pz = z0 + (z1 - z0) * t;
+    var cx = Math.floor((px - g.ox) / g.cell), cz = Math.floor((pz - g.oz) / g.cell);
+    if (cx < 0 || cz < 0 || cx >= g.nx || cz >= g.nz) return false;   // hors de la pièce = mur
+    if (igridBlocked(gi, px, pz)) return false;
+  }
+  return true;
+}
+function astarInterior(gi, x0, z0, x1, z1) {
+  var g = IGRIDS[gi]; if (!g || !igridData[gi]) return null;
+  var W = g.nx, H = g.nz, N = W * H;
+  function cellFree(cx, cz) { return cx >= 0 && cz >= 0 && cx < W && cz < H && !igridCellBlocked(gi, cx, cz); }
+  function nearestFree(cx, cz) {
+    if (cellFree(cx, cz)) return { cx: cx, cz: cz };
+    for (var r = 1; r <= 24; r++)
+      for (var dx = -r; dx <= r; dx++)
+        for (var dz = -r; dz <= r; dz++) {
+          if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+          if (cellFree(cx + dx, cz + dz)) return { cx: cx + dx, cz: cz + dz };
+        }
+    return null;
+  }
+  var s = nearestFree(Math.floor((x0 - g.ox) / g.cell), Math.floor((z0 - g.oz) / g.cell));
+  var t = nearestFree(Math.floor((x1 - g.ox) / g.cell), Math.floor((z1 - g.oz) / g.cell));
+  if (!s || !t) return null;
+  var start = s.cz * W + s.cx, goal = t.cz * W + t.cx;
+  if (start === goal) return [{ x: x1, z: z1 }];
+  var gScore = new Float32Array(N).fill(Infinity);
+  var came = new Int32Array(N).fill(-1);
+  var closed = new Uint8Array(N);
+  var heap = [];
+  function hpush(f, i) { heap.push([f, i]); var c = heap.length - 1; while (c > 0) { var p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; var tmp = heap[p]; heap[p] = heap[c]; heap[c] = tmp; c = p; } }
+  function hpop() { var top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; var c = 0; for (;;) { var l = 2 * c + 1, r = l + 1, m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; var tmp = heap[m]; heap[m] = heap[c]; heap[c] = tmp; c = m; } } return top; }
+  function heur(i) { var dx = (i % W) - t.cx, dz = Math.floor(i / W) - t.cz; return Math.hypot(dx, dz); }
+  var DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.41421], [1, -1, 1.41421], [-1, 1, 1.41421], [-1, -1, 1.41421]];
+  gScore[start] = 0;
+  hpush(heur(start), start);
+  var found = false, guard = 0;
+  while (heap.length && guard++ < 200000) {
+    var cur = hpop()[1];
+    if (cur === goal) { found = true; break; }
+    if (closed[cur]) continue;
+    closed[cur] = 1;
+    var ccx = cur % W, ccz = Math.floor(cur / W);
+    for (var di = 0; di < 8; di++) {
+      var nx = ccx + DIRS[di][0], nz = ccz + DIRS[di][1];
+      if (!cellFree(nx, nz)) continue;
+      if (di >= 4 && (!cellFree(ccx + DIRS[di][0], ccz) || !cellFree(ccx, ccz + DIRS[di][1]))) continue;
+      var ni = nz * W + nx;
+      var ng = gScore[cur] + DIRS[di][2];
+      if (ng < gScore[ni]) { gScore[ni] = ng; came[ni] = cur; hpush(ng + heur(ni), ni); }
+    }
+  }
+  if (!found) return null;
+  var cells = [], c2 = goal;
+  while (c2 !== -1) { cells.push(c2); c2 = came[c2]; }
+  cells.reverse();
+  var pts = cells.map(function (i) { return { x: g.ox + (i % W + 0.5) * g.cell, z: g.oz + (Math.floor(i / W) + 0.5) * g.cell }; });
+  var out = [{ x: x0, z: z0 }], ai = 0;
+  while (ai < pts.length - 1) {
+    var bi = Math.min(pts.length - 1, ai + 40);
+    while (bi > ai + 1 && !igridLosFree(gi, out[out.length - 1].x, out[out.length - 1].z, pts[bi].x, pts[bi].z)) bi--;
+    out.push(pts[bi]); ai = bi;
+  }
+  out.push({ x: x1, z: z1 });
+  return out;
+}
 function buildGuidePath() {
   guidePath = [];
   if (!player || !S.guideOn || S.guideStep > 3) { buildGuideLine(); return; }
@@ -2376,26 +2655,52 @@ function buildGuidePath() {
   }
   var maisonE = interiorById('maison'), studioE = interiorById('studio');
   leg(P.x, P.z, P.y);
+  /* PASSE N°3 — segments intérieurs ROUTÉS (A* sur la grille réelle de
+     la coque, voir astarInterior) au lieu des lignes droites qui
+     traversaient les cloisons. ileg enchaîne depuis le dernier point
+     émis ; si la cible est dans un AUTRE espace (autre étage), le
+     segment s'arrête au SEUIL (palier d'escalier maison, libre dans les
+     deux grilles ; devant d'ascenseur studio, libre dans les deux
+     grilles) et le tracé se reconstruit après le changement d'espace
+     (rebuild périodique et au déplacement) : chaque segment dessiné
+     reste dans son espace et passe par les portes. Repli sur l'ancien
+     segment droit si l'A* échoue (jamais pire qu'avant). */
+  var lastX = P.x, lastZ = P.z;
+  function ileg(gi, tx, tz) {
+    var p = astarInterior(gi, lastX, lastZ, tx, tz);
+    if (p && p.length > 1) { for (var ii = 1; ii < p.length; ii++) leg(p[ii].x, p[ii].z, IGRIDS[gi].floorY); }
+    else leg(tx, tz, IGRIDS[gi].floorY);
+    lastX = tx; lastZ = tz;
+  }
+  function maisonLeg(tx, tz) {
+    if (interiorGridFor('maison', P.y) === 1) { ileg(1, HX(-0.46), HZ(-0.94)); ileg(0, tx, tz); }
+    else ileg(0, tx, tz);
+  }
+  function studioLeg(tx, tz, targetGi) {
+    var giS = P.y < SHELL_STUDIO_POS.y + 2.6 ? 2 : 3;
+    if (targetGi < 0) targetGi = giS;
+    if (giS !== targetGi) ileg(giS, SX(7.05), SZ(0));   // jusqu'au devant d'ascenseur (seuil), la suite après le changement d'étage
+    else ileg(giS, tx, tz);
+  }
   var step = S.guideStep;
   if (step === 0) {
-    if (S.isInside === 'maison') { leg(HX(-2.2), HZ(0.7), HOUSE_FLOOR_RDC); }
-    else if (S.isInside === 'studio') { leg(SX(13.0), SZ(0), STUDIO_FLOOR_RDC); }  // vers la sortie de la coque studio
+    if (S.isInside === 'maison') { maisonLeg(HX(-2.2), HZ(0.7)); }
+    else if (S.isInside === 'studio') { studioLeg(SX(13.0), SZ(0), 2); }  // vers la sortie de la coque studio
     else { doorLeg(maisonE); }
   } else if (step === 1) {
-    if (S.isInside === 'maison') { leg(HX(0), HZ(1.6), HOUSE_FLOOR_RDC); }   // vers la porte vitrée (sortie)
-    else if (S.isInside === 'studio') { leg(SX(7.05), SZ(0), STUDIO_FLOOR_RDC); }
+    if (S.isInside === 'maison') { maisonLeg(HX(0), HZ(1.6)); }   // vers la porte vitrée (sortie)
+    else if (S.isInside === 'studio') { studioLeg(SX(7.05), SZ(0), -1); }
     else { doorLeg(studioE); }
   } else if (step === 2) {
-    if (S.isInside === 'studio') { leg(SX(7.05), SZ(0), STUDIO_FLOOR_RDC); }
-    else if (S.isInside === 'maison') { leg(HX(0), HZ(1.6), HOUSE_FLOOR_RDC); }
+    if (S.isInside === 'studio') { studioLeg(SX(7.05), SZ(0), -1); }
+    else if (S.isInside === 'maison') { maisonLeg(HX(0), HZ(1.6)); }
     else { doorLeg(studioE); }
   } else if (step === 3) {
     if (S.isInside === 'studio') {
-      if (player.position.y < SHELL_STUDIO_POS.y + 2.6) leg(SX(7.05), SZ(0), STUDIO_FLOOR_RDC);
-      leg(SX(3.5), SZ(-10.0), STUDIO_FLOOR_ETAGE);
-      leg(SX(-5.2), SZ(0), STUDIO_FLOOR_ETAGE);
+      if (P.y < SHELL_STUDIO_POS.y + 2.6) studioLeg(SX(7.05), SZ(0), 3);
+      else { ileg(3, SX(3.5), SZ(-10.0)); ileg(3, SX(-5.2), SZ(0)); }
     }
-    else if (S.isInside === 'maison') { leg(HX(0), HZ(1.6), HOUSE_FLOOR_RDC); }
+    else if (S.isInside === 'maison') { maisonLeg(HX(0), HZ(1.6)); }
     else { doorLeg(studioE); }
   }
   guidePath = pts;
@@ -2655,7 +2960,7 @@ function startGame() {
   if (gotoName && player) {
     var GP = {
       maison: { x: HX(-2.2), y: HOUSE_FLOOR_RDC, z: HZ(0.6), h: Math.PI, elev: null, inside: 'maison' },
-      hall:   { x: SX(9.3), y: STUDIO_FLOOR_RDC,   z: SZ(5.5),  h: -2.90, elev: 0, inside: 'studio' },   // PASSE N°2 — ancre RÉELLEMENT déplacée. AVANT : local (9,6 ; 0), cap -π/2 : le personnage arrivait dans le vestibule d'entrée, et la caméra, derrière lui à l'est, regardait à travers la fente (z -1,25..0,75) du panneau du logo ; le logo (plan local x = 10,36, z -5,8..-1,4, face ouest) restait derrière la caméra, tronqué (« SHA… 100%… »). APRÈS : local (9,3 ; 5,5) dans le hall ouvert, cap -2,90 rad (nord-nord-ouest) : depuis la caméra (~(10,0 ; 8,35)), les 3 fronts d'ascenseur (x 6,2) ET le logo entier tiennent dans un cône de ~25° autour de l'axe de visée. Le spawn d'entrée par la porte (registre : local (12,3 ; 0), vestibule) est inchangé ; le snap d'arrivée y cadre le personnage dans le vestibule ouvert.
+      hall:   { x: SX(8.3), y: STUDIO_FLOOR_RDC,   z: SZ(0.2),  h: Math.PI, elev: 0, inside: 'studio' },   // PASSE N°3 — TRACE DU CHEMIN RÉEL : ?goto passe bien par CE tableau (aucun autre spawn hall dans le fichier) ; le défaut n'était pas un mauvais hook mais l'ancre elle-même. AVANT (passe n°2) : local (9,3 ; 5,5), cap -2,90 — mesuré sur le GLB, le modèle de hall est une BOÎTE FERMÉE (z local -6,67..4,68, paroi nord à z ≈ 3,58) : le point (9,3 ; 5,5) est dans l'abside AU-DELA de cette paroi, le personnage faisait donc face au mur gris du modèle, logo et fronts invisibles derrière la paroi (la « porte bleue » vue en réel = les portes d'entrée à (14 ; 0)). Le calcul de la passe n°2 vérifiait les angles mais pas l'OCCLUSION par cette paroi. APRÈS : local (8,3 ; 0,2), cap π — DANS la bande ascenseur, face aux fronts ; le snap (palier A : derrière le cap) place la caméra au sud (~(9,1 ; 3,0), toujours dans la boîte) : logo entier (23°..31° de l'axe) et fronts d'ascenseur (-27°..-8°) dans le champ — vérifié par rejeu du code réel, occlusion comprise. Le spawn d'entrée par la porte (registre : local (12,3 ; 0), vestibule) est inchangé.
       studio: { x: SX(-5.2), y: STUDIO_FLOOR_ETAGE, z: SZ(2.6),   h: Math.PI, elev: 1, inside: 'studio' },
       regie:  { x: SX(-5.5), y: STUDIO_FLOOR_ETAGE, z: SZ(-12.15), h: Math.PI, elev: 1, inside: 'studio' }
     }[gotoName];
