@@ -255,7 +255,7 @@
            fond bleu nuit. L'écran titre n'apparaît qu'après la fin de la
            vidéo ou son passage manuel (bouton, clic, Échap/Entrée). -->
       <div id="screen-intro">
-        <video id="intro-video" src="intro.mp4?v=29" autoplay muted playsinline preload="auto"></video>
+        <video id="intro-video" src="intro.mp4?v=30" autoplay muted playsinline preload="auto"></video>
         <button class="intro-btn" id="btn-intro-sound">🔊 Son</button>
         <button class="intro-btn" id="btn-intro-skip">Passer l'intro ▸</button>
       </div>
@@ -712,7 +712,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '29';
+var ASSET_VERSION = '30';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -722,6 +722,7 @@ var FILES = [
   { key: 'perso',     label: 'Personnage',         path: 'personnage-naya-jeu.glb',   size: 7047224 },
   { key: 'versil',    label: 'Versil (hall de la tour)', path: 'personnage-versil-jeu.glb', size: 8732560 },
   { key: 'mobilier', label: 'Mobilier de la tour', path: 'mobilier-tour.glb', size: 6868868 },
+  { key: 'streamer', label: 'Studio streamer + disque d\'or', path: 'studio-streamer.glb', size: 2756268 },  // ?v=30 : bureau réaliste ggajh151422 + chaise + plaque disque d'or
   { key: 'sedan1',    label: 'Berline',            path: 'vehicules/sedan1.glb',      size: 312384 },
   { key: 'car2',      label: 'Voiture 2',          path: 'vehicules/car2.glb',        size: 378056 },
   { key: 'sportcar2', label: 'Sportive',           path: 'vehicules/sportcar2.glb',   size: 270948 },
@@ -891,7 +892,7 @@ var TOWER_FURNITURE = [
   { id: 'plante-nord-ouest', space: 'hall', x0: 3.75, z0: -17.45, x1: 4.65, z1: -16.55, h: 1.10 },
   { id: 'plante-sud-ouest', space: 'hall', x0: 3.75, z0: 16.55, x1: 4.65, z1: 17.45, h: 1.10 },
   { id: 'plante-sud-est', space: 'hall', x0: 12.45, z0: 16.45, x1: 13.35, z1: 17.35, h: 1.10 },
-  { id: 'bureau-studio', space: 'cell', x0: 3.55, z0: -2.43, x1: 4.95, z1: 1.33, h: 2.05 },
+  { id: 'bureau-studio', space: 'cell', x0: 3.10, z0: -1.65, x1: 4.85, z1: 0.55, h: 1.49 },  // ?v=30 : bureau streamer mesuré (chaise x[3,10;4,00] + bureau x[3,93;4,83], z[-1,65;0,55])
   { id: 'canape-studio', space: 'cell', x0: -4.85, z0: -1.59, x1: -3.59, z1: 0.49, h: 1.25 },
   { id: 'table-basse-studio', space: 'cell', x0: -3.35, z0: -1.15, x1: -2.75, z1: 0.05, h: 0.39 },
   { id: 'plante-studio-1', space: 'cell', x0: -4.80, z0: -2.47, x1: -3.90, z1: -1.57, h: 1.10 },
@@ -1236,7 +1237,7 @@ function buildTowerGrids() {
   hall.fill(SX(3.65), -6.85, SX(5.70), -5.11, false);            // palier porte STUDIO (hall)
   hall.fill(SX(10.60), -1.15, SX(14.15), 1.15, false);           // palier d'arrivée / sortie du hall
   cell.fill(cellX(3.35), cellZ(1.30), cellX(5), cellZ(2.5), false); // palier porte (cellule)
-  cell.fill(cellX(2.15), cellZ(-1.25), cellX(3.55), cellZ(0.15), false); // approche du bureau
+  cell.fill(cellX(2.05), cellZ(-1.25), cellX(3.00), cellZ(0.15), false); // ?v=30 : approche du bureau streamer, sans recreuser la chaise (x>=3,10)
   IGRIDS[2].ox = SX(3.35); IGRIDS[2].oz = -18.15; IGRIDS[2].cell = 0.25;
   IGRIDS[2].nx = 44; IGRIDS[2].nz = 146; IGRIDS[2].floorY = STUDIO_FLOOR_RDC;
   igridData[2] = hall.data;
@@ -1366,6 +1367,7 @@ function applyAsset(key, gltf) {
   var sc = gltf.scene;
   if (key === 'ville') {
     textureCityExterior(sc);   // ?v=26 : textures réelles sur tout l'extérieur
+    buildMainRoadOverlays(sc); // ?v=30 : texture de route fournie par Naya sur les grandes routes
     setShadow(sc, false, true);
     scene.add(sc);
   } else if (key === 'maison') {
@@ -1423,49 +1425,21 @@ function applyAsset(key, gltf) {
      'Cloison_Bureau', 'Cloison_Hall_Etage', 'Mur_Est_Etage', 'Mur_Ouest_Etage', 'Mur_Nord_Etage',
      'Mur_Sud_Etage', 'Mur_Est_Etage_Vitre', 'Studio_DisqueOr_02',   // ?v=29 : Studio_MurDisquesOr (parent sans mesh) N'EST PLUS masqué — il rendait le disque d'or 01 invisible (plainte de Naya)
      'Studio_DisqueOr_03', 'Studio_DisqueOr_04', 'Studio_DisqueOr_05', 'Studio_DisqueOr_06',
-     'Studio_PanneauxAcoustiques', 'Studio_MicroBras', 'Bureau_BureauPC', 'Bureau_PanneauLED',
-     'Bureau_PropsLive', 'Logo_Hall', 'Logo_Tour'].forEach(function (n) {
+     'Studio_PosteEmission', 'Studio_Casque', 'Studio_StreamDeck', 'Studio_DisqueOr_01', 'Bureau_BureauPC', 'Bureau_PanneauLED',
+     'Bureau_PropsLive', 'Logo_Hall', 'Logo_Tour', 'Studio_PanneauxAcoustiques', 'Studio_MicroBras'].forEach(function (n) {
       var nd = findNode(sc, n);
       if (nd) nd.visible = false;
     });
     sc.traverse(function (o) {
       if (/^(Palier_|HallRDC_)/.test(o.name || '')) o.visible = false;   // feuilles/plans de l'ancien palier
     });
-    /* Le matériel du studio descend d'abord au niveau du RDC
-       (-4,06 m, migration ?v=24 conservée), puis part dans la
-       CELLULE quinconce : bureau contre le mur est de la cellule
-       (centre local 4,25 ; -0,55, face au canapé 2 places du mur
-       ouest), casque et Stream Deck suivent au même décalage. */
-    ['Studio_PosteEmission', 'Studio_Casque', 'Studio_StreamDeck'].forEach(function (n) {
-      var nd = findNode(sc, n);
-      if (!nd) return;
-      nd.position.y -= 4.06;
-      nd.position.x += 9.45;
-      nd.position.z += 299.45;
-    });
-    /* UN seul disque d'or (plan de Naya), au mur du fond de la
-       cellule, au-dessus du canapé 2 places. Métal ramené à 0,25
-       (sans carte d'environnement, un métal à 1,0 rend noir). */
-    (function () {
-      var nd = findNode(sc, 'Studio_DisqueOr_01');
-      if (!nd) return;
-      nd.position.y -= 4.06;
-      nd.scale.multiplyScalar(1.55);   // ?v=29 : plaque agrandie (~0,97 x 0,81 m), bien visible au-dessus du canapé
-      nd.traverse(function (o) {
-        if (!o.isMesh) return;
-        var ms = Array.isArray(o.material) ? o.material : [o.material];
-        ms.forEach(function (mt) {
-          if (!mt) return;
-          if (typeof mt.metalness === 'number') mt.metalness = 0.10;
-          if (mt.emissive) mt.emissive.setRGB(0.20, 0.13, 0.02);
-        });
-      });
-      sc.updateMatrixWorld(true);
-      var c = new THREE.Box3().setFromObject(nd).getCenter(new THREE.Vector3());
-      nd.position.x += cellX(-4.80) - c.x;
-      nd.position.y += (STUDIO_FLOOR_RDC + 2.05) - c.y;
-      nd.position.z += cellZ(-0.55) - c.z;
-    })();
+    /* PASSE ?v=30 — BUREAU RÉALISTE + VRAIE PLAQUE DISQUE D'OR :
+       l'ancien poste d'émission fusionné, le casque, le Stream Deck et
+       l'ancien Studio_DisqueOr_01 (le « rectangle jaune » de la photo
+       de Naya) sont masqués ci-dessus. Le bureau streamer réaliste
+       ggajh151422 fourni par Naya, sa chaise d'émission et la plaque
+       disque d'or encadrée arrivent par studio-streamer.glb
+       (applyAsset 'streamer'), déjà placés en coordonnées de coque. */
     /* Logo du studio (vrai logo détouré, réduit à 45 % comme validé) :
        reposé au mur est de la cellule, au-dessus du bureau, face au
        canapé. Rotation de π (il faisait face à l'est sur l'ancien mur
@@ -1599,6 +1573,28 @@ function applyAsset(key, gltf) {
       if (!o.isMesh || !o.material) return;
       var bb = new THREE.Box3().setFromObject(o);
       registerFadeWall(o, bb.min.x, bb.min.z, bb.max.x, bb.max.z, 'studio', bb.min.y, bb.max.y, 'furn');
+      o.matrixAutoUpdate = false;
+    });
+  } else if (key === 'streamer') {
+    /* PASSE ?v=30 — studio-streamer.glb : bureau d'émission réaliste
+       « Studio minimaliste streamer » Relebook ggajh151422 fourni par
+       Naya (échelle recalée : plateau 0,75 m, largeur 2,20 m, haut
+       des écrans 1,49 m), chaise d'émission (assise mesurée 0,54 m)
+       et plaque disque d'or encadrée 1,00 x 1,20 m au-dessus du
+       canapé. Coordonnées locales de coque comme mobilier-tour.glb. */
+    sc.position.set(SHELL_STUDIO_POS.x, SHELL_STUDIO_POS.y + STUDIO_LIFT, SHELL_STUDIO_POS.z);
+    setShadow(sc, true, true);
+    var envS = ensureHouseEnv();
+    scene.add(sc);
+    sc.updateMatrixWorld(true);
+    sc.traverse(function (o) {
+      if (!o.isMesh || !o.material) return;
+      var ms = Array.isArray(o.material) ? o.material : [o.material];
+      ms.forEach(function (mt) {
+        if (mt && envS && 'envMap' in mt) { mt.envMap = envS; mt.envMapIntensity = 0.55; }
+      });
+      var bb = new THREE.Box3().setFromObject(o);
+      registerFadeWall(o, bb.min.x, bb.min.z, bb.max.x, bb.max.z, 'studio', bb.min.y, bb.max.y, 'furn', { act: 'poste-emission' });
       o.matrixAutoUpdate = false;
     });
   } else if (key === 'perso') {
@@ -3103,6 +3099,9 @@ function ensureExtTex() {
     asphDiff: houseTex('ext-asphalte-diff.jpg', true, 1, 1, extSolid('#4c4c4c')),
     asphNor: houseTex('ext-asphalte-nor.jpg', false, 1, 1, flatNorImg),
     asphArm: houseTex('ext-asphalte-arm.jpg', false, 1, 1, midArmImg),
+    routeDiff: houseTex('ext-route-naya-diff.jpg', true, 1, 1, extSolid('#2b2b2b')),
+    routeNor: houseTex('ext-route-naya-nor.jpg', false, 1, 1, flatNorImg),
+    routeArm: houseTex('ext-route-naya-arm.jpg', false, 1, 1, midArmImg),
     grain: houseTex('ext-grain-facade.jpg', false, 1, 1, extSolid('#ebebeb')),
     toitDiff: houseTex('ext-toit-diff.jpg', true, 1, 1, extSolid('#33363b')),
     toitNor: houseTex('ext-toit-nor.jpg', false, 1, 1, flatNorImg),
@@ -3252,6 +3251,79 @@ function textureCityExterior(sc) {
       // Emissive, phares/feux, scrolling text : inchangés.
     });
   });
+}
+/* =====================================================================
+   PASSE ?v=30 — TEXTURE DE ROUTE FOURNIE PAR NAYA (« Essaie cette
+   texture pour les grandes routes » : asphalte sombre, double ligne
+   jaune centrale, lignes blanches de bord).
+   Préparation technique seule : 1206² -> 1024², raccord vertical
+   fondu sans déplacer les lignes (couture haut/bas mesurée à 0),
+   normale + ARM générées depuis l'image.
+   Géométrie MESURÉE dans ville-grande.glb (Blender, matériau Roads) :
+   - boulevard central : chaussée x [80,32 ; 89,77] (9,45 m, axe
+     85,05), tuiles droites plan y [-245,70 ; -94,50], [-75,60 ;
+     -37,81], [-18,91 ; 75,61], [132,30 ; 283,50] ;
+   - avenue centrale : chaussée plan y [99,21 ; 108,66] (9,45 m, axe
+     103,94 -> three z [-108,66 ; -99,21]), tuiles droites plan
+     x [-189,00 ; -151,21], [-113,38 ; -75,59], [-56,69 ; -18,90],
+     [18,89 ; 56,69], [113,41 ; 151,20], [189,00 ; 226,79].
+   On pose un voile fusionné de 10 quads à y = 0,022 (route du pack
+   à y ≈ 0,012) UNIQUEMENT sur ces tronçons droits : les tuiles de
+   carrefour (18,9 × 18,9 m, passages piétons et raccords aux rues
+   secondaires) restent dans l'état ?v=29, donc aucune ligne jaune
+   ne traverse un carrefour et aucun marquage d'origine n'est écrasé.
+   UV monde : u = travers de la chaussée (0..1 sur 9,45 m, lignes
+   blanches aux bords, double jaune au centre), v = coordonnée le
+   long de la route / 9,45 (répétition carrée, aucune déformation,
+   phase continue d'un tronçon à l'autre). Collisions, guide cyan
+   (y +0,06, depthTest off), trottoirs et caméra : intouchés.
+   ===================================================================== */
+var MAIN_ROAD_WIDTH = 9.45;
+var MAIN_ROAD_BOULEVARD_X = [80.32, 89.77];
+var MAIN_ROAD_BOULEVARD_Z = [[94.50, 245.70], [37.81, 75.60], [-75.61, 18.91], [-283.50, -132.30]];
+var MAIN_ROAD_AVENUE_Z = [-108.66, -99.21];
+var MAIN_ROAD_AVENUE_X = [[-189.00, -151.21], [-113.38, -75.59], [-56.69, -18.90], [18.89, 56.69], [113.41, 151.20], [189.00, 226.79]];
+function buildMainRoadOverlays(cityScene) {
+  if (!cityScene || cityScene.getObjectByName('GrandesRoutesNaya')) return null;
+  var T = ensureExtTex();
+  var pos = [], nor = [], uv = [], idx = [];
+  function quad(x0, z0, x1, z1, vertical) {
+    var base = pos.length / 3;
+    var corners = [[x0, z0], [x0, z1], [x1, z1], [x1, z0]];
+    corners.forEach(function (c) {
+      pos.push(c[0], 0.022, c[1]);
+      nor.push(0, 1, 0);
+      if (vertical) uv.push((c[0] - x0) / MAIN_ROAD_WIDTH, c[1] / MAIN_ROAD_WIDTH);
+      else uv.push((c[1] - z0) / MAIN_ROAD_WIDTH, c[0] / MAIN_ROAD_WIDTH);
+    });
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  MAIN_ROAD_BOULEVARD_Z.forEach(function (seg) {
+    quad(MAIN_ROAD_BOULEVARD_X[0], seg[0], MAIN_ROAD_BOULEVARD_X[1], seg[1], true);
+  });
+  MAIN_ROAD_AVENUE_X.forEach(function (seg) {
+    quad(seg[0], MAIN_ROAD_AVENUE_Z[0], seg[1], MAIN_ROAD_AVENUE_Z[1], false);
+  });
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('uv2', new THREE.Float32BufferAttribute(uv.slice(), 2));
+  geo.setIndex(idx);
+  var mat = new THREE.MeshStandardMaterial({
+    map: T.routeDiff, normalMap: T.routeNor,
+    aoMap: T.routeArm, aoMapIntensity: 0.75, roughnessMap: T.routeArm,
+    roughness: 1.0, metalness: 0.0,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+  });
+  mat.normalScale.set(0.35, 0.35);
+  var mesh = new THREE.Mesh(geo, mat);
+  mesh.name = 'GrandesRoutesNaya';
+  mesh.receiveShadow = true;
+  mesh.castShadow = false;
+  mesh.matrixAutoUpdate = false;
+  cityScene.add(mesh);
+  return mesh;
 }
 function buildHouseExterior() {
   if (!scene || !houseGroup) return;
@@ -3467,11 +3539,11 @@ function buildStudioDeco() {
   var FR = STUDIO_FLOOR_RDC;
   /* Écran vivant du poste d'émission, plaqué sur la face mesurée du
      moniteur du bureau (1,38 x 0,75 m). ?v=27 : le bureau est contre
-     le mur EST de la cellule quinconce, centre local (4,25 ; -0,55) ;
+     le mur EST de la cellule quinconce, centre local (4,38 ; -0,55) ;
      la face écran regarde l'ouest, vers l'animateur assis. */
   var posteTex = makeLiveScreen('poste'); posteTex.userData.screen.space = 'studio';
-  var posteScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 0.75), new THREE.MeshBasicMaterial({ map: posteTex }));
-  posteScreen.position.set(cellX(4.716), FR + 1.626, cellZ(-0.575));
+  var posteScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 0.46), new THREE.MeshBasicMaterial({ map: posteTex }));
+  posteScreen.position.set(cellX(4.675), FR + 1.20, cellZ(-0.55));  // ?v=30 : plaqué sur l'écran principal du bureau streamer
   posteScreen.rotation.y = -Math.PI / 2;
   G.add(posteScreen);
 
@@ -3558,7 +3630,7 @@ function buildStudioDeco() {
 
   /* MICRO SHURE SM7B sur bras articulé au bureau de la cellule :
      pince au nord du bureau, micro devant la bouche de l'animateur
-     assis (siège local 3,87 ; -0,57, cap est). */
+     assis (siège local 3,55 ; -0,55, cap est). */
   (function () {
     var blackM = new THREE.MeshLambertMaterial({ color: 0x101114 });
     var anthM = new THREE.MeshLambertMaterial({ color: 0x232428 });
@@ -3573,8 +3645,8 @@ function buildStudioDeco() {
     }
     function ball(p, r) { var s = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), blackM); s.position.copy(p); G.add(s); }
     var clamp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.10), anthM);
-    clamp.position.copy(P(3.65, 1.02, -1.50)); G.add(clamp);
-    var a0 = P(3.65, 1.06, -1.50), a1 = P(3.59, 1.62, -1.35), a2 = P(3.93, 1.52, -0.97);
+    clamp.position.copy(P(4.05, 0.80, -1.42));  // ?v=30 : pince sur le plateau streamer G.add(clamp);
+    var a0 = P(4.05, 0.84, -1.42), a1 = P(3.92, 1.48, -1.28), a2 = P(3.98, 1.38, -0.92);
     tube(a0, a1, 0.021); tube(a1, a2, 0.021);
     ball(a0, 0.035); ball(a1, 0.038); ball(a2, 0.034);
     var mic = new THREE.Group();
@@ -3586,7 +3658,7 @@ function buildStudioDeco() {
     var foam = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.10, 14), new THREE.MeshLambertMaterial({ color: 0x1e1f22 }));
     foam.rotation.x = Math.PI / 2; foam.position.z = 0.13; mic.add(foam);
     G.add(mic);
-    mic.lookAt(cellX(3.90), FR + 1.52, cellZ(-0.55));
+    mic.lookAt(cellX(3.55), FR + 1.38, cellZ(-0.55));  // ?v=30 : bouche de l'animateur assis sur la nouvelle chaise
   })();
   G.updateMatrixWorld(true);
   G.traverse(function (o) { o.matrixAutoUpdate = false; });
@@ -3841,6 +3913,7 @@ function placeVehicle(key, sc) {
 /* Remplaçants si un GLB échoue : le jeu continue (jamais d'écran noir). */
 function applyFallback(key) {
   if (!scene) return;
+  if (key === 'streamer') return;  // ?v=30 : échec = cellule sans bureau, jamais d'écran noir
   if (key === 'ville') {
     var g = new THREE.Group();
     var ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshLambertMaterial({ color: 0x77a75e }));
@@ -4761,7 +4834,7 @@ function registerStudioWalls(sc) {
       registerFadeWall(o, bb.min.x, bb.min.z, bb.max.x, bb.max.z, 'studio', bb.min.y, bb.max.y, kind, opts);
     });
   }
-  regNamed('Studio_PosteEmission', 'furn', { act: 'poste-emission' });
+  // ?v=30 : ancien poste masqué ; le bureau streamer s'enregistre dans applyAsset('streamer').
 }
 /* PASSE ?v=22 — TEST D'OCCLUSION 3D (segment caméra -> personnage
    contre BOÎTE axis-alignée, méthode des dalles sur les 3 axes).
@@ -5402,8 +5475,8 @@ function defineInteractables() {
     }
   });
   SRT2.registerInteractable({
-    id: 'poste-emission', radius: 3.0,   // ?v=27 : bureau contre le mur est de la cellule 50 m² ; approche (2,75 ; -0,55) à 1,50 m du centre, spawn cellule à 2,40 m
-    pos: function () { return { x: cellX(4.25), z: cellZ(-0.55) }; },
+    id: 'poste-emission', radius: 3.0,   // ?v=27 : bureau contre le mur est de la cellule 50 m² ; approche (2,55 ; -0,55) derrière la chaise, spawn cellule à 2,40 m
+    pos: function () { return { x: cellX(4.38), z: cellZ(-0.55) }; },  // ?v=30 : centre du bureau streamer
     available: function () { return S.mode === 'foot' && !S.lying && !S.sitting && S.inStudioCell; },
     label: function () { return cdLeft('poste-emission') ? 'Micro — repos ' + cdLeft('poste-emission') + ' s' : 'Émettre au micro'; },
     sub: function () { return '+20 $ · +30 auditeurs'; },
@@ -5436,8 +5509,8 @@ function defineInteractables() {
          l'exemption de fondu du poste (point 3b). Preuve : rendu
          Blender preuve-poste.png. */
       S.inputLocked = true; S.busyAction = true; S.poseAction = 'poste-emission';
-      walkTo(cellX(2.75), cellZ(-0.55), WALK_SPEED).then(function () {
-        player.position.set(cellX(3.87), STUDIO_FLOOR_RDC + 0.18, cellZ(-0.57));   // ?v=27 : même assise mesurée, translatée avec le bureau dans la cellule (chaise fusionnée, dessus d'assise 0,55 m)
+      walkTo(cellX(2.55), cellZ(-0.55), WALK_SPEED).then(function () {
+        player.position.set(cellX(3.55), STUDIO_FLOOR_RDC + 0.17, cellZ(-0.55));   // ?v=30 : chaise d'émission mesurée (centre 3,55;-0,55, assise 0,54 m ; origine = assise - 0,372)
         playerHeading = Math.PI / 2;   // face au poste d'antenne (+X) : micro et console devant lui
         player.rotation.y = playerHeading;
         snapInteriorCamera();
@@ -5461,7 +5534,7 @@ function defineInteractables() {
            par le harnais aller-retour ?v=24). Le .catch ci-dessous
            garantit la même sortie si la chaîne casse en route :
            aucun chemin ne laisse le joueur assis / verrouillé. */
-        player.position.set(cellX(2.75), STUDIO_FLOOR_RDC, cellZ(-0.55));   // ?v=27 : sortie anti-blocage ?v=24, derrière la chaise, cellule libre de la grille 3
+        player.position.set(cellX(2.55), STUDIO_FLOOR_RDC, cellZ(-0.55));   // ?v=30 : sortie anti-blocage derrière la chaise, à 0,55 m du rect bureau (rayon joueur 0,45), cellule libre
         player.rotation.y = playerHeading;
         S.busyAction = false; S.inputLocked = false; S.poseAction = null;
         SRT2.addMoney(20); SRT2.addListeners(30); setCd('poste-emission', 20);
@@ -5476,7 +5549,7 @@ function defineInteractables() {
            SANS les récompenses : elles ne passent qu'une fois, dans
            le handler de fin ci-dessus). */
         try { playClip('idle'); } catch (e) {}
-        player.position.set(cellX(2.75), STUDIO_FLOOR_RDC, cellZ(-0.55));   // ?v=27 : sortie anti-blocage ?v=24, derrière la chaise, cellule libre de la grille 3
+        player.position.set(cellX(2.55), STUDIO_FLOOR_RDC, cellZ(-0.55));   // ?v=30 : sortie anti-blocage derrière la chaise, à 0,55 m du rect bureau (rayon joueur 0,45), cellule libre
         S.busyAction = false; S.inputLocked = false; S.poseAction = null;
       });
     }
@@ -6243,7 +6316,7 @@ function buildGuidePathCompute() {
       else doorLeg(maisonE);                                             // en ville : rues -> portail -> porte de la maison
     } else {
       if (S.isInside === 'studio') {
-        studioLeg(cellX(2.75), cellZ(-0.55), 3);   // ?v=27 : approche du bureau dans la cellule ; depuis le hall, le trait mène à la porte STUDIO puis se reconstruit après le fondu
+        studioLeg(cellX(2.55), cellZ(-0.55), 3);   // ?v=27 : approche du bureau dans la cellule ; depuis le hall, le trait mène à la porte STUDIO puis se reconstruit après le fondu
       }
       else if (S.isInside === 'maison') maisonLeg(HX(0), HZ(6.9));       // sortir de la maison d'abord
       else doorLeg(studioE);                                             // en ville : rues -> entrée de la tour
@@ -6269,7 +6342,7 @@ function buildGuidePathCompute() {
     else { doorLeg(studioE); }
   } else if (step === 3) {
     if (S.isInside === 'studio') {
-      studioLeg(cellX(2.75), cellZ(-0.55), 3);   // ?v=27 : approche du bureau de la cellule
+      studioLeg(cellX(2.55), cellZ(-0.55), 3);   // ?v=27 : approche du bureau de la cellule
     }
     else if (S.isInside === 'maison') { maisonLeg(HX(0), HZ(6.9)); }
     else { doorLeg(studioE); }
@@ -6362,7 +6435,7 @@ function updateGuide(dt) {
        studio, l'ascenseur n'est plus sur le trajet). */
     var nP = player.position, nDone = false;
     if (S.navTarget === 'maison') nDone = S.isInside === 'maison' || (!S.isInside && Math.hypot(nP.x - HOUSE_POS.x, nP.z - (HOUSE_POS.z + 5.4)) < 1.6);   // chantier 7c : arrivée mesurée à l'EntryAnchor (le point d'approche où le trait se termine), plus au centre de la porte derrière le mur
-    else nDone = S.inStudioCell && Math.hypot(nP.x - cellX(4.25), nP.z - cellZ(-0.55)) < 2.4;   // ?v=27 : bureau de la cellule
+    else nDone = S.inStudioCell && Math.hypot(nP.x - cellX(4.38), nP.z - cellZ(-0.55)) < 2.4;   // ?v=27 : bureau de la cellule
     if (nDone) {
       var nWas = S.navTarget;
       stopNavGuide();
@@ -6393,7 +6466,7 @@ function updateGuide(dt) {
   if (step === 0 && S.isInside === 'maison') done = true;
   else if (step === 1 && S.isInside === 'studio') done = true;
   else if (step === 2 && S.inStudioCell) done = true;   // ?v=27 : étape 2 validée dans la cellule studio
-  else if (step === 3 && S.inStudioCell && Math.hypot(player.position.x - cellX(4.25), player.position.z - cellZ(-0.55)) < 2.4) done = true;   // ?v=27 : au bureau de la cellule
+  else if (step === 3 && S.inStudioCell && Math.hypot(player.position.x - cellX(4.38), player.position.z - cellZ(-0.55)) < 2.4) done = true;   // ?v=27 : au bureau de la cellule
   if (done) {
     toast(GUIDE_DONE_TEXTS[step], 5600);
     S.guideStep++;
@@ -6920,7 +6993,7 @@ function startGame() {
           S.inStudioCell = true;
           var clx = player.position.x - STUDIO_CELL_POS.x, clz = player.position.z - STUDIO_CELL_POS.z;
           if (clx > 3.1 && clz > -2.9 && clz < 1.8) {
-            player.position.set(cellX(2.75), STUDIO_FLOOR_RDC, cellZ(-0.55));
+            player.position.set(cellX(2.55), STUDIO_FLOOR_RDC, cellZ(-0.55));
           } else player.position.y = STUDIO_FLOOR_RDC;
         } else {
           S.inStudioCell = false;
