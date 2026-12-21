@@ -435,13 +435,13 @@ var INTERIORS = [
     door: { x0: HOUSE_POS.x - 1.4, z0: HOUSE_POS.z + 2.0, x1: HOUSE_POS.x + 1.4, z1: HOUSE_POS.z + 4.4 },
     anchor: { x: HOUSE_POS.x, z: HOUSE_POS.z + 5.4, h: Math.PI },
     shell: SHELL_HOUSE_POS,
-    /* VERSION CONSOLIDÉE — maison reconstruite : coque dédiée SPACIEUSE
-       (20 x 13 m, plafond 3,3 m, 5 pièces, voir buildHouseShell). Le
-       spawn est dans la cuisine, juste derrière la porte d'entrée sud
-       (lz 4,9, hors du volume exit qui commence à 5,6), cap π = face au
-       nord, vers l'intérieur de la maison. */
-    spawn: { lx: 0, lz: 4.9, y: HOUSE_FLOOR_RDC, h: Math.PI },
-    exit: { lx0: -1.3, lz0: 5.6, lx1: 1.3, lz1: 6.9 },
+    /* PASSE DÉCO + AGRANDISSEMENT (2026-12-21) — coque portée à
+       26 x 17 m, plafond 3,55 m (voir buildHouseShell). Le spawn est
+       dans la cuisine, juste derrière la porte d'entrée sud (lz 6,6,
+       hors du volume exit qui commence à 7,3), cap π = face au nord,
+       vers l'intérieur de la maison. */
+    spawn: { lx: 0, lz: 6.6, y: HOUSE_FLOOR_RDC, h: Math.PI },
+    exit: { lx0: -1.3, lz0: 7.3, lx1: 1.3, lz1: 8.9 },
     camDist: 2.9
   },
   {
@@ -806,6 +806,7 @@ var studioNodes = {}, houseNodes = {};
 var studioGroup = null, houseGroup = null;
 var bureauGroup = null, bureauLoaded = false;   // bureau moderne de la coque maison
 var houseShellGroup = null;   // copie déportée de la maison (InteriorShell)
+var houseExtGroup = null;     // ajouts extérieurs procéduraux de la maison en ville (passe déco 2026-12-21)
 var ceilings = [];            // { node, x0,x1,z0,z1 (monde) }
 var shellRoofNode = null;     // toit de la coque maison (masqué quand on est dedans)
 var slidingDoors = [];        // { node, axis, closed, open, cx, cz, radius, t, forCar }
@@ -899,60 +900,72 @@ function buildCollidersAndSurfaces() {
   sSurf(3.65, 4.68, 10.37, 18.15, STUDIO_FLOOR_RDC);              // bande, marge nord (0,04 + lift)
   sSurf(-14.15, -18.15, 14.15, 18.15, STUDIO_FLOOR_ETAGE);        // étage complet (4,10 + lift, filtré par hauteur)
 
-  /* ===== MAISON RECONSTRUITE (VERSION CONSOLIDÉE) : coque dédiée
-     SPACIEUSE, plain-pied, 20 x 13 m, plafond 3,3 m — plainte directe
-     de Naya : l'ancien intérieur (12 x 6 m sur 2 niveaux) était « super
-     étriqué, on a l'impression que le personnage est géant ». Même
-     architecture que le studio : coque déportée sous la ville, entrée
-     par la porte (registre INTERIORS, id « maison » inchangé, donc
-     sauvegardes srt2.* préservées). Les anciens colliders de coque
-     (murs de l'ancien modèle, piscine/fontaine/clôture EN COQUE,
-     balcons) disparaissent : la piscine, la fontaine et la clôture ne
-     vivent plus qu'en VILLE (section ci-dessous, inchangée).
+  /* ===== MAISON AGRANDIE (PASSE DÉCO 2026-12-21) : coque dédiée
+     SPACIEUSE façon GTA, plain-pied, 26 x 17 m, plafond 3,55 m —
+     plainte directe de Naya : l'intérieur de 20 x 13 m restait
+     « petit et étriqué » pour les déplacements. Même architecture
+     que le studio : coque déportée sous la ville, entrée par la
+     porte (registre INTERIORS, id « maison » inchangé, donc
+     sauvegardes srt2.* préservées).
      Plan (local coque ; x ouest->est, z nord->sud) :
-       SALON   x[-10 ; -2]   z[-6,5 ; 6,5]   canapé + TV à l'ouest
-       BUREAU  x[-2 ; 3,5]   z[-6,5 ; -1]    bureau moderne en L
-       CUISINE x[-2 ; 3,5]   z[-1 ; 6,5]     entrée sud au centre
-       BAIN    x[3,5 ; 10]   z[-6,5 ; -1]
-       CHAMBRE x[3,5 ; 10]   z[-1 ; 6,5]     lit double
-     Cloisons de 0,24 m, ouvertures de 1,2 à 1,6 m ; toutes les pièces
-     communiquent (vérifié par BFS sur la grille générée ci-dessous). */
+       SALON   x[-13 ; -3,5]  z[-8,5 ; 8,5]   canapé + TV à l'ouest
+       BUREAU  x[-3,5 ; 5]    z[-8,5 ; -2]    bureau moderne au nord
+       CUISINE x[-3,5 ; 5]    z[-2 ; 8,5]     entrée sud au centre
+       BAIN    x[5 ; 13]      z[-8,5 ; -2]
+       CHAMBRE x[5 ; 13]      z[-2 ; 8,5]     lit double, tête à l'est
+     Cloisons de 0,24 m, portes de 1,6 m (2,3 m à l'entrée) ;
+     toutes les pièces communiquent (vérifié par BFS sur la grille
+     générée ci-dessous). */
   var HY = SHELL_HOUSE_POS.y; // -60 : la coque maison est SOUS la ville
-  var HW = [HY, HY + 3.3];    // hauteur des murs de la nouvelle maison
+  var HW = [HY, HY + 3.55];   // hauteur des murs de la maison agrandie
   // Périmètre (porte d'entrée au sud, jour x[-1,15 ; 1,15])
-  hRect(-10, 6.35, -1.15, 6.65, HW[0], HW[1]);            // sud, ouest de la porte
-  hRect(1.15, 6.35, 10, 6.65, HW[0], HW[1]);              // sud, est de la porte
-  hRect(-10, -6.65, 10, -6.35, HW[0], HW[1]);             // nord
-  hRect(-10.15, -6.5, -9.85, 6.5, HW[0], HW[1]);          // ouest
-  hRect(9.85, -6.5, 10.15, 6.5, HW[0], HW[1]);            // est
-  // Cloison P1 (x = -2) salon | bureau+cuisine — jours z[-4,4 ; -2,8] et z[2,2 ; 3,8]
-  hRect(-2.12, -6.5, -1.88, -4.4, HW[0], HW[1]);
-  hRect(-2.12, -2.8, -1.88, 2.2, HW[0], HW[1]);
-  hRect(-2.12, 3.8, -1.88, 6.5, HW[0], HW[1]);
-  // Cloison P2 (z = -1) nord | sud — jours x[0,2 ; 1,4] et x[5,6 ; 6,8]
-  hRect(-2, -1.12, 0.2, -0.88, HW[0], HW[1]);
-  hRect(1.4, -1.12, 5.6, -0.88, HW[0], HW[1]);
-  hRect(6.8, -1.12, 10, -0.88, HW[0], HW[1]);
-  // Cloison P3 (x = 3,5) bureau+cuisine | bain+chambre — jours z[-4,6 ; -3,4] et z[2,6 ; 3,8]
-  hRect(3.38, -6.5, 3.62, -4.6, HW[0], HW[1]);
-  hRect(3.38, -3.4, 3.62, 2.6, HW[0], HW[1]);
-  hRect(3.38, 3.8, 3.62, 6.5, HW[0], HW[1]);
+  hRect(-13, 8.35, -1.15, 8.65, HW[0], HW[1]);            // sud, ouest de la porte
+  hRect(1.15, 8.35, 13, 8.65, HW[0], HW[1]);              // sud, est de la porte
+  hRect(-13, -8.65, 13, -8.35, HW[0], HW[1]);             // nord
+  hRect(-13.15, -8.5, -12.85, 8.5, HW[0], HW[1]);          // ouest
+  hRect(12.85, -8.5, 13.15, 8.5, HW[0], HW[1]);            // est
+  // Cloison P1 (x = -3,5) salon | bureau+cuisine — jours z[-5,6 ; -4,0] et z[3,0 ; 4,6]
+  hRect(-3.62, -8.5, -3.38, -5.6, HW[0], HW[1]);
+  hRect(-3.62, -4.0, -3.38, -2.12, HW[0], HW[1]);
+  hRect(-3.62, -1.88, -3.38, 3.0, HW[0], HW[1]);
+  hRect(-3.62, 4.6, -3.38, 8.5, HW[0], HW[1]);
+  // Cloison P2 (z = -2) nord | sud — jours x[0,5 ; 2,1] et x[8,0 ; 9,6]
+  hRect(-3.5, -2.12, 0.5, -1.88, HW[0], HW[1]);
+  hRect(2.1, -2.12, 4.88, -1.88, HW[0], HW[1]);
+  hRect(5.12, -2.12, 8.0, -1.88, HW[0], HW[1]);
+  hRect(9.6, -2.12, 13, -1.88, HW[0], HW[1]);
+  // Cloison P3 (x = 5) bureau+cuisine | bain+chambre — jours z[-5,8 ; -4,2] et z[3,4 ; 5,0]
+  hRect(4.88, -8.5, 5.12, -5.8, HW[0], HW[1]);
+  hRect(4.88, -4.2, 5.12, -2.12, HW[0], HW[1]);
+  hRect(4.88, -1.88, 5.12, 3.4, HW[0], HW[1]);
+  hRect(4.88, 5.0, 5.12, 8.5, HW[0], HW[1]);
   /* Mobilier (emprises alignées sur les modèles de buildHouseShell) */
-  SOFA_RECT = hRect(-6.9, -0.87, -5.7, 1.87, HY, HY + 1.2);    // canapé du salon : dossier à l'EST, assise ouverte vers la TV à l'ouest (ignoré quand on est assis dessus)
-  DESK_RECT = hRect(-0.87, -6.23, 1.95, -4.35, HY, HY + 1.05); // bureau moderne en L, groupe posé en (0,5 ; -5,21) (ignoré pendant l'action bureau)
-  BED_RECT = hRect(7.3, 2.2, 9.81, 4.19, HY, HY + 1.1);        // lit double de la chambre, tête de lit à l'EST (ignoré quand on est couché dedans)
-  hRect(-1.88, 5.55, -1.35, 6.35, HY, HY + 0.95);         // plan de travail cuisine ouest (la porte reste libre au centre)
-  hRect(1.35, 5.55, 3.38, 6.35, HY, HY + 0.95);           // plan de travail cuisine est + frigo
-  hRect(0.0, 2.9, 1.4, 3.9, HY, HY + 0.95);               // îlot central de la cuisine
-  hRect(-9.3, -0.1, -8.1, 1.1, HY, HY + 0.5);              // table basse du salon (basse : hors masque haut caméra)
-  hRect(-4.7, 3.8, -2.7, 5.4, HY, HY + 0.8);               // table à manger du salon (basse : hors masque haut)
-  hRect(-9.85, -0.6, -9.45, 1.6, HY, HY + 0.55);           // meuble TV (bas)
-  hRect(4.2, -6.35, 6.0, -5.5, HY, HY + 0.7);              // baignoire
-  hRect(8.9, -6.35, 9.85, -5.6, HY, HY + 0.85);            // WC
-  hRect(6.9, -6.35, 8.3, -5.75, HY, HY + 0.9);             // meuble vasque
-  hRect(3.7, -0.88, 5.4, -0.28, HY, HY + 2.2);             // armoire de la chambre (contre la cloison nord)
-  /* Sol unique de la nouvelle maison (plain-pied) */
-  hSurf(-10, -6.5, 10, 6.5, HOUSE_FLOOR_RDC);
+  SOFA_RECT = hRect(-9.4, -0.87, -8.2, 1.87, HY, HY + 1.2);    // canapé du salon : dossier à l'EST, assise ouverte vers la TV à l'ouest (ignoré quand on est assis dessus)
+  DESK_RECT = hRect(-0.62, -8.19, 2.2, -6.31, HY, HY + 1.05); // bureau moderne en L, groupe posé en (0,75 ; -7,17) (ignoré pendant l'action bureau)
+  BED_RECT = hRect(9.35, 2.4, 11.86, 4.4, HY, HY + 1.1);       // lit double de la chambre, tête de lit à l'EST (ignoré quand on est couché dedans)
+  hRect(-3.4, 7.5, -1.3, 8.38, HY, HY + 0.95);            // plan de travail cuisine ouest (la porte reste libre au centre)
+  hRect(1.3, 7.5, 4.98, 8.38, HY, HY + 0.95);             // plan de travail cuisine est + frigo
+  hRect(1.0, 3.65, 2.8, 4.75, HY, HY + 0.95);             // îlot central de la cuisine
+  hRect(-11.85, -0.2, -10.55, 1.2, HY, HY + 0.5);          // table basse du salon (basse : hors masque haut caméra)
+  hRect(-7.35, 4.6, -4.65, 6.6, HY, HY + 0.8);             // table à manger du salon (basse : hors masque haut)
+  hRect(-12.85, -0.7, -12.35, 1.7, HY, HY + 0.55);         // meuble TV (bas)
+  hRect(4.48, -7.8, 4.9, -6.0, HY, HY + 2.2);              // bibliothèque du bureau
+  hRect(6.05, -8.35, 7.95, -7.45, HY, HY + 0.7);           // baignoire
+  hRect(11.9, -8.35, 12.8, -7.55, HY, HY + 0.85);          // WC
+  hRect(9.5, -8.35, 11.1, -7.6, HY, HY + 0.9);             // meuble vasque
+  hRect(5.65, -1.9, 7.55, -1.2, HY, HY + 2.3);             // armoire de la chambre (contre la cloison nord)
+  hRect(12.25, 1.9, 12.75, 2.4, HY, HY + 0.5);             // chevet nord (lampe)
+  hRect(12.25, 4.4, 12.75, 4.9, HY, HY + 0.5);             // chevet sud (livres)
+  hRect(-12.55, -3.1, -12.15, -2.7, HY, HY + 1.7);         // lampadaire du salon
+  hRect(5.45, 7.55, 5.85, 7.95, HY, HY + 1.7);             // lampadaire de la chambre
+  hRect(-12.6, -8.0, -12.0, -7.4, HY, HY + 0.9);           // plante coin nord-ouest du salon
+  hRect(-12.6, 7.4, -12.0, 8.0, HY, HY + 0.9);             // plante coin sud-ouest du salon
+  hRect(-3.25, -2.9, -2.65, -2.3, HY, HY + 0.9);           // plante du bureau
+  hRect(4.05, -1.85, 4.65, -1.25, HY, HY + 0.9);           // plante de la cuisine
+  hRect(11.95, -1.7, 12.55, -1.1, HY, HY + 0.9);           // plante de la chambre
+  hRect(12.0, -3.0, 12.7, -2.3, HY, HY + 0.6);             // panier à linge du bain
+  /* Sol unique de la maison agrandie (plain-pied) */
+  hSurf(-13, -8.5, 13, 8.5, HOUSE_FLOOR_RDC);
   buildHouseGrid();
 
   /* ===== MAISON EN VILLE : décor extérieur uniquement =====
@@ -989,7 +1002,7 @@ function buildCollidersAndSurfaces() {
    de l'ancien étage (gi 1) devient tout-bloquée : la maison n'a plus
    d'étage, plus aucun code ne doit y router personne. */
 function buildHouseGrid() {
-  var g = { ox: HX(-11), oz: -7.5, cell: 0.25, nx: 92, nz: 60, floorY: HOUSE_FLOOR_RDC };
+  var g = { ox: HX(-14), oz: -9.5, cell: 0.25, nx: 112, nz: 76, floorY: HOUSE_FLOOR_RDC };
   var n = g.nx * g.nz;
   var data = new Uint8Array(Math.ceil(n / 8));
   for (var i = 0; i < data.length; i++) data[i] = 0xFF;
@@ -1006,34 +1019,45 @@ function buildHouseGrid() {
     for (var cz = cz0; cz <= cz1; cz++) for (var cx = cx0; cx <= cx1; cx++) setB(cx, cz, blocked);
   }
   // Les 5 pièces (faces intérieures des murs)
-  fill(-9.85, -6.35, -2.12, 6.35, false);          // SALON
-  fill(-1.88, -6.35, 3.38, -1.12, false);          // BUREAU
-  fill(-1.88, -0.88, 3.38, 6.35, false);           // CUISINE
-  fill(3.62, -6.35, 9.85, -1.12, false);           // BAIN
-  fill(3.62, -0.88, 9.85, 6.35, false);            // CHAMBRE
+  fill(-12.85, -8.35, -3.62, 8.35, false);          // SALON
+  fill(-3.38, -8.35, 4.88, -2.12, false);           // BUREAU
+  fill(-3.38, -1.88, 4.88, 8.35, false);            // CUISINE
+  fill(5.12, -8.35, 12.85, -2.12, false);           // BAIN
+  fill(5.12, -1.88, 12.85, 8.35, false);            // CHAMBRE
   // Les jours de porte (dans l'épaisseur des cloisons)
-  fill(-2.12, -4.4, -1.88, -2.8, false);            // salon <-> bureau
-  fill(-2.12, 2.2, -1.88, 3.8, false);              // salon <-> cuisine
-  fill(0.2, -1.12, 1.4, -0.88, false);              // bureau <-> cuisine
-  fill(5.6, -1.12, 6.8, -0.88, false);              // bain <-> chambre
-  fill(3.38, -4.6, 3.62, -3.4, false);              // bureau <-> bain
-  fill(3.38, 2.6, 3.62, 3.8, false);                // cuisine <-> chambre
-  fill(-1.15, 6.35, 1.15, 6.95, false);             // porte d'entrée (sud)
+  fill(-3.62, -5.6, -3.38, -4.0, false);            // salon <-> bureau
+  fill(-3.62, 3.0, -3.38, 4.6, false);              // salon <-> cuisine
+  fill(0.5, -2.12, 2.1, -1.88, false);              // bureau <-> cuisine
+  fill(8.0, -2.12, 9.6, -1.88, false);              // bain <-> chambre
+  fill(4.88, -5.8, 5.12, -4.2, false);              // bureau <-> bain
+  fill(4.88, 3.4, 5.12, 5.0, false);                // cuisine <-> chambre
+  fill(-1.15, 8.35, 1.15, 8.95, false);             // porte d'entrée (sud)
   // Mobilier et plans de travail (dilatés de 0,20 m, alignés sur les RECTS)
-  fill(-6.9, -0.87, -5.7, 1.87, true, 0.2);         // canapé
-  fill(-0.87, -6.23, 1.95, -4.35, true, 0.2);       // bureau moderne
-  fill(0.55, -5.95, 1.45, -3.85, false);            // NICHE DE LA CHAISE du bureau : le retour sous le plateau où la chaise se glisse — sans elle, la cellule de la chaise serait bloquée et le joueur, posé EXACTEMENT dessus par l'action, ne pourrait plus en ressortir à pied (collideMove refuse tout pas dans une cellule bloquée)
-  fill(7.3, 2.2, 9.81, 4.19, true, 0.2);            // lit
-  fill(-1.88, 5.55, -1.35, 6.35, true, 0.2);        // plan de travail ouest
-  fill(1.35, 5.55, 3.38, 6.35, true, 0.2);          // plan de travail est + frigo
-  fill(0.0, 2.9, 1.4, 3.9, true, 0.2);               // îlot cuisine
-  fill(-9.3, -0.1, -8.1, 1.1, true, 0.2);            // table basse
-  fill(-4.7, 3.8, -2.7, 5.4, true, 0.2);             // table à manger
-  fill(-9.85, -0.6, -9.45, 1.6, true, 0.2);         // meuble TV
-  fill(4.2, -6.35, 6.0, -5.5, true, 0.2);            // baignoire
-  fill(8.9, -6.35, 9.85, -5.6, true, 0.2);           // WC
-  fill(6.9, -6.35, 8.3, -5.75, true, 0.2);           // vasque
-  fill(3.7, -0.88, 5.4, -0.28, true, 0.2);           // armoire
+  fill(-9.4, -0.87, -8.2, 1.87, true, 0.2);         // canapé
+  fill(-0.62, -8.19, 2.2, -6.31, true, 0.2);        // bureau moderne
+  fill(0.8, -7.91, 1.7, -5.81, false);              // NICHE DE LA CHAISE du bureau : le retour sous le plateau où la chaise se glisse — sans elle, la cellule de la chaise serait bloquée et le joueur, posé EXACTEMENT dessus par l'action, ne pourrait plus en ressortir à pied (collideMove refuse tout pas dans une cellule bloquée)
+  fill(9.35, 2.4, 11.86, 4.4, true, 0.2);           // lit
+  fill(-3.4, 7.5, -1.3, 8.38, true, 0.2);           // plan de travail ouest
+  fill(1.3, 7.5, 4.98, 8.38, true, 0.2);            // plan de travail est + frigo
+  fill(1.0, 3.65, 2.8, 4.75, true, 0.2);            // îlot cuisine
+  fill(-11.85, -0.2, -10.55, 1.2, true, 0.2);       // table basse
+  fill(-7.35, 4.6, -4.65, 6.6, true, 0.2);          // table à manger
+  fill(-12.85, -0.7, -12.35, 1.7, true, 0.2);       // meuble TV
+  fill(4.48, -7.8, 4.9, -6.0, true, 0.2);           // bibliothèque du bureau
+  fill(6.05, -8.35, 7.95, -7.45, true, 0.2);        // baignoire
+  fill(11.9, -8.35, 12.8, -7.55, true, 0.2);        // WC
+  fill(9.5, -8.35, 11.1, -7.6, true, 0.2);          // vasque
+  fill(5.65, -1.9, 7.55, -1.2, true, 0.2);          // armoire
+  fill(12.25, 1.9, 12.75, 2.4, true, 0.2);          // chevet nord
+  fill(12.25, 4.4, 12.75, 4.9, true, 0.2);          // chevet sud
+  fill(-12.55, -3.1, -12.15, -2.7, true, 0.2);      // lampadaire du salon
+  fill(5.45, 7.55, 5.85, 7.95, true, 0.2);          // lampadaire de la chambre
+  fill(-12.6, -8.0, -12.0, -7.4, true, 0.2);        // plantes et panier à linge
+  fill(-12.6, 7.4, -12.0, 8.0, true, 0.2);
+  fill(-3.25, -2.9, -2.65, -2.3, true, 0.2);
+  fill(4.05, -1.85, 4.65, -1.25, true, 0.2);
+  fill(11.95, -1.7, 12.55, -1.1, true, 0.2);
+  fill(12.0, -3.0, 12.7, -2.3, true, 0.2);
   IGRIDS[0].ox = g.ox; IGRIDS[0].oz = g.oz; IGRIDS[0].cell = g.cell;
   IGRIDS[0].nx = g.nx; IGRIDS[0].nz = g.nz; IGRIDS[0].floorY = g.floorY;
   igridData[0] = data;
@@ -1180,13 +1204,18 @@ function applyAsset(key, gltf) {
     // COQUE MAISON RECONSTRUITE (VERSION CONSOLIDÉE) : on ne clone PLUS
     // l'ancien modèle dans la coque — l'intérieur est une pièce dédiée
     // SPACIEUSE construite par buildHouseShell (5 pièces décorées,
-    // plafond 3,3 m, voir plus bas). Du modèle d'origine, on ne
+    // plafond 3,55 m, voir plus bas). Du modèle d'origine, on ne
     // récupère que les deux meubles validés : le canapé du salon et le
     // lit double, replacés dans la nouvelle coque. La maison en ville
     // reste l'extérieur (décor + portail animé, ci-dessus).
     var sofaSrc = findNode(sc, 'Canape_Salon');
     var bedSrc = findNode(sc, 'Lit_Double');
     buildHouseShell(sofaSrc ? sofaSrc.clone(true) : null, bedSrc ? bedSrc.clone(true) : null);
+    // PASSE DÉCO EXTÉRIEURE (2026-12-21) : matériaux retravaillés du
+    // modèle en ville (enduit, ardoise, pelouse, pavés, dalles) +
+    // éléments de vraie maison ajoutés en code (voir buildHouseExterior).
+    textureHouseExterior(sc);
+    buildHouseExterior();
   } else if (key === 'studio') {
     if (studioGroup) { scene.remove(studioGroup); }
     studioGroup = sc;
@@ -1266,10 +1295,10 @@ function applyAsset(key, gltf) {
     registerStudioWalls(sc);   // PASSE CORRECTIVE : murs du bloc studio enregistrés pour la transparence d'occlusion intérieure
   } else if (key === 'bureau') {
     // BUREAU MODERNE de la coque maison : posé dans la pièce BUREAU de
-    // la nouvelle maison, dos contre le mur nord (z local -6,35).
-    // VERSION CONSOLIDÉE : groupe NON pivoté en (0,5 ; -5,21) — emprise
-    // mesurée sur le GLB x[-0,87 ; 1,95], z[-6,23 ; -4,35] (= DESK_RECT),
-    // centre de la chaise en (1,0 ; -5,67).
+    // la maison agrandie, dos contre le mur nord (z local -8,35).
+    // PASSE DÉCO + AGRANDISSEMENT : groupe NON pivoté en (0,75 ; -7,17) —
+    // emprise x[-0,62 ; 2,20], z[-8,19 ; -6,31] (= DESK_RECT),
+    // centre de la chaise en (1,25 ; -7,63).
     bureauGroup = sc;
     // PIÈGE du fichier : Metallic = 1,0 (artefact de conversion) -> rendu
     // quasi noir dans three.js. On force metalness à 0,3 sur ses matériaux.
@@ -1279,7 +1308,7 @@ function applyAsset(key, gltf) {
       ms.forEach(function (mt) { if (mt && typeof mt.metalness === 'number') mt.metalness = 0.3; });
     });
     setShadow(sc, true, true);
-    sc.position.set(HX(0.5), HOUSE_FLOOR_RDC, HZ(-5.21));
+    sc.position.set(HX(0.75), HOUSE_FLOOR_RDC, HZ(-7.17));
     scene.add(sc);
     bureauLoaded = true;
     hideOldDesk();
@@ -1338,7 +1367,7 @@ function canvasTexture(w, h, draw, rx, ry) {
   tex.encoding = THREE.sRGBEncoding;
   return tex;
 }
-function chevronTexture() {   // parquet en chevrons, chêne clair (salon)
+function chevronTexture(rx, ry) {   // parquet en chevrons, chêne clair (salon)
   return canvasTexture(512, 512, function (ctx, w, h) {
     ctx.fillStyle = '#c39d5c'; ctx.fillRect(0, 0, w, h);
     var shades = ['#cfa96e', '#bd9257', '#d8b678', '#c8a061'];
@@ -1350,9 +1379,9 @@ function chevronTexture() {   // parquet en chevrons, chêne clair (salon)
     ctx.restore();
     ctx.strokeStyle = 'rgba(70,45,20,0.20)'; ctx.lineWidth = 2;
     for (var j = 0; j <= 4; j++) { ctx.beginPath(); ctx.moveTo(0, j * 128); ctx.lineTo(w, j * 128); ctx.stroke(); }
-  }, 2, 3);
+  }, rx || 2, ry || 3);
 }
-function parquetTexture(dark) {   // lames droites (bureau clair / chambre foncée)
+function parquetTexture(dark, rx, ry) {   // lames droites (bureau clair / chambre foncée)
   return canvasTexture(512, 512, function (ctx, w, h) {
     var shades = dark ? ['#7d5a36', '#8a6540', '#6f4f2e', '#86603a'] : ['#cfa96e', '#c39d5c', '#dbba7d', '#c8a061'];
     var rows = 6, rh = h / rows;
@@ -1367,9 +1396,9 @@ function parquetTexture(dark) {   // lames droites (bureau clair / chambre fonc�
         ctx.beginPath(); ctx.moveTo(cx * (w / 2) + off + 6, r * rh + rh / 3); ctx.lineTo(cx * (w / 2) + off + w / 2 - 6, r * rh + rh / 3 + 2); ctx.stroke();
       }
     }
-  }, 2, 2);
+  }, rx || 2, ry || 2);
 }
-function tileTexture(c1, c2) {   // carrelage (cuisine chaude / bain aqua)
+function tileTexture(c1, c2, rx, ry) {   // carrelage (cuisine chaude / bain aqua)
   return canvasTexture(256, 256, function (ctx, w, h) {
     var n = 4, s = w / n;
     for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) {
@@ -1381,7 +1410,7 @@ function tileTexture(c1, c2) {   // carrelage (cuisine chaude / bain aqua)
       ctx.beginPath(); ctx.moveTo(i * s, 0); ctx.lineTo(i * s, h); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, i * s); ctx.lineTo(w, i * s); ctx.stroke();
     }
-  }, 3, 3);
+  }, rx || 3, ry || 3);
 }
 function rugTexture() {
   return canvasTexture(256, 320, function (ctx, w, h) {
@@ -1419,6 +1448,220 @@ function booksTexture() {   // dos de livres de la bibliothèque du bureau
       ctx.fillStyle = '#2e2113'; ctx.fillRect(0, y0 + 62, w, 8);
     }
   }, 1, 1);
+}
+
+function plasterTexture() {   // enduit clair grain fin (murs intérieurs + façades maison en ville)
+  return canvasTexture(256, 256, function (ctx, w, h) {
+    ctx.fillStyle = '#f6f3ec'; ctx.fillRect(0, 0, w, h);
+    for (var i = 0; i < 2600; i++) {
+      var g = 222 + Math.floor(Math.random() * 32);
+      ctx.fillStyle = 'rgba(' + g + ',' + (g - 4) + ',' + (g - 17) + ',0.25)';
+      ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+    }
+    for (var j = 0; j < 20; j++) {
+      ctx.fillStyle = 'rgba(208,202,188,0.10)';
+      ctx.fillRect(Math.random() * w, Math.random() * h * 0.4, 3, 40 + Math.random() * 90);
+    }
+  }, 1, 1);
+}
+function concreteTexture() {   // béton gris clair grain fin (piliers de clôture, portail)
+  return canvasTexture(256, 256, function (ctx, w, h) {
+    ctx.fillStyle = '#e9e9e7'; ctx.fillRect(0, 0, w, h);
+    for (var i = 0; i < 2400; i++) {
+      var g = 200 + Math.floor(Math.random() * 40);
+      ctx.fillStyle = 'rgba(' + g + ',' + g + ',' + (g - 3) + ',0.28)';
+      ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+    }
+  }, 2, 2);
+}
+function panelTexture(base, groove) {   // lambris à panneaux verticaux : renvoie un générateur paramétré par la longueur du mur
+  return function (len) {
+    return canvasTexture(512, 128, function (ctx, w, h) {
+      ctx.fillStyle = base; ctx.fillRect(0, 0, w, h);
+      for (var x = 0; x < w; x += 64) {
+        ctx.fillStyle = groove; ctx.fillRect(x, 0, 3, h);
+        ctx.fillStyle = 'rgba(255,255,255,0.13)'; ctx.fillRect(x + 3, 0, 2, h);
+        ctx.strokeStyle = 'rgba(0,0,0,0.20)'; ctx.lineWidth = 3;
+        ctx.strokeRect(x + 11, 11, 42, h - 22);
+        ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 1;
+        ctx.strokeRect(x + 14, 14, 36, h - 28);
+      }
+      for (var i = 0; i < 420; i++) { ctx.fillStyle = 'rgba(0,0,0,0.05)'; ctx.fillRect(Math.random() * w, Math.random() * h, 2, 1); }
+    }, Math.max(1, Math.round(len / 2.9)), 1);
+  };
+}
+function haloTexture() {   // halo radial doux pour les lampes (sprite additif)
+  return canvasTexture(128, 128, function (ctx, w, h) {
+    var g = ctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+    g.addColorStop(0, 'rgba(255,255,255,0.95)');
+    g.addColorStop(0.35, 'rgba(255,255,255,0.34)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  }, 1, 1);
+}
+var haloTexShared = null;
+function haloSprite(scale, color, opacity) {
+  if (!haloTexShared) haloTexShared = haloTexture();
+  var m = new THREE.SpriteMaterial({ map: haloTexShared, color: color || 0xffd9a0, transparent: true, opacity: (opacity === undefined ? 0.55 : opacity), blending: THREE.AdditiveBlending, depthWrite: false });
+  var s = new THREE.Sprite(m);
+  s.scale.set(scale, scale, 1);
+  return s;
+}
+function posterTexture(kind) {   // cadres déco générés par le code : disque d'or / micro ON AIR / égaliseur
+  return canvasTexture(256, 320, function (ctx, w, h) {
+    ctx.textAlign = 'center';
+    if (kind === 'disc') {
+      ctx.fillStyle = '#141a26'; ctx.fillRect(0, 0, w, h);
+      var g = ctx.createRadialGradient(w / 2, h / 2 - 14, 12, w / 2, h / 2 - 14, 92);
+      g.addColorStop(0, '#ffe9ad'); g.addColorStop(0.55, '#f2b63c'); g.addColorStop(1, '#b97e14');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(w / 2, h / 2 - 14, 92, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(120,70,0,0.35)'; ctx.lineWidth = 2;
+      for (var r = 27; r < 90; r += 13) { ctx.beginPath(); ctx.arc(w / 2, h / 2 - 14, r, 0, 7); ctx.stroke(); }
+      ctx.fillStyle = '#141a26'; ctx.beginPath(); ctx.arc(w / 2, h / 2 - 14, 17, 0, 7); ctx.fill();
+      ctx.fillStyle = '#f2b63c'; ctx.font = 'bold 25px sans-serif'; ctx.fillText("DISQUE D'OR", w / 2, h - 24);
+    } else if (kind === 'mic') {
+      ctx.fillStyle = '#3d1520'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#f2b63c'; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.arc(w / 2, 122, 46, Math.PI * 0.9, Math.PI * 2.1); ctx.stroke();
+      ctx.fillStyle = '#e8ecf2';
+      ctx.fillRect(w / 2 - 20, 62, 40, 66);
+      ctx.beginPath(); ctx.arc(w / 2, 62, 20, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(w / 2, 128, 20, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(20,26,38,0.55)'; ctx.lineWidth = 3;
+      for (var i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(w / 2 - 15, 76 + i * 14); ctx.lineTo(w / 2 + 15, 76 + i * 14); ctx.stroke(); }
+      ctx.strokeStyle = '#f2b63c'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(w / 2, 168); ctx.lineTo(w / 2, 224); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(w / 2 - 34, 224); ctx.lineTo(w / 2 + 34, 224); ctx.stroke();
+      ctx.fillStyle = '#f2b63c'; ctx.font = 'bold 27px sans-serif'; ctx.fillText('ON AIR', w / 2, h - 24);
+    } else {
+      ctx.fillStyle = '#101d33'; ctx.fillRect(0, 0, w, h);
+      for (var b = 0; b < 9; b++) {
+        var bh = 40 + 120 * Math.abs(Math.sin(b * 1.15 + 0.6));
+        ctx.fillStyle = b % 3 === 0 ? '#f2b63c' : '#39c2d7';
+        ctx.fillRect(22 + b * 24, 238 - bh, 15, bh);
+      }
+      ctx.fillStyle = '#e8ecf2'; ctx.font = 'bold 21px sans-serif'; ctx.fillText('SHADE RADIO', w / 2, h - 22);
+    }
+  }, 1, 1);
+}
+/* ----- Textures EXTÉRIEUR maison (procédurales, aucune source externe) ----- */
+function grassTexture() {   // pelouse : brins d'herbe sur fond vert pétant (palette validée)
+  return canvasTexture(256, 256, function (ctx, w, h) {
+    ctx.fillStyle = '#5fc244'; ctx.fillRect(0, 0, w, h);
+    var cols = ['#4cae35', '#6fce52', '#7ede63', '#3f9c2c', '#68c74a'];
+    for (var i = 0; i < 5200; i++) {
+      ctx.strokeStyle = cols[i % cols.length];
+      ctx.lineWidth = 1;
+      var x = Math.random() * w, y = Math.random() * h;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (Math.random() * 2 - 1), y - 2 - Math.random() * 3); ctx.stroke();
+    }
+    for (var j = 0; j < 10; j++) {
+      ctx.fillStyle = 'rgba(46,110,30,0.08)';
+      ctx.beginPath(); ctx.arc(Math.random() * w, Math.random() * h, 14 + Math.random() * 22, 0, 7); ctx.fill();
+    }
+  }, 5, 5);
+}
+function slateTexture() {   // ardoise : rangées de plaques sombres décalées, joints profonds
+  return canvasTexture(256, 256, function (ctx, w, h) {
+    var cols = ['#2b3138', '#232830', '#31363f', '#1f232a'];
+    var rh = 52, sw = 64;
+    for (var r = 0; r * rh < h + rh; r++) {
+      var off = (r % 2) * (sw / 2);
+      for (var x = -1; x * sw < w + sw; x++) {
+        ctx.fillStyle = cols[Math.abs(r * 3 + x) % cols.length];
+        ctx.fillRect(x * sw + off, r * rh, sw - 3, rh - 3);
+        ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.fillRect(x * sw + off, r * rh, sw - 3, 2);
+        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x * sw + off, r * rh + rh - 8, sw - 3, 5);
+      }
+    }
+    ctx.fillStyle = '#12151a';
+    for (var r2 = 0; r2 * rh < h + rh; r2++) ctx.fillRect(0, r2 * rh + rh - 3, w, 3);
+  }, 1, 1);
+}
+function paverTexture() {   // pavés d'allée : grands pavés chauds, joints sable
+  return canvasTexture(256, 256, function (ctx, w, h) {
+    ctx.fillStyle = '#847a66'; ctx.fillRect(0, 0, w, h);
+    var cols = ['#b3a893', '#aba089', '#bdb29c', '#a2987f'];
+    for (var y = 0; y < 2; y++) for (var x = 0; x < 2; x++) {
+      ctx.fillStyle = cols[(x + y * 2) % cols.length];
+      ctx.fillRect(x * 128 + 3, y * 128 + 3, 122, 122);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(x * 128 + 3, y * 128 + 3, 122, 4);
+    }
+    for (var i = 0; i < 1500; i++) { ctx.fillStyle = 'rgba(70,60,45,0.10)'; ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+  }, 0.5, 0.5);
+}
+function slabTexture(rx, ry) {   // dalles de terrasse / perron : pierre claire, un carreau par tuile
+  return canvasTexture(256, 256, function (ctx, w, h) {
+    ctx.fillStyle = '#948a72'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#c9c1ae'; ctx.fillRect(5, 5, w - 10, h - 10);
+    ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(5, 5, w - 10, 5);
+    for (var i = 0; i < 1800; i++) {
+      var g = 175 + Math.floor(Math.random() * 45);
+      ctx.fillStyle = 'rgba(' + g + ',' + (g - 6) + ',' + (g - 24) + ',0.30)';
+      ctx.fillRect(6 + Math.random() * (w - 12), 6 + Math.random() * (h - 12), 2, 2);
+    }
+  }, rx || 0.8, ry || 0.8);
+}
+function stoneTexture(rx) {   // parement pierre : moellons chauds sur mortier sable
+  return canvasTexture(256, 256, function (ctx, w, h) {
+    ctx.fillStyle = '#a79b83'; ctx.fillRect(0, 0, w, h);
+    var cols = ['#b8ab93', '#c2b49b', '#a89a80', '#bfb096', '#b0a184'];
+    var rh = 42;
+    for (var r = 0; r * rh < h + rh; r++) {
+      var x = (r % 2) * -22;
+      var k = 0;
+      while (x < w) {
+        var sw = 52 + ((r * 37 + k * 53) % 38);
+        ctx.fillStyle = cols[Math.abs(r * 5 + k * 3) % cols.length];
+        ctx.fillRect(x + 3, r * rh + 3, sw - 6, rh - 6);
+        ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(x + 3, r * rh + 3, sw - 6, 3);
+        ctx.fillStyle = 'rgba(0,0,0,0.13)'; ctx.fillRect(x + 3, r * rh + rh - 8, sw - 6, 4);
+        x += sw; k++;
+      }
+    }
+  }, rx || 1, 1);
+}
+function woodGrainTexture() {   // grain de bois clair (multiplie la teinte chaude des clôtures)
+  return canvasTexture(256, 256, function (ctx, w, h) {
+    ctx.fillStyle = '#e3ded4'; ctx.fillRect(0, 0, w, h);
+    for (var p = 0; p < 4; p++) {
+      for (var i = 0; i < 26; i++) {
+        ctx.strokeStyle = 'rgba(120,98,74,' + (0.10 + Math.random() * 0.16) + ')';
+        ctx.lineWidth = 1;
+        var x = p * 64 + 4 + Math.random() * 56;
+        ctx.beginPath(); ctx.moveTo(x, 0);
+        ctx.bezierCurveTo(x + 3, h * 0.3, x - 3, h * 0.6, x + 2, h);
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(90,72,50,0.55)'; ctx.fillRect(p * 64, 0, 2, h);
+    }
+  }, 1, 1);
+}
+function foliageTexture() {   // feuillage dense pour haies et arbustes
+  return canvasTexture(128, 128, function (ctx, w, h) {
+    ctx.fillStyle = '#2f6124'; ctx.fillRect(0, 0, w, h);
+    var cols = ['#3c7a2e', '#4c9440', '#356e27', '#5aa84c'];
+    for (var i = 0; i < 260; i++) {
+      ctx.fillStyle = cols[i % cols.length];
+      ctx.globalAlpha = 0.75;
+      ctx.beginPath(); ctx.arc(Math.random() * w, Math.random() * h, 3 + Math.random() * 6, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }, 2, 1);
+}
+function boxProjectUVs(geo, scale) {   // UV projetées par face dominante (les murs et le toit du GLB maison n'ont pas d'UV exploitables)
+  var pos = geo.attributes.position, nor = geo.attributes.normal;
+  if (!pos || !nor) return;
+  var uv = new Float32Array(pos.count * 2);
+  for (var i = 0; i < pos.count; i++) {
+    var nx = Math.abs(nor.getX(i)), ny = Math.abs(nor.getY(i)), nz = Math.abs(nor.getZ(i));
+    var x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), u, v;
+    if (nx >= ny && nx >= nz) { u = z; v = y; }
+    else if (ny >= nx && ny >= nz) { u = x; v = z; }
+    else { u = x; v = y; }
+    uv[i * 2] = u * scale; uv[i * 2 + 1] = v * scale;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 }
 
 /* ---------- Écrans VIVANTS (bloc C) : textures canvas animées ----------
@@ -1513,21 +1756,45 @@ function buildHouseShell(sofaNode, bedNode) {
   var G = new THREE.Group();
   G.position.set(SHELL_HOUSE_POS.x, HOUSE_FLOOR_RDC, SHELL_HOUSE_POS.z);
   houseShellGroup = G;
-  shellRoofNode = null; // plafond procédural : il RESTE visible de l'intérieur (la caméra est contenue sous 3,0 m)
-  var WH = 3.3;
-  var wallSalon = lam(0xe9dec6), wallWarm = lam(0xddd5c2), wallCuisine = lam(0xf0e7d3),
-      wallChambre = lam(0xcfd8e2), wallBain = lam(0xd7e8e4), wallBlue = lam(0x16283f),
+  shellRoofNode = null; // plafond procédural : il RESTE visible de l'intérieur (la caméra est contenue sous le plafond)
+  /* PASSE DÉCO + AGRANDISSEMENT (2026-12-21, demande de Naya : intérieur
+     « petit et étriqué », référence GTA) : la coque passe de 20 x 13 m /
+     plafond 3,3 m à 26 x 17 m / plafond 3,55 m. Plan (local coque) :
+       SALON   x[-13 ; -3,5]  z[-8,5 ; 8,5]   (9,5 x 17 m, TV à l'ouest)
+       BUREAU  x[-3,5 ; 5]    z[-8,5 ; -2]    (8,5 x 6,5 m)
+       CUISINE x[-3,5 ; 5]    z[-2 ; 8,5]     (8,5 x 10,5 m, entrée sud)
+       BAIN    x[5 ; 13]      z[-8,5 ; -2]    (8 x 6,5 m)
+       CHAMBRE x[5 ; 13]      z[-2 ; 8,5]     (8 x 10,5 m)
+     Portes de 1,6 m partout (2,3 m pour l'entrée vitrée), dégagements
+     ≥ 0,9 m autour du mobilier. Les ancres interactives sont redérivées
+     dans ce plan (canapé : assise (-9,06 ; 0,5), approche ouest
+     (-10,0 ; 0,5) ; bureau : chaise (1,25 ; -7,63) ; lit : centre
+     (10,6 ; 3,4), pied (10,6 ; 5,35)) et les rayons validés sont
+     inchangés (canapé 3,4 m). Murs DEUX TONS partout : enduit texturé
+     en haut, bandeau bas (lambris bois ou carrelage selon la pièce),
+     cimaise et plinthes — ingrédients des captures GTA de Naya. */
+  var WH = 3.55;
+  var plaster = plasterTexture();
+  function wallMat(color) { return new THREE.MeshLambertMaterial({ color: color, map: plaster }); }
+  var wallSalon = wallMat(0xe9dec6), wallWarm = wallMat(0xddd5c2), wallCuisine = wallMat(0xf0e7d3),
+      wallChambre = wallMat(0xcfd8e2), wallBain = wallMat(0xd7e8e4), wallBlue = lam(0x16283f),
       trimGold = lam(0xc9a227, { emissive: 0x4a3200 }), woodDark = lam(0x6e4f2e),
       woodMid = lam(0x8a6844), white = lam(0xf4f1ea), fabricBlue = lam(0x2e4a6b),
       metal = lam(0xb9c0c7), black = lam(0x14161a), counterMat = lam(0xdcd2bd);
+  /* Bandeaux bas par pièce (générateurs de texture paramétrés par la longueur) */
+  var lowSalon = panelTexture('#6e4f2e', 'rgba(30,18,8,0.85)'),
+      lowBureau = panelTexture('#8a6844', 'rgba(40,24,10,0.85)'),
+      lowChambre = panelTexture('#7e93a8', 'rgba(28,38,50,0.85)'),
+      lowCuisine = function (len) { return tileTexture('#d9cdb4', '#c8b797', Math.max(2, Math.round(len / 1.05)), 1); },
+      lowBain = function (len) { return tileTexture('#a8d4d8', '#eef6f4', Math.max(2, Math.round(len / 1.05)), 1); };
 
   /* ----- Sols par pièce : parquets et carrelages (règle déco de Naya) ----- */
-  pfloor(20, 13, lam(0x8a7a5c), 0, 0, G, 0.004);                                                            // sous-couche (jours de porte)
-  pfloor(7.73, 12.7, new THREE.MeshLambertMaterial({ map: chevronTexture() }), -5.99, 0, G);               // SALON : chevrons chêne clair
-  pfloor(5.26, 5.23, new THREE.MeshLambertMaterial({ map: parquetTexture(false) }), 0.75, -3.74, G);       // BUREAU : parquet clair
-  pfloor(5.26, 7.23, new THREE.MeshLambertMaterial({ map: tileTexture('#cfc4ae', '#bfb198') }), 0.75, 2.74, G); // CUISINE : carreaux chauds
-  pfloor(6.23, 5.23, new THREE.MeshLambertMaterial({ map: tileTexture('#a8d4d8', '#eef6f4') }), 6.74, -3.74, G); // BAIN : carreaux aqua/blanc
-  pfloor(6.23, 7.23, new THREE.MeshLambertMaterial({ map: parquetTexture(true) }), 6.74, 2.74, G);         // CHAMBRE : parquet foncé
+  pfloor(26.4, 17.4, lam(0x8a7a5c), 0, 0, G, 0.004);                                                            // sous-couche (jours de porte)
+  pfloor(9.23, 16.7, new THREE.MeshLambertMaterial({ map: chevronTexture(3, 6) }), -8.24, 0, G);               // SALON : chevrons chêne clair
+  pfloor(8.26, 6.23, new THREE.MeshLambertMaterial({ map: parquetTexture(false, 3, 3) }), 0.75, -5.24, G);     // BUREAU : parquet clair
+  pfloor(8.26, 10.23, new THREE.MeshLambertMaterial({ map: tileTexture('#cfc4ae', '#bfb198', 5, 6) }), 0.75, 3.24, G); // CUISINE : carreaux chauds
+  pfloor(7.73, 6.23, new THREE.MeshLambertMaterial({ map: tileTexture('#a8d4d8', '#eef6f4', 5, 4) }), 8.99, -5.24, G); // BAIN : carreaux aqua/blanc
+  pfloor(7.73, 10.23, new THREE.MeshLambertMaterial({ map: parquetTexture(true, 3, 4) }), 8.99, 3.24, G);      // CHAMBRE : parquet foncé
 
   /* ----- Murs (segments alignés sur les colliders) ----- */
   function wall(x0, z0, x1, z1, mat) {
@@ -1537,42 +1804,91 @@ function buildHouseShell(sofaNode, bedNode) {
     registerFadeWall(wm, HX(Math.min(x0, x1)), HZ(Math.min(z0, z1)), HX(Math.max(x0, x1)), HZ(Math.max(z0, z1)), 'maison');
     return wm;
   }
-  wall(-10, 6.35, -1.15, 6.65, wallCuisine); wall(1.15, 6.35, 10, 6.65, wallCuisine);   // sud (porte au centre)
-  wall(-10, -6.65, 10, -6.35, wallSalon);                                              // nord
-  wall(-10.15, -6.5, -9.85, 6.5, wallSalon);                                            // ouest
-  wall(9.85, -6.5, 10.15, 6.5, wallChambre);                                           // est
-  wall(-2.12, -6.5, -1.88, -4.4, wallWarm); wall(-2.12, -2.8, -1.88, 2.2, wallWarm); wall(-2.12, 3.8, -1.88, 6.5, wallWarm); // P1
-  wall(-2, -1.12, 0.2, -0.88, wallCuisine); wall(1.4, -1.12, 5.6, -0.88, wallCuisine); wall(6.8, -1.12, 10, -0.88, wallCuisine); // P2
-  wall(3.38, -6.5, 3.62, -4.6, wallWarm); wall(3.38, -3.4, 3.62, 2.6, wallWarm); wall(3.38, 3.8, 3.62, 6.5, wallWarm); // P3
-  pbox(0.05, 2.7, 5.8, wallBlue, -9.83, 1.5, 0.5, G);                                   // accent bleu nuit derrière la TV (écho au studio)
-  /* Plafond + disques lumineux chauds */
-  pbox(20.4, 0.15, 13.4, lam(0xf5efe2), 0, 3.42, 0, G);
-  [[-6, 0.5], [0.75, -3.7], [0.75, 2.7], [6.7, -3.7], [6.7, 2.7]].forEach(function (dp) {
+  /* Bandeau bas DEUX TONS + cimaise + plinthe sur une face de mur.
+     side = côté de la pièce ('N','S','E','W') ; les trois pièces sont
+     enregistrées pour la transparence avec le rectangle du mur parent :
+     elles s'effacent en même temps que lui. */
+  function wains(x0, z0, x1, z1, side, texFn, railMat) {
+    var alongX = Math.abs(x1 - x0) >= Math.abs(z1 - z0);
+    var len = alongX ? Math.abs(x1 - x0) : Math.abs(z1 - z0);
+    var low = new THREE.MeshLambertMaterial({ map: texFn(len) });
+    var parts = [];
+    if (alongX) {
+      var faceX = side === 'S' ? Math.max(z0, z1) : Math.min(z0, z1);
+      var dirX = side === 'S' ? 1 : -1, cx = (x0 + x1) / 2;
+      parts.push(pbox(len, 0.92, 0.034, low, cx, 0.46, faceX + dirX * 0.017, G));
+      parts.push(pbox(len, 0.09, 0.05, railMat, cx, 0.965, faceX + dirX * 0.025, G));
+      parts.push(pbox(len, 0.15, 0.044, white, cx, 0.075, faceX + dirX * 0.022, G));
+    } else {
+      var faceZ = side === 'E' ? Math.max(x0, x1) : Math.min(x0, x1);
+      var dirZ = side === 'E' ? 1 : -1, cz = (z0 + z1) / 2;
+      parts.push(pbox(0.034, 0.92, len, low, faceZ + dirZ * 0.017, 0.46, cz, G));
+      parts.push(pbox(0.05, 0.09, len, railMat, faceZ + dirZ * 0.025, 0.965, cz, G));
+      parts.push(pbox(0.044, 0.15, len, white, faceZ + dirZ * 0.022, 0.075, cz, G));
+    }
+    parts.forEach(function (m) { registerFadeWall(m, HX(Math.min(x0, x1)), HZ(Math.min(z0, z1)), HX(Math.max(x0, x1)), HZ(Math.max(z0, z1)), 'maison'); });
+  }
+  // Mur sud (porte vitrée au centre, x[-1,15 ; 1,15])
+  wall(-13, 8.35, -3.62, 8.65, wallSalon); wains(-13, 8.35, -3.62, 8.65, 'N', lowSalon, woodDark);
+  wall(-3.38, 8.35, -1.15, 8.65, wallCuisine); wall(1.15, 8.35, 4.88, 8.65, wallCuisine);
+  wains(-3.38, 8.35, -1.15, 8.65, 'N', lowCuisine, white); wains(1.15, 8.35, 4.88, 8.65, 'N', lowCuisine, white);
+  wall(5.12, 8.35, 13, 8.65, wallChambre); wains(5.12, 8.35, 13, 8.65, 'N', lowChambre, woodDark);
+  // Mur nord
+  wall(-13, -8.65, -3.62, -8.35, wallSalon); wains(-13, -8.65, -3.62, -8.35, 'S', lowSalon, woodDark);
+  wall(-3.38, -8.65, 4.88, -8.35, wallWarm); wains(-3.38, -8.65, 4.88, -8.35, 'S', lowBureau, woodDark);
+  wall(5.12, -8.65, 13, -8.35, wallBain); wains(5.12, -8.65, 13, -8.35, 'S', lowBain, white);
+  // Mur ouest (salon) et mur est (bain + chambre)
+  wall(-13.15, -8.5, -12.85, 8.5, wallSalon); wains(-13.15, -8.5, -12.85, 8.5, 'E', lowSalon, woodDark);
+  wall(12.85, -8.5, 13.15, -2.12, wallBain); wains(12.85, -8.5, 13.15, -2.12, 'W', lowBain, white);
+  wall(12.85, -1.88, 13.15, 8.5, wallChambre); wains(12.85, -1.88, 13.15, 8.5, 'W', lowChambre, woodDark);
+  // Cloison P1 (x = -3,5) salon | bureau+cuisine — portes z[-5,6 ; -4,0] et z[3,0 ; 4,6]
+  wall(-3.62, -8.5, -3.38, -5.6, wallWarm); wains(-3.62, -8.5, -3.38, -5.6, 'W', lowSalon, woodDark); wains(-3.62, -8.5, -3.38, -5.6, 'E', lowBureau, woodDark);
+  wall(-3.62, -4.0, -3.38, -2.12, wallWarm); wains(-3.62, -4.0, -3.38, -2.12, 'W', lowSalon, woodDark); wains(-3.62, -4.0, -3.38, -2.12, 'E', lowBureau, woodDark);
+  wall(-3.62, -1.88, -3.38, 3.0, wallWarm); wains(-3.62, -1.88, -3.38, 3.0, 'W', lowSalon, woodDark); wains(-3.62, -1.88, -3.38, 3.0, 'E', lowCuisine, white);
+  wall(-3.62, 4.6, -3.38, 8.5, wallWarm); wains(-3.62, 4.6, -3.38, 8.5, 'W', lowSalon, woodDark); wains(-3.62, 4.6, -3.38, 8.5, 'E', lowCuisine, white);
+  // Cloison P2 (z = -2) nord | sud — portes x[0,5 ; 2,1] et x[8,0 ; 9,6]
+  wall(-3.5, -2.12, 0.5, -1.88, wallCuisine); wains(-3.5, -2.12, 0.5, -1.88, 'N', lowBureau, woodDark); wains(-3.5, -2.12, 0.5, -1.88, 'S', lowCuisine, white);
+  wall(2.1, -2.12, 4.88, -1.88, wallCuisine); wains(2.1, -2.12, 4.88, -1.88, 'N', lowBureau, woodDark); wains(2.1, -2.12, 4.88, -1.88, 'S', lowCuisine, white);
+  wall(5.12, -2.12, 8.0, -1.88, wallCuisine); wains(5.12, -2.12, 8.0, -1.88, 'N', lowBain, white); wains(5.12, -2.12, 8.0, -1.88, 'S', lowChambre, woodDark);
+  wall(9.6, -2.12, 13, -1.88, wallCuisine); wains(9.6, -2.12, 13, -1.88, 'N', lowBain, white); wains(9.6, -2.12, 13, -1.88, 'S', lowChambre, woodDark);
+  // Cloison P3 (x = 5) bureau+cuisine | bain+chambre — portes z[-5,8 ; -4,2] et z[3,4 ; 5,0]
+  wall(4.88, -8.5, 5.12, -5.8, wallWarm); wains(4.88, -8.5, 5.12, -5.8, 'W', lowBureau, woodDark); wains(4.88, -8.5, 5.12, -5.8, 'E', lowBain, white);
+  wall(4.88, -4.2, 5.12, -2.12, wallWarm); wains(4.88, -4.2, 5.12, -2.12, 'W', lowBureau, woodDark); wains(4.88, -4.2, 5.12, -2.12, 'E', lowBain, white);
+  wall(4.88, -1.88, 5.12, 3.4, wallWarm); wains(4.88, -1.88, 5.12, 3.4, 'W', lowCuisine, white); wains(4.88, -1.88, 5.12, 3.4, 'E', lowChambre, woodDark);
+  wall(4.88, 5.0, 5.12, 8.5, wallWarm); wains(4.88, 5.0, 5.12, 8.5, 'W', lowCuisine, white); wains(4.88, 5.0, 5.12, 8.5, 'E', lowChambre, woodDark);
+  pbox(0.05, 2.9, 6.4, wallBlue, -12.82, 1.55, 0.5, G);                                   // accent bleu nuit derrière la TV (écho au studio)
+  /* Plafond relevé (3,55 m) + disques lumineux chauds + halos, poutres du salon */
+  pbox(26.5, 0.15, 17.5, lam(0xf5efe2), 0, 3.67, 0, G);
+  function addHalo(x, y, z, s) { var sp = haloSprite(s); sp.position.set(x, y, z); G.add(sp); }
+  [[-8.2, 0.5, 2.3], [0.75, -5.25, 2.0], [0.75, 3.25, 2.1], [9, -5.25, 1.8], [9, 3.25, 2.2]].forEach(function (dp) {
     var disc = new THREE.Mesh(new THREE.CircleGeometry(0.34, 20), new THREE.MeshBasicMaterial({ color: 0xfff3d6 }));
     disc.rotation.x = Math.PI / 2;
-    disc.position.set(dp[0], 3.33, dp[1]);
+    disc.position.set(dp[0], 3.58, dp[1]);
     G.add(disc);
+    addHalo(dp[0], 3.48, dp[1], dp[2]);
   });
+  pbox(0.22, 0.22, 16.6, woodDark, -6.2, 3.44, 0, G);                                    // poutres bois du salon (détail plafond sobre)
+  pbox(0.22, 0.22, 16.6, woodDark, -10.4, 3.44, 0, G);
   /* Montants dorés des ouvertures (finition) */
   function trimV(x, z) { pbox(0.1, 2.42, 0.1, trimGold, x, 1.21, z, G); }
   function trimL(x, z, alongZ, len) { if (alongZ) pbox(0.26, 0.12, len, trimGold, x, 2.48, z, G); else pbox(len, 0.12, 0.26, trimGold, x, 2.48, z, G); }
-  trimV(-2, -4.4); trimV(-2, -2.8); trimL(-2, -3.6, true, 1.72);
-  trimV(-2, 2.2); trimV(-2, 3.8); trimL(-2, 3.0, true, 1.72);
-  trimV(0.2, -1); trimV(1.4, -1); trimL(0.8, -1, false, 1.32);
-  trimV(5.6, -1); trimV(6.8, -1); trimL(6.2, -1, false, 1.32);
-  trimV(3.5, -4.6); trimV(3.5, -3.4); trimL(3.5, -4.0, true, 1.32);
-  trimV(3.5, 2.6); trimV(3.5, 3.8); trimL(3.5, 3.2, true, 1.32);
-  trimV(-1.15, 6.5); trimV(1.15, 6.5); trimL(0, 6.5, false, 2.42);
+  trimV(-3.5, -5.6); trimV(-3.5, -4.0); trimL(-3.5, -4.8, true, 1.72);
+  trimV(-3.5, 3.0); trimV(-3.5, 4.6); trimL(-3.5, 3.8, true, 1.72);
+  trimV(5, -5.8); trimV(5, -4.2); trimL(5, -5.0, true, 1.72);
+  trimV(5, 3.4); trimV(5, 5.0); trimL(5, 4.2, true, 1.72);
+  trimV(0.5, -2); trimV(2.1, -2); trimL(1.3, -2, false, 1.72);
+  trimV(8.0, -2); trimV(9.6, -2); trimL(8.8, -2, false, 1.72);
+  trimV(-1.15, 8.5); trimV(1.15, 8.5); trimL(0, 8.5, false, 2.42);
   /* Portes vitrées coulissantes de l'entrée (proximité, comme avant) */
   var glassMat = new THREE.MeshLambertMaterial({ color: 0x9fd4e8, transparent: true, opacity: 0.42 });
-  var gdL = pbox(1.12, 2.4, 0.06, glassMat, -0.57, 1.2, 6.5, G);
-  var gdR = pbox(1.12, 2.4, 0.06, glassMat, 0.57, 1.2, 6.5, G);
-  slidingDoors.push({ node: gdL, axis: 'x', closed: gdL.position.x, open: gdL.position.x - 1.05, cx: HX(0), cz: HZ(6.5), radius: 2.3, t: 0, houseShell: true });
-  slidingDoors.push({ node: gdR, axis: 'x', closed: gdR.position.x, open: gdR.position.x + 1.05, cx: HX(0), cz: HZ(6.5), radius: 2.3, t: 0, houseShell: true });
-  /* Fausses fenêtres lumineuses (la coque est sous la ville : aucun
-     vrai jour possible — des panneaux clairs encadrés donnent la
+  var gdL = pbox(1.12, 2.4, 0.06, glassMat, -0.57, 1.2, 8.5, G);
+  var gdR = pbox(1.12, 2.4, 0.06, glassMat, 0.57, 1.2, 8.5, G);
+  slidingDoors.push({ node: gdL, axis: 'x', closed: gdL.position.x, open: gdL.position.x - 1.05, cx: HX(0), cz: HZ(8.5), radius: 2.3, t: 0, houseShell: true });
+  slidingDoors.push({ node: gdR, axis: 'x', closed: gdR.position.x, open: gdR.position.x + 1.05, cx: HX(0), cz: HZ(8.5), radius: 2.3, t: 0, houseShell: true });
+  /* Fausses fenêtres lumineuses AVEC RIDEAUX (la coque est sous la ville :
+     aucun vrai jour possible — des panneaux clairs encadrés donnent la
      lumière du jour sans jamais montrer le vide). */
-  function fakeWindow(x, z, ry, wdt, y) {
+  function fakeWindow(x, z, ry, wdt, y, curtain) {
     var grp = new THREE.Group();
     grp.position.set(x, y || 1.78, z); grp.rotation.y = ry;
     var glow = new THREE.Mesh(new THREE.PlaneGeometry(wdt, 1.45), new THREE.MeshBasicMaterial({ color: 0xd6ecfa }));
@@ -1583,12 +1899,24 @@ function buildHouseShell(sofaNode, bedNode) {
     var s2 = s1.clone(); s2.position.x = wdt / 2 + 0.03; grp.add(s2);
     var mull = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.45, 0.04), woodDark); mull.position.z = 0.02; grp.add(mull);
     var mull2 = new THREE.Mesh(new THREE.BoxGeometry(wdt, 0.05, 0.04), woodDark); mull2.position.z = 0.02; grp.add(mull2);
+    if (curtain) {
+      var cmat = lam(curtain);
+      var rod = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, wdt + 0.72, 8), woodDark);
+      rod.rotation.z = Math.PI / 2; rod.position.set(0, 0.88, 0.07); grp.add(rod);
+      [-1, 1].forEach(function (sd) {
+        var panel = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.8, 0.07), cmat);
+        panel.position.set(sd * (wdt / 2 + 0.13), -0.03, 0.06);
+        grp.add(panel);
+      });
+    }
     G.add(grp);
   }
-  fakeWindow(-6.5, -6.33, 0, 1.7); fakeWindow(-3.2, -6.33, 0, 1.7);
-  fakeWindow(0.75, -6.33, 0, 1.5);
-  fakeWindow(6.7, 6.33, Math.PI, 1.9);
-  fakeWindow(6.7, -6.33, 0, 1.0, 2.05);
+  fakeWindow(-9.5, -8.33, 0, 1.7, 1.78, 0x7a3038); fakeWindow(-5.5, -8.33, 0, 1.7, 1.78, 0x7a3038);
+  fakeWindow(-9.5, 8.33, Math.PI, 1.7, 1.78, 0x7a3038); fakeWindow(-5.5, 8.33, Math.PI, 1.7, 1.78, 0x7a3038);
+  fakeWindow(-1.6, -8.33, 0, 1.5, 1.78, 0x8a7360); fakeWindow(3.2, -8.33, 0, 1.5, 1.78, 0x8a7360);
+  fakeWindow(3.45, 8.33, Math.PI, 1.3, 1.78, 0xa8573c);
+  fakeWindow(9.0, 8.33, Math.PI, 1.9, 1.78, 0x5a6b84);
+  fakeWindow(8.9, -8.33, 0, 1.0, 2.1, 0x9fc4bd);
   function plant(x, z) {
     var pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.42, 10), lam(0xa8573c));
     pot.position.set(x, 0.21, z); pot.receiveShadow = true; G.add(pot);
@@ -1597,29 +1925,70 @@ function buildHouseShell(sofaNode, bedNode) {
     var fol2 = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), lam(0x4c8a3e));
     fol2.position.set(x + 0.2, 1.15, z + 0.1); G.add(fol2);
   }
-  plant(-9.35, 5.7); plant(-9.35, -5.7); plant(9.3, -0.2);
+  plant(-12.3, -7.7); plant(-12.3, 7.7); plant(-2.95, -2.6); plant(4.35, -1.55); plant(12.25, -1.4);
+  /* Lampadaire d'angle (salon + chambre) : pied, tige, abat-jour chaud + halo */
+  function floorLamp(x, z) {
+    var base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.03, 12), black);
+    base.position.set(x, 0.015, z); G.add(base);
+    var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.5, 8), black);
+    pole.position.set(x, 0.78, z); G.add(pole);
+    var shade = new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.24, 12), lam(0xf2b63c, { emissive: 0x6a4a00 }));
+    shade.position.set(x, 1.62, z); G.add(shade);
+    addHalo(x, 1.62, z, 1.5);
+  }
+  floorLamp(-12.35, -2.9); floorLamp(5.65, 7.75);
+  /* Cadre déco au mur (généré par le code) */
+  function wallFrame(kind, x, y, z, ry, wdt, hgt) {
+    var grp = new THREE.Group();
+    grp.position.set(x, y, z); grp.rotation.y = ry;
+    var fr = new THREE.Mesh(new THREE.BoxGeometry(wdt + 0.12, hgt + 0.12, 0.05), woodDark);
+    grp.add(fr);
+    var pic = new THREE.Mesh(new THREE.PlaneGeometry(wdt, hgt), new THREE.MeshBasicMaterial({ map: posterTexture(kind) }));
+    pic.position.z = 0.032;
+    grp.add(pic);
+    G.add(grp);
+  }
+  wallFrame('disc', -7.5, 2.05, -8.31, 0, 0.94, 1.14);
+  wallFrame('mic', -7.5, 2.05, 8.31, Math.PI, 0.94, 1.14);
+  wallFrame('eq', -3.31, 1.8, 6.4, Math.PI / 2, 1.1, 0.85);
+  wallFrame('disc', 12.81, 2.05, 2.9, -Math.PI / 2, 0.66, 0.86);
+  wallFrame('eq', 12.81, 2.05, 3.9, -Math.PI / 2, 0.66, 0.86);
+  wallFrame('mic', 12.81, 1.75, -5.2, -Math.PI / 2, 0.9, 0.72);
 
   /* ----- SALON ----- */
-  pbox(0.4, 0.55, 2.2, woodDark, -9.65, 0.275, 0.5, G);                                  // meuble TV
-  pbox(0.07, 1.3, 2.3, black, -9.80, 1.6, 0.5, G);                                      // panneau TV
+  pbox(0.45, 0.55, 2.4, woodDark, -12.6, 0.275, 0.5, G);                                  // meuble TV
+  pbox(0.07, 1.4, 2.6, black, -12.78, 1.7, 0.5, G);                                      // panneau TV
   var tvTex = makeLiveScreen('tv'); tvTex.userData.screen.space = 'maison';
-  var tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(2.14, 1.14), new THREE.MeshBasicMaterial({ map: tvTex }));
-  tvScreen.position.set(-9.75, 1.6, 0.5); tvScreen.rotation.y = Math.PI / 2;
+  var tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(2.44, 1.24), new THREE.MeshBasicMaterial({ map: tvTex }));
+  tvScreen.position.set(-12.73, 1.7, 0.5); tvScreen.rotation.y = Math.PI / 2;
   G.add(tvScreen);
-  pfloor(3.8, 4.6, new THREE.MeshLambertMaterial({ map: rugTexture() }), -7.7, 0.5, G, 0.02); // tapis
-  pbox(1.0, 0.4, 1.2, woodDark, -8.7, 0.2, 0.5, G);                                      // table basse (pied)
-  pbox(1.2, 0.07, 1.2, woodMid, -8.7, 0.44, 0.5, G);                                     // table basse (plateau)
-  // Table à manger + 4 chaises
-  pbox(2.0, 0.07, 1.2, woodMid, -3.7, 0.75, 4.6, G);
-  [[-4.55, 4.1], [-2.85, 4.1], [-4.55, 5.1], [-2.85, 5.1]].forEach(function (lp) { pbox(0.08, 0.72, 0.08, woodDark, lp[0], 0.36, lp[1], G); });
-  [[-4.3, 4.05, 0], [-3.1, 4.05, 0], [-4.3, 5.15, 1], [-3.1, 5.15, 1]].forEach(function (cp) {
-    pbox(0.45, 0.06, 0.45, woodMid, cp[0], 0.46, cp[1], G);
-    pbox(0.45, 0.55, 0.06, woodMid, cp[0], 0.76, cp[1] + (cp[2] ? 0.2 : -0.2), G);
+  var miniPot = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.16, 8), lam(0xa8573c));
+  miniPot.position.set(-12.6, 0.63, 1.5); G.add(miniPot);
+  var miniFol = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), lam(0x4c8a3e));
+  miniFol.position.set(-12.6, 0.82, 1.5); G.add(miniFol);
+  pfloor(4.8, 5.4, new THREE.MeshLambertMaterial({ map: rugTexture() }), -10.05, 0.5, G, 0.02); // tapis
+  pbox(1.1, 0.4, 1.3, woodDark, -11.2, 0.2, 0.5, G);                                      // table basse (pied)
+  pbox(1.3, 0.07, 1.4, woodMid, -11.2, 0.44, 0.5, G);                                     // table basse (plateau)
+  pbox(0.32, 0.035, 0.24, lam(0xa33), -11.35, 0.495, 0.28, G);                             // livres sur la table basse
+  pbox(0.28, 0.03, 0.21, lam(0x2e4a6b), -11.34, 0.528, 0.29, G);
+  var mug = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.09, 10), white);
+  mug.position.set(-11.0, 0.52, 0.78); G.add(mug);
+  // Table à manger + 6 chaises (zone sud du salon)
+  pbox(2.4, 0.07, 1.3, woodMid, -6.0, 0.75, 5.6, G);
+  [[-7.05, 5.05], [-4.95, 5.05], [-7.05, 6.15], [-4.95, 6.15]].forEach(function (lp) { pbox(0.09, 0.72, 0.09, woodDark, lp[0], 0.36, lp[1], G); });
+  [[-6.9, 4.85, -1], [-6.0, 4.85, -1], [-5.1, 4.85, -1], [-6.9, 6.35, 1], [-6.0, 6.35, 1], [-5.1, 6.35, 1]].forEach(function (cp) {
+    pbox(0.46, 0.06, 0.46, woodMid, cp[0], 0.46, cp[1], G);
+    pbox(0.46, 0.55, 0.06, woodMid, cp[0], 0.76, cp[1] + 0.2 * cp[2], G);
   });
+  var dCone = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.24, 12), black);              // suspension au-dessus de la table
+  dCone.position.set(-6.0, 2.52, 5.6); G.add(dCone);
+  var dBulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffe9b8 }));
+  dBulb.position.set(-6.0, 2.36, 5.6); G.add(dBulb);
+  addHalo(-6.0, 2.36, 5.6, 1.15);
   // Affiche Shade Radio sur la cloison du salon
-  pbox(0.05, 1.05, 1.4, woodDark, -2.16, 1.7, 0.8, G);
+  pbox(0.05, 1.05, 1.4, woodDark, -3.66, 1.75, 0.8, G);
   var art = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.95), new THREE.MeshBasicMaterial({ map: artTexture() }));
-  art.position.set(-2.2, 1.7, 0.8); art.rotation.y = -Math.PI / 2;
+  art.position.set(-3.70, 1.75, 0.8); art.rotation.y = -Math.PI / 2;
   G.add(art);
   /* Canapé d'origine replacé (holder) ou repli procédural */
   function placeCloned(srcNode, cx, cz, ry, hMin, hMax, fallbackFn) {
@@ -1645,80 +2014,232 @@ function buildHouseShell(sofaNode, bedNode) {
     }
     fallbackFn();
   }
-  placeCloned(sofaNode, -6.3, 0.5, -Math.PI / 2, 0.8, 1.6, function () {
-    pbox(1.2, 0.45, 2.7, fabricBlue, -6.35, 0.35, 0.5, G);
-    pbox(0.3, 0.95, 2.7, fabricBlue, -5.78, 0.72, 0.5, G);
-    pbox(1.2, 0.68, 0.28, fabricBlue, -6.35, 0.58, -0.72, G);
-    pbox(1.2, 0.68, 0.28, fabricBlue, -6.35, 0.58, 1.72, G);
-    pbox(0.95, 0.16, 1.22, lam(0x3a5a80), -6.45, 0.63, -0.08, G);
-    pbox(0.95, 0.16, 1.22, lam(0x3a5a80), -6.45, 0.63, 1.08, G);
+  placeCloned(sofaNode, -8.8, 0.5, -Math.PI / 2, 0.8, 1.6, function () {
+    pbox(1.2, 0.45, 2.7, fabricBlue, -8.85, 0.35, 0.5, G);
+    pbox(0.3, 0.95, 2.7, fabricBlue, -8.28, 0.72, 0.5, G);
+    pbox(1.2, 0.68, 0.28, fabricBlue, -8.85, 0.58, -0.72, G);
+    pbox(1.2, 0.68, 0.28, fabricBlue, -8.85, 0.58, 1.72, G);
+    pbox(0.95, 0.16, 1.22, lam(0x3a5a80), -8.95, 0.63, -0.08, G);
+    pbox(0.95, 0.16, 1.22, lam(0x3a5a80), -8.95, 0.63, 1.08, G);
   });
 
   /* ----- CUISINE ----- */
-  pbox(0.53, 0.92, 0.8, counterMat, -1.615, 0.46, 5.95, G);
-  pbox(2.03, 0.92, 0.8, counterMat, 2.365, 0.46, 5.95, G);
-  pbox(0.6, 0.05, 0.88, woodMid, -1.615, 0.95, 5.95, G);
-  pbox(2.1, 0.05, 0.88, woodMid, 2.365, 0.95, 5.95, G);
-  pbox(0.8, 1.9, 0.78, metal, 2.95, 0.95, 5.95, G);                                      // frigo
-  pbox(0.04, 0.7, 0.06, black, 2.52, 1.1, 5.95, G);                                      // poignée du frigo
-  pbox(0.7, 0.04, 0.45, lam(0x8b959c), 1.65, 0.99, 5.95, G);                             // évier
-  pbox(0.05, 0.3, 0.05, metal, 1.65, 1.12, 6.18, G);                                     // robinet
-  pbox(0.58, 0.02, 0.5, black, 2.2, 0.99, 5.95, G);                                      // plaque de cuisson
-  pbox(1.4, 0.9, 1.0, counterMat, 0.7, 0.45, 3.4, G);                                    // îlot
-  pbox(1.55, 0.06, 1.15, woodMid, 0.7, 0.93, 3.4, G);
-  [[0.25, 2.5], [1.15, 2.5]].forEach(function (sp) {
+  pbox(2.1, 0.92, 0.8, counterMat, -2.35, 0.46, 7.95, G);                                 // plan de travail ouest
+  pbox(2.2, 0.05, 0.88, woodMid, -2.35, 0.95, 7.95, G);
+  pbox(0.58, 0.02, 0.5, black, -2.3, 0.99, 7.95, G);                                      // plaque de cuisson
+  pbox(2.9, 0.92, 0.8, counterMat, 2.75, 0.46, 7.95, G);                                  // plan de travail est
+  pbox(3.0, 0.05, 0.88, woodMid, 2.75, 0.95, 7.95, G);
+  pbox(0.7, 0.04, 0.45, lam(0x8b959c), 3.3, 0.99, 7.95, G);                                // évier (sous la fenêtre)
+  pbox(0.05, 0.3, 0.05, metal, 3.3, 1.12, 8.18, G);                                       // robinet
+  pbox(0.85, 1.9, 0.8, metal, 4.5, 0.95, 7.95, G);                                        // frigo
+  pbox(0.04, 0.7, 0.06, black, 4.06, 1.1, 7.95, G);                                       // poignée du frigo
+  pbox(1.8, 0.8, 0.4, woodMid, -2.35, 2.2, 8.12, G);                                       // meubles hauts de cuisine
+  pbox(1.6, 0.8, 0.4, woodMid, 1.9, 2.2, 8.12, G);
+  pbox(1.8, 0.9, 1.1, counterMat, 1.9, 0.45, 4.2, G);                                     // îlot central
+  pbox(1.95, 0.06, 1.25, woodMid, 1.9, 0.93, 4.2, G);
+  [[1.45, 4.95], [2.35, 4.95]].forEach(function (sp) {
     var seat = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.06, 12), woodDark);
     seat.position.set(sp[0], 0.62, sp[1]); G.add(seat);
     var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.6, 8), metal);
     leg.position.set(sp[0], 0.31, sp[1]); G.add(leg);
   });
-  [[0.35], [1.05]].forEach(function (xp) {                                               // suspensions de l'îlot
+  [[1.45], [2.35]].forEach(function (xp) {                                                // suspensions de l'îlot
     var cone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.22, 12), black);
-    cone.position.set(xp[0], 2.3, 3.4); G.add(cone);
+    cone.position.set(xp[0], 2.5, 4.2); G.add(cone);
     var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffe9b8 }));
-    bulb.position.set(xp[0], 2.16, 3.4); G.add(bulb);
+    bulb.position.set(xp[0], 2.36, 4.2); G.add(bulb);
+    addHalo(xp[0], 2.36, 4.2, 0.95);
   });
+  var bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.11, 0.08, 12), woodDark);  // corbeille de fruits sur l'îlot
+  bowl.position.set(1.9, 1.0, 4.2); G.add(bowl);
+  [[1.82, 4.14, 0xe08a1e], [1.98, 4.16, 0x7ab648], [1.9, 4.3, 0xc23b2e], [1.9, 4.2, 0xe0a51e]].forEach(function (f) {
+    var fr = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), lam(f[2]));
+    fr.position.set(f[0], 1.07, f[1]); G.add(fr);
+  });
+  pfloor(4.6, 1.0, lam(0x9a4a42), 0.75, 6.85, G, 0.018);                                   // tapis de passage devant les plans
+  var clockFace = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.04, 20), white); // horloge murale de la cuisine
+  clockFace.rotation.x = Math.PI / 2; clockFace.position.set(3.6, 2.2, -1.84); G.add(clockFace);
+  pbox(0.03, 0.17, 0.02, black, 3.6, 2.24, -1.81, G);
+  pbox(0.13, 0.03, 0.02, black, 3.65, 2.18, -1.81, G);
 
   /* ----- BUREAU ----- */
-  pbox(0.35, 2.1, 1.6, woodDark, 3.15, 1.05, -3.2, G);                                   // bibliothèque
-  var books = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.9), new THREE.MeshBasicMaterial({ map: booksTexture() }));
-  books.position.set(2.96, 1.05, -3.2); books.rotation.y = -Math.PI / 2;
+  pbox(0.35, 2.2, 1.7, woodDark, 4.68, 1.1, -6.9, G);                                      // bibliothèque contre la cloison est
+  var books = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.0), new THREE.MeshBasicMaterial({ map: booksTexture() }));
+  books.position.set(4.49, 1.1, -6.9); books.rotation.y = -Math.PI / 2;
   G.add(books);
-  pbox(0.08, 0.24, 0.08, black, 1.0, 0.85, -6.03, G);                                    // pied du moniteur posé sur le bureau moderne
-  pbox(0.66, 0.42, 0.03, black, 1.0, 1.08, -6.02, G);                                    // moniteur (cadre)
+  pbox(0.08, 0.24, 0.08, black, 1.25, 0.85, -7.98, G);                                    // pied du moniteur posé sur le bureau moderne
+  pbox(0.66, 0.42, 0.03, black, 1.25, 1.08, -7.97, G);                                    // moniteur (cadre)
   var deskTex = makeLiveScreen('bureau'); deskTex.userData.screen.space = 'maison';
   var deskScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.36), new THREE.MeshBasicMaterial({ map: deskTex }));
-  deskScreen.position.set(1.0, 1.08, -6.0);
+  deskScreen.position.set(1.25, 1.08, -7.95);
   G.add(deskScreen);
+  pfloor(4.6, 3.2, lam(0x66788e), 0.75, -4.7, G, 0.018);                                   // tapis du bureau
+  pbox(0.05, 1.05, 1.4, woodDark, -3.34, 1.75, -6.9, G);                                   // affiche Shade Radio côté bureau
+  var art2 = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.95), new THREE.MeshBasicMaterial({ map: artTexture() }));
+  art2.position.set(-3.30, 1.75, -6.9); art2.rotation.y = Math.PI / 2;
+  G.add(art2);
 
   /* ----- SALLE DE BAIN ----- */
-  pbox(1.8, 0.62, 0.85, white, 5.1, 0.31, -5.92, G);                                     // baignoire
-  pbox(1.6, 0.08, 0.65, lam(0x9fc8d8), 5.1, 0.6, -5.92, G);                              // eau
-  pbox(0.5, 0.4, 0.62, white, 9.35, 0.2, -5.95, G);                                      // WC
-  pbox(0.52, 0.55, 0.18, white, 9.38, 0.72, -6.24, G);                                   // réservoir WC
-  pbox(1.4, 0.85, 0.6, woodMid, 7.6, 0.425, -6.05, G);                                   // meuble vasque
-  pbox(0.5, 0.08, 0.4, white, 7.6, 0.89, -6.05, G);                                      // vasque
-  var mirror = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.8), new THREE.MeshBasicMaterial({ color: 0xd8ecf2 }));
-  mirror.position.set(7.6, 1.62, -6.33);
+  pbox(1.9, 0.62, 0.9, white, 7.0, 0.31, -7.9, G);                                         // baignoire
+  pbox(1.7, 0.08, 0.7, lam(0x9fc8d8), 7.0, 0.6, -7.9, G);                                  // eau
+  pbox(0.5, 0.4, 0.62, white, 12.35, 0.2, -7.95, G);                                       // WC
+  pbox(0.52, 0.55, 0.18, white, 12.38, 0.72, -8.24, G);                                    // réservoir WC
+  pbox(1.6, 0.85, 0.65, woodMid, 10.3, 0.425, -8.0, G);                                     // meuble vasque
+  pbox(0.55, 0.08, 0.42, white, 10.3, 0.89, -8.0, G);                                      // vasque
+  var mirror = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.85), new THREE.MeshBasicMaterial({ color: 0xd8ecf2 }));
+  mirror.position.set(10.3, 1.65, -8.33);
   G.add(mirror);
-  pbox(0.5, 0.7, 0.04, lam(0xa8573c), 6.55, 1.3, -6.33, G);                               // serviette
+  pbox(1.2, 0.04, 0.18, woodDark, 10.3, 1.12, -8.26, G);                                   // étagère sous le miroir + flacons
+  [[9.95, 0xc23b2e], [10.3, 0x37a], [10.62, 0xe0a51e]].forEach(function (bt) {
+    var bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.14, 8), lam(bt[1]));
+    bottle.position.set(bt[0], 1.21, -8.26); G.add(bottle);
+  });
+  pbox(0.5, 0.7, 0.04, lam(0xa8573c), 8.9, 1.25, -8.33, G);                                 // serviette
+  pfloor(1.7, 0.8, lam(0xd8e4e0), 7.0, -6.85, G, 0.018);                                   // tapis de bain
+  var basket = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 0.55, 12), lam(0xb9a888)); // panier à linge
+  basket.position.set(12.35, 0.275, -2.65); G.add(basket);
+  var vPot = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.12, 8), lam(0xa8573c));
+  vPot.position.set(11.0, 0.95, -8.1); G.add(vPot);
+  var vFol = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), lam(0x4c8a3e));
+  vFol.position.set(11.0, 1.1, -8.1); G.add(vFol);
 
   /* ----- CHAMBRE ----- */
-  placeCloned(bedNode, 8.55, 3.2, -Math.PI / 2, 0.5, 1.3, function () {
-    pbox(2.51, 0.35, 1.99, woodDark, 8.55, 0.18, 3.2, G);
-    pbox(2.4, 0.22, 1.85, lam(0xf0ead8), 8.55, 0.46, 3.2, G);
-    pbox(0.12, 1.05, 1.99, woodDark, 9.75, 0.55, 3.2, G);
-    pbox(0.5, 0.12, 0.6, white, 9.35, 0.62, 2.75, G);
-    pbox(0.5, 0.12, 0.6, white, 9.35, 0.62, 3.65, G);
-    pbox(1.5, 0.08, 1.85, fabricBlue, 7.95, 0.58, 3.2, G);
+  placeCloned(bedNode, 10.6, 3.4, -Math.PI / 2, 0.5, 1.3, function () {
+    pbox(2.51, 0.35, 1.99, woodDark, 10.6, 0.18, 3.4, G);
+    pbox(2.4, 0.22, 1.85, lam(0xf0ead8), 10.6, 0.46, 3.4, G);
+    pbox(0.12, 1.05, 1.99, woodDark, 11.8, 0.55, 3.4, G);
+    pbox(0.5, 0.12, 0.6, white, 11.4, 0.62, 2.95, G);
+    pbox(0.5, 0.12, 0.6, white, 11.4, 0.62, 3.85, G);
+    pbox(1.5, 0.08, 1.85, fabricBlue, 10.0, 0.58, 3.4, G);
   });
-  pbox(1.7, 2.2, 0.6, woodMid, 4.55, 1.1, -0.58, G);                                      // armoire
-  pbox(0.5, 0.45, 0.45, woodDark, 9.55, 0.225, 1.8, G);                                  // tables de chevet
-  pbox(0.5, 0.45, 0.45, woodDark, 9.55, 0.225, 4.6, G);
+  pbox(1.9, 2.3, 0.65, woodMid, 6.6, 1.15, -1.55, G);                                      // armoire
+  pbox(0.9, 2.1, 0.02, woodDark, 6.15, 1.1, -1.21, G);
+  pbox(0.9, 2.1, 0.02, woodDark, 7.05, 1.1, -1.21, G);
+  pbox(0.5, 0.45, 0.5, woodDark, 12.5, 0.225, 2.15, G);                                    // tables de chevet
+  pbox(0.5, 0.45, 0.5, woodDark, 12.5, 0.225, 4.65, G);
   var lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.18, 10), lam(0xf2b63c, { emissive: 0x6a4a00 }));
-  lampShade.position.set(9.55, 0.62, 1.8); G.add(lampShade);
-  pfloor(2.6, 3.4, lam(0x5a6b84), 6.6, 3.2, G, 0.02);                                     // tapis de chambre
+  lampShade.position.set(12.5, 0.62, 2.15); G.add(lampShade);
+  addHalo(12.5, 0.7, 2.15, 1.1);
+  pbox(0.3, 0.04, 0.22, lam(0xa33), 12.5, 0.475, 4.65, G);                                 // livres sur le chevet sud
+  pbox(0.26, 0.035, 0.2, lam(0x37a), 12.5, 0.512, 4.65, G);
+  pfloor(3.4, 4.4, lam(0x5a6b84), 8.7, 3.4, G, 0.02);                                       // tapis de chambre
 
+  scene.add(G);
+}
+
+/* ---------- EXTÉRIEUR DE LA MAISON EN VILLE (passe déco 2026-12-21) ----------
+   Objectif de Naya : un rendu de VRAIE maison réelle, pas seulement le
+   modèle stylisé texturé. Voie choisie (la plus propre sans toucher au
+   GLB) : (1) retravailler les MATÉRIAUX du modèle au chargement —
+   enduit grain fin sur les façades (UV projetées par face, celles du
+   GLB sont dégénérées), ardoise texturée sur le toit (aucune UV dans
+   le fichier : projection aussi), pelouse en brins d'herbe dans le
+   vert pétant validé, pavés sur l'allée, dalles pierre sur la terrasse,
+   grain de bois sur les clôtures, béton grainé sur les piliers ;
+   palette INCHANGÉE (murs clairs, toit sombre, pelouse verte).
+   (2) AJOUTER en code les éléments d'une vraie maison que le modèle
+   n'a pas : soubassement pierre, perron d'entrée (surface praticable),
+   descentes de gouttière, encadrements de fenêtres anthracite,
+   lanternes d'entrée éclairées, bornes d'allée, haies, arbustes,
+   pots fleuris et mobilier de jardin — allée, porte et circulations
+   laissées libres (colliders dédiés pour chaque élément fixe). */
+function textureHouseExterior(sc) {
+  var plaster = plasterTexture();
+  sc.traverse(function (o) {
+    if (!o.isMesh) return;
+    var ms = Array.isArray(o.material) ? o.material : [o.material];
+    ms.forEach(function (mt) {
+      if (!mt) return;
+      var nm = mt.name || '';
+      if (nm === 'WhitePlaster') { boxProjectUVs(o.geometry, 0.35); mt.map = plaster; mt.needsUpdate = true; }
+      else if (nm === 'SlateRoof') { boxProjectUVs(o.geometry, 0.5); mt.map = slateTexture(); mt.color.set(0xffffff); mt.needsUpdate = true; }
+      else if (nm === 'Ground') { mt.map = grassTexture(); mt.color.set(0xffffff); mt.needsUpdate = true; }
+      else if (nm === 'Driveway') { mt.map = paverTexture(); mt.color.set(0xffffff); mt.needsUpdate = true; }
+      else if (nm === 'Marble') { mt.map = slabTexture(0.8, 0.8); mt.color.set(0xffffff); mt.needsUpdate = true; }
+      else if (nm === 'Concrete') { mt.map = concreteTexture(); mt.needsUpdate = true; }
+      else if (nm === 'Wood1') { mt.map = woodGrainTexture(); mt.needsUpdate = true; }
+    });
+  });
+}
+function buildHouseExterior() {
+  if (!scene || !houseGroup) return;
+  if (houseExtGroup) { scene.remove(houseExtGroup); }
+  var G = new THREE.Group();
+  G.position.set(HOUSE_POS.x, 0, HOUSE_POS.z);
+  houseExtGroup = G;
+  var metalDark = lam(0x3a3f45), terra = lam(0xa8573c), whiteExt = lam(0xf4f1ea);
+  /* Soubassement en parement pierre (laissé libre au centre sud : l'entrée) */
+  function stoneBand(wdt, x, z, alongX) {
+    var m = new THREE.MeshLambertMaterial({ map: stoneTexture(Math.max(1, Math.round(wdt / 1.6))) });
+    if (alongX) pbox(wdt, 0.9, 0.14, m, x, 0.45, z, G);
+    else pbox(0.14, 0.9, wdt, m, x, 0.45, z, G);
+  }
+  stoneBand(4.8, -3.75, 3.06, true); stoneBand(4.8, 3.75, 3.06, true);
+  stoneBand(12.3, 0, -3.06, true);
+  stoneBand(6.3, 6.06, 0, false); stoneBand(6.3, -6.06, 0, false);
+  /* Perron d'entrée en dalles (surface praticable : marche de 0,14 m) */
+  pbox(3.6, 0.14, 1.9, new THREE.MeshLambertMaterial({ map: slabTexture(1.4, 1.4) }), 0, 0.07, 3.95, G);
+  addSurface(HOUSE_POS.x - 1.8, HOUSE_POS.z + 3.0, HOUSE_POS.x + 1.8, HOUSE_POS.z + 4.9, 0.14);
+  /* Descentes de gouttière aux quatre coins */
+  [[-6.14, -3.14], [6.14, -3.14], [-6.14, 3.14], [6.14, 3.14]].forEach(function (c) {
+    var ds = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 6.1, 8), metalDark);
+    ds.position.set(c[0], 3.05, c[1]); ds.receiveShadow = true; G.add(ds);
+  });
+  /* Encadrements anthracite des fenêtres (baies mesurées sur le GLB :
+     2,04 m de large ; étage h 1,48 m, RDC nord h 0,78 m) */
+  function winFrame(x, y, z, hgt) {
+    var fm = lam(0x2b2f36);
+    pbox(2.26, 0.09, 0.07, fm, x, y + hgt / 2 + 0.045, z, G);
+    pbox(2.26, 0.09, 0.07, fm, x, y - hgt / 2 - 0.045, z, G);
+    pbox(0.09, hgt + 0.18, 0.07, fm, x - 1.085, y, z, G);
+    pbox(0.09, hgt + 0.18, 0.07, fm, x + 1.085, y, z, G);
+  }
+  [-4.04, 0.01, 4.04].forEach(function (x) { winFrame(x, 5.06, -3.04, 1.48); winFrame(x, 2.19, -3.04, 0.78); });
+  [-4.04, 0.0, 4.03].forEach(function (x) { winFrame(x, 5.06, 3.04, 1.48); });
+  /* Lanternes d'entrée chaudes + halo, et vraie lumière d'accueil */
+  [-1.85, 1.85].forEach(function (x) {
+    pbox(0.12, 0.3, 0.1, metalDark, x, 2.35, 3.1, G);
+    pbox(0.08, 0.2, 0.06, lam(0xffc46b, { emissive: 0xa66a00 }), x, 2.35, 3.15, G);
+    var halo = haloSprite(1.15); halo.position.set(x, 2.35, 3.32); G.add(halo);
+  });
+  var entryLight = new THREE.PointLight(0xffd9a0, 0.8, 10, 1.6);
+  entryLight.position.set(HOUSE_POS.x, 2.5, HOUSE_POS.z + 4.4);
+  scene.add(entryLight);
+  /* Bornes lumineuses le long de l'allée d'entrée */
+  [[-1.7, 5.6], [1.7, 5.6], [-1.7, 7.7], [1.7, 7.7]].forEach(function (b) {
+    pbox(0.09, 0.5, 0.09, metalDark, b[0], 0.25, b[1], G);
+    pbox(0.07, 0.07, 0.07, lam(0xffd9a0, { emissive: 0x8a5c00 }), b[0], 0.53, b[1], G);
+  });
+  /* Haies taillées à l'intérieur des clôtures (sud et ouest) */
+  var hedgeMat = new THREE.MeshLambertMaterial({ map: foliageTexture() });
+  pbox(24, 0.95, 0.7, hedgeMat, -4.75, 0.48, 16.6, G);
+  pbox(0.7, 0.95, 15, hedgeMat, -18.0, 0.48, 8.75, G);
+  addRect(HOUSE_POS.x - 16.75, HOUSE_POS.z + 16.25, HOUSE_POS.x + 7.25, HOUSE_POS.z + 16.95, 0, 1.0);
+  addRect(HOUSE_POS.x - 18.35, HOUSE_POS.z + 1.25, HOUSE_POS.x - 17.65, HOUSE_POS.z + 16.25, 0, 1.0);
+  /* Arbustes aux coins de la maison */
+  [[-7.8, 6.5], [7.8, 6.5], [7.9, -4.7]].forEach(function (s) {
+    var b = new THREE.Mesh(new THREE.SphereGeometry(0.58, 10, 8), hedgeMat);
+    b.position.set(s[0], 0.52, s[1]); b.receiveShadow = true; G.add(b);
+    addRect(HOUSE_POS.x + s[0] - 0.45, HOUSE_POS.z + s[1] - 0.45, HOUSE_POS.x + s[0] + 0.45, HOUSE_POS.z + s[1] + 0.45, 0, 1.0);
+  });
+  /* Pots fleuris de part et d'autre du perron */
+  [[-2.35, 4.6], [2.35, 4.6]].forEach(function (p) {
+    var pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.42, 10), terra);
+    pot.position.set(p[0], 0.21, p[1]); G.add(pot);
+    var fl = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), hedgeMat);
+    fl.position.set(p[0], 0.62, p[1]); G.add(fl);
+    addRect(HOUSE_POS.x + p[0] - 0.28, HOUSE_POS.z + p[1] - 0.28, HOUSE_POS.x + p[0] + 0.28, HOUSE_POS.z + p[1] + 0.28, 0, 0.8);
+  });
+  /* Mobilier de jardin sur la terrasse, à l'ouest de la piscine */
+  var gTop = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.05, 14), whiteExt);
+  gTop.position.set(-3.6, 0.74, 7.8); G.add(gTop);
+  var gLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.72, 8), metalDark);
+  gLeg.position.set(-3.6, 0.37, 7.8); G.add(gLeg);
+  [[-4.45, -1], [-2.75, 1]].forEach(function (c) {
+    pbox(0.48, 0.05, 0.48, whiteExt, c[0], 0.46, 7.8, G);
+    pbox(0.05, 0.55, 0.48, whiteExt, c[0] + 0.22 * c[1], 0.75, 7.8, G);
+  });
+  addRect(HOUSE_POS.x - 4.75, HOUSE_POS.z + 7.15, HOUSE_POS.x - 2.45, HOUSE_POS.z + 8.45, 0, 1.0);
   scene.add(G);
 }
 
@@ -2193,7 +2714,7 @@ var ORBIT = {
    donc jamais un mur de la coque. Plafonds par grille : maison RDC 3,20 /
    maison étage 6,60 / hall 3,35 / étage studio 6,90. Bande caméra :
    sol + 0,4 m à plafond - 0,3 m. */
-var IGRID_CEIL = [-56.70, -53.40, -56.10, -52.80]; // monde : local 3,30 (nouvelle maison, plafond relevé) / 6,60 / 3,90 (palier) / 7,20 (plafonds étage v2), coques à -60 m
+var IGRID_CEIL = [-56.45, -53.40, -56.10, -52.80]; // monde : local 3,55 (maison agrandie, plafond relevé — passe déco 2026-12-21) / 6,60 / 3,90 (palier) / 7,20 (plafonds étage v2), coques à -60 m
 function interiorGridFor(zone, py) {
   if (zone === 'maison') return py < SHELL_HOUSE_POS.y + 2 ? 0 : 1;
   if (zone === 'hall') return 2;
@@ -2832,12 +3353,14 @@ function updateCamera(dt) {
     desired.z = clamp(desired.z, SZ(-17.9), SZ(17.9));
     desired.y = clamp(desired.y, SHELL_STUDIO_POS.y + 0.35, SHELL_STUDIO_POS.y + 7.55);
   } else if (zone === 'maison') {
-    /* VERSION CONSOLIDÉE : boîte de la NOUVELLE maison (20 x 13 m,
-       plain-pied) — l'ancienne boîte (12 x 6 m, branche « étage »)
-       étranglait la caméra dans le nouveau salon. */
-    desired.x = clamp(desired.x, HX(-9.8), HX(9.8));
-    desired.z = clamp(desired.z, HZ(-6.3), HZ(6.3));
-    desired.y = clamp(desired.y, SHELL_HOUSE_POS.y + 0.5, SHELL_HOUSE_POS.y + 3.0);
+    /* PASSE DÉCO + AGRANDISSEMENT : boîte de la maison agrandie
+       (26 x 17 m, plain-pied, plafond 3,55 m) — simple paramètre de
+       dimension de la coque, comme lors de la consolidation (la
+       boîte de 20 x 13 m étranglerait la caméra dans le nouveau
+       salon) ; le comportement de suivi n'est pas touché. */
+    desired.x = clamp(desired.x, HX(-12.8), HX(12.8));
+    desired.z = clamp(desired.z, HZ(-8.3), HZ(8.3));
+    desired.y = clamp(desired.y, SHELL_HOUSE_POS.y + 0.5, SHELL_HOUSE_POS.y + 3.25);
   }
   /* Caméra d'action (B4) : le placement est piloté explicitement par
      l'action (point libre choisi par l'interactable) ; les corrections
@@ -3045,7 +3568,7 @@ function timedPose(x, z, heading, clip, dur, onDone) {
 function defineInteractables() {
   SRT2.registerInteractable({
     id: 'bureau-maison', radius: 3.0,
-    pos: function () { return { x: HX(1.0), z: HZ(-5.67) }; },   // VERSION CONSOLIDÉE : chaise du bureau moderne dans la pièce BUREAU de la nouvelle maison (groupe en (0,5 ; -5,21), chaise centrée en (1,0 ; -5,67))
+    pos: function () { return { x: HX(1.25), z: HZ(-7.63) }; },   // PASSE DÉCO + AGRANDISSEMENT : chaise du bureau moderne dans la pièce BUREAU de la maison agrandie (groupe en (0,75 ; -7,17), chaise centrée en (1,25 ; -7,63))
     available: function () { return S.mode === 'foot' && !S.lying && !S.sitting && !S.deskSit && player.position.y < SHELL_HOUSE_POS.y + 2; },
     label: function () { return cdLeft('bureau-maison') ? 'Bureau — repos ' + cdLeft('bureau-maison') + ' s' : 'Travailler au bureau'; },
     sub: function () { return '+10 $'; },
@@ -3058,10 +3581,10 @@ function defineInteractables() {
          même, et la pose finale est insensible au blocage). */
       if (S.deskSit) return;
       S.inputLocked = true; S.deskSit = true;
-      walkTo(HX(1.0), HZ(-4.06), 3.2).then(function () {   // devant le bureau, côté pièce
-        return walkTo(HX(1.0), HZ(-4.83), 3.2);            // puis glissement vers la chaise
+      walkTo(HX(1.25), HZ(-6.02), 3.2).then(function () {   // devant le bureau, côté pièce
+        return walkTo(HX(1.25), HZ(-6.79), 3.2);            // puis glissement vers la chaise
       }).then(function () {
-        player.position.set(HX(1.0), HOUSE_FLOOR_RDC, HZ(-5.67));
+        player.position.set(HX(1.25), HOUSE_FLOOR_RDC, HZ(-7.63));
         playerHeading = Math.PI;   // face au mur nord et aux écrans du bureau en L
         player.rotation.y = playerHeading;
         snapInteriorCamera(); // recadrage d'action : snap explicite
@@ -3071,7 +3594,7 @@ function defineInteractables() {
       }).then(function () {
         playClip('idle');
         S.deskSit = false;
-        player.position.set(HX(1.0), HOUSE_FLOOR_RDC, HZ(-3.80));   // recul devant le bureau : à 0,55 m du bord du DESK_RECT — le cercle du joueur (0,45 m) ne doit JAMAIS chevaucher le RECT après la pose exacte, sinon collideMove refuse tous ses pas et il reste coincé (le test de circleHitsRects se fait sur la position CIBLE de chaque sous-pas)
+        player.position.set(HX(1.25), HOUSE_FLOOR_RDC, HZ(-5.76));   // recul devant le bureau : à 0,55 m du bord du DESK_RECT — le cercle du joueur (0,45 m) ne doit JAMAIS chevaucher le RECT après la pose exacte, sinon collideMove refuse tous ses pas et il reste coincé (le test de circleHitsRects se fait sur la position CIBLE de chaque sous-pas)
         /* PASSE CANAPÉ (chantier 3, « retour de caméra en douceur
            pour TOUTES les actions assises ») : plus de snap au retour
            du bureau — la caméra suit en lissage depuis sa position
@@ -3082,8 +3605,8 @@ function defineInteractables() {
     }
   });
   SRT2.registerInteractable({
-    id: 'canape', radius: 2.4,
-    pos: function () { return { x: HX(-6.3), z: HZ(0.5) }; },   // VERSION CONSOLIDÉE : centre du canapé du nouveau salon
+    id: 'canape', radius: 3.4,   // DIAGNOSTIC 2026-12-21 : rayon élargi 2,4 → 3,4 m — la zone ne couvrait que le centre du canapé (2,75 m de large) ; le libellé doit apparaître dès que le joueur est dans la zone de vie du canapé (avant, dos, extrémités, côté TV). Aucun chevauchement : bureau maison à 12,9 m, lit à 19,6 m (maison agrandie).
+    pos: function () { return { x: HX(-8.8), z: HZ(0.5) }; },   // PASSE DÉCO + AGRANDISSEMENT : centre du canapé du salon agrandi
     available: function () { return S.mode === 'foot' && !S.lying && (S.sitting === 'canape' || player.position.y < SHELL_HOUSE_POS.y + 2); },
     label: function () { return S.sitting === 'canape' ? 'Se lever' : "S'asseoir sur le canapé"; },
     sub: function () { return S.sitting === 'canape' ? '' : 'Détente'; },
@@ -3091,7 +3614,7 @@ function defineInteractables() {
       if (S.sitting === 'canape') {
         S.sitting = null;
         S.actionCamYaw = null;   // la caméra redevient libre (suivi normal)
-        player.position.set(HX(-7.5), HOUSE_FLOOR_RDC, HZ(0.5));   // on se lève DEVANT le canapé (côté assise, à l'ouest)
+        player.position.set(HX(-10.0), HOUSE_FLOOR_RDC, HZ(0.5));   // on se lève DEVANT le canapé (côté assise, à l'ouest)
         playerHeading = -Math.PI / 2;
         player.rotation.y = playerHeading;
         /* PASSE POST-?v=15 (2026-12-21) — lever du canapé, ÉCHEC RÉEL
@@ -3111,18 +3634,23 @@ function defineInteractables() {
            derrière lui dès le lever — même point que la visée du suivi
            (à l'est, +1,50 m) : l'état final est garanti dès la première
            frame, sans dépendre de l'état antérieur. */
-        camPos = new THREE.Vector3(HX(-3.9), HOUSE_FLOOR_RDC + 1.5, HZ(0.5));
+        camPos = new THREE.Vector3(HX(-6.4), HOUSE_FLOOR_RDC + 1.5, HZ(0.5));
         camYaw = -Math.PI / 2;
         camSnapFresh = true;
         playClip('idle');
         return;
       }
       S.inputLocked = true;
-      /* VERSION CONSOLIDÉE — canapé du nouveau salon : le modèle
+      /* PASSE DÉCO + AGRANDISSEMENT (2026-12-21) : le canapé est
+         TRANSLATÉ tel quel dans le salon agrandi (centre (-8,8 ; 0,5),
+         TV en x = -12,73) — toute la géométrie relative ci-dessous
+         (diagnostic chiffré de la passe canapé) est inchangée, seuls
+         les repères monde sont décalés de -2,5 m en x.
+         VERSION CONSOLIDÉE — canapé du nouveau salon : le modèle
          d'origine est replacé pivoté (holder, rotation -π/2) : dossier
-         à l'EST (x ≈ -5,7), assise ouverte à l'OUEST vers la TV.
+         à l'EST (x ≈ -8,2), assise ouverte à l'OUEST vers la TV.
          Approche par le sud puis par le couloir entre le canapé et la
-         table basse (1,2 m libres), assise EXACTE (patron
+         table basse (1,15 m libres), assise EXACTE (patron
          régie/bureau), cap -π/2 = face à la TV et au salon.
          CAMÉRA D'ASSISE (PASSE CANAPÉ, chantier 2 — demande explicite
          de Naya sur ?v=14 : « quand je m'assois, la caméra doit
@@ -3131,16 +3659,16 @@ function defineInteractables() {
          personnage — updateCamera place donc la caméra DERRIÈRE lui,
          à l'est, au-dessus du dossier (hauteur +1,5 m, dossier à
          1,08 m), regardant vers l'ouest PAR-DESSUS son épaule : on le
-         voit DE DOS, la TV du salon (x = -9,75, écran à 1,6 m de haut)
+         voit DE DOS, la TV du salon (x = -12,73, écran à 1,7 m de haut)
          en face de lui dans le même cadre. Placement initial explicite
-         en (-3,55 ; 0,5), à 3,0 m de l'ancre : à l'est du dossier,
-         dans l'espace libre entre le canapé et la cloison P1 (x = -2),
+         en (-6,05 ; 0,5), à 3,0 m de l'ancre : à l'est du dossier,
+         dans l'espace libre entre le canapé et la cloison P1 (x = -3,5),
          aucun mur entre elle et le personnage (le dossier, 1,08 m,
          reste SOUS l'axe de visée à +1,5 m). L'ancienne vue de face
          (actionCamYaw = π/2, caméra à l'ouest) est abandonnée : c'est
          elle que Naya a rejetée sur ses captures ?v=14. */
-      walkTo(HX(-7.5), HZ(3.2), 3.2).then(function () {
-        return walkTo(HX(-7.5), HZ(0.5), 3.2);
+      walkTo(HX(-10.0), HZ(3.2), 3.2).then(function () {
+        return walkTo(HX(-10.0), HZ(0.5), 3.2);
       }).then(function () {
         /* PASSE CANAPÉ (2026-12-20, chantier 1 — capture ?v=14 de
            Naya : assis VU DE FACE, les jambes TRAVERSENT le devant de
@@ -3151,42 +3679,42 @@ function defineInteractables() {
              des coussins d'assise à 0,60 m (profil raycasté : 0,59..
              0,61 au centre), dossier côté local -Z (0,97 m), bord
              AVANT de l'assise côté local +Z à 0,595 du centre. Le
-             holder (rotation -π/2, centre en (-6,3 ; 0,5)) envoie ce
-             +Z local vers l'OUEST : bord avant monde à x = -6,895,
-             dossier à l'est (x ≈ -5,7). ✓ conforme au plan.
+             holder (rotation -π/2, centre en (-8,8 ; 0,5)) envoie ce
+             +Z local vers l'OUEST : bord avant monde à x = -9,395,
+             dossier à l'est (x ≈ -8,2). ✓ conforme au plan.
            - Clip « sit » du personnage (squelette évalué sur le GLB,
              unités modèle x 2,10) : Hips à (y 0,50 m ; +0,04 m devant
              l'origine), GENOUX à +0,46 m devant l'origine (y 0,49),
              CHEVILLES à +0,45 m (y 0,16), ORTEILS à +0,61 m (y 0,07).
              Les pieds du clip sont donc ~0,45 m DEVANT les hanches,
              presque au sol de l'origine.
-           - ANCIENNE ancre (origine en -6,30, +0,20 de haut) : la
-             cheville tombait en x = -6,30 - 0,45 = -6,75, soit
+           - ANCIENNE ancre (origine en -8,80, +0,20 de haut) : la
+             cheville tombait en x = -8,80 - 0,45 = -9,25, soit
              0,15 m À L'INTÉRIEUR du volume de l'assise (bord avant
-             -6,895), à 0,36 m de haut — SOUS le dessus du coussin
+             -9,395), à 0,36 m de haut — SOUS le dessus du coussin
              (0,60) : la chaussure, logée DANS le panneau avant du
              canapé, en ressortait visuellement « sous le canapé »,
              exactement la capture. L'avancée de +0,08 m de la passe
              précédente était très insuffisante : il fallait franchir
              le bord avant, pas s'en approcher.
-           NOUVELLE ancre : origine avancée à -6,56 (0,26 m vers
+           NOUVELLE ancre : origine avancée à -9,06 (0,26 m vers
            l'ouest) et hauteur +0,20 m CONSERVÉE (Hips à 0,70 m =
            coussin 0,60 + ~0,10 de fesse sous l'os, le bassin reste
            posé SUR le coussin, hanches à 0,30 m du bord avant dans la
            profondeur du coussin qui court de -0,20 à +0,45). Résultat
-           géométrique : genoux en -7,02 et chevilles en -7,01, soit
-           ~0,11 m DEVANT le bord avant (-6,895), orteils en -7,17
+           géométrique : genoux en -9,52 et chevilles en -9,51, soit
+           ~0,11 m DEVANT le bord avant (-9,395), orteils en -9,67
            libres devant le canapé ; plus AUCUN point du clip ne se
            trouve dans le volume de l'assise. Les pieds pendent
            devant le canapé (assise haute de 0,60 m, tibia du clip de
            0,34 m : ils ne touchent pas le sol, ce qui est la pose
            cohérente pour ce canapé) au lieu de le traverser. */
-        player.position.set(HX(-6.56), HOUSE_FLOOR_RDC + 0.20, HZ(0.5));
+        player.position.set(HX(-9.06), HOUSE_FLOOR_RDC + 0.20, HZ(0.5));
         playerHeading = -Math.PI / 2;   // face à la TV (-x), dos contre le dossier (à l'est)
         player.rotation.y = playerHeading;
         S.sitting = 'canape';
         S.actionCamYaw = -Math.PI / 2;   // chantier 2 : caméra DERRIÈRE lui (de dos, face à la TV), comme son cap
-        camPos = new THREE.Vector3(HX(-3.55), HOUSE_FLOOR_RDC + 1.75, HZ(0.5));
+        camPos = new THREE.Vector3(HX(-6.05), HOUSE_FLOOR_RDC + 1.75, HZ(0.5));
         camYaw = -Math.PI / 2;
         camSnapFresh = true; // placement conservé tel quel à la frame suivante
         playClip('sit');
@@ -3196,14 +3724,14 @@ function defineInteractables() {
   });
   SRT2.registerInteractable({
     id: 'lit', radius: 2.6,
-    pos: function () { return { x: HX(8.55), z: HZ(3.2) }; },   // VERSION CONSOLIDÉE : centre du lit de la chambre (plain-pied, plus d'étage)
+    pos: function () { return { x: HX(10.6), z: HZ(3.4) }; },   // PASSE DÉCO + AGRANDISSEMENT : centre du lit de la chambre agrandie (plain-pied, plus d'étage)
     available: function () { return S.mode === 'foot' && !S.sitting && (S.lying || player.position.y < SHELL_HOUSE_POS.y + 2); },
     label: function () { return S.lying ? 'Se réveiller' : 'Se coucher dans le lit'; },
     sub: function () { return S.lying ? '' : 'Restaure l\'énergie'; },
     action: function () {
       if (S.lying) {
         S.lying = false;
-        player.position.set(HX(8.55), HOUSE_FLOOR_RDC, HZ(5.15));   // debout au pied du lit, côté sud
+        player.position.set(HX(10.6), HOUSE_FLOOR_RDC, HZ(5.35));   // debout au pied du lit, côté sud
         playerHeading = -Math.PI / 2;   // face à la pièce
         player.rotation.y = playerHeading;
         snapInteriorCamera(); // réveil : snap de cadrage
@@ -3212,14 +3740,14 @@ function defineInteractables() {
         return;
       }
       S.inputLocked = true;
-      walkTo(HX(8.55), HZ(5.15), 3.2).then(function () {
+      walkTo(HX(10.6), HZ(5.35), 3.2).then(function () {
         /* Lit replacé pivoté (holder, rotation -π/2) : sa longueur
            (2,52 m) court désormais le long de X, tête de lit à l'EST
-           (x ≈ 9,8). Matelas à +0,53 m du sol (mesuré sur le GLB).
+           (x ≈ 11,85). Matelas à +0,53 m du sol (mesuré sur le GLB).
            Dans le clip couché, la tête repose à l'OPPOSÉ du cap : cap
            -π/2 (corps pointé vers -x) -> tête à l'est, contre la tête
            de lit. */
-        player.position.set(HX(8.55), HOUSE_FLOOR_RDC + 0.53, HZ(3.2));
+        player.position.set(HX(10.6), HOUSE_FLOOR_RDC + 0.53, HZ(3.4));
         playerHeading = -Math.PI / 2;
         player.rotation.y = playerHeading;
         snapInteriorCamera(); // couché : snap de cadrage
@@ -3231,7 +3759,7 @@ function defineInteractables() {
     }
   });
   SRT2.registerInteractable({
-    id: 'poste-emission', radius: 2.3,
+    id: 'poste-emission', radius: 3.2,   // DIAGNOSTIC 2026-12-21 : rayon élargi 2,3 → 3,2 m — prouvé par harnais sur le code réel : le bloc de collision de la console arrête les approches nord et sud à 2,35–2,37 m du centre, donc HORS de l'ancien rayon de 2,3 m : la zone était impossible à atteindre depuis le sud (spawn ?goto=studio, d = 2,6 m) et depuis le nord. 3,2 m couvre ces arrêts avec ~0,85 m de marge, sans chevaucher la régie (centres à 13,3 m) ni la zone ascenseur (12,25 m).
     pos: function () { return { x: SX(-5.2), z: SZ(0) }; },   // centre v2 du poste d'antenne
     available: function () { return S.mode === 'foot' && !S.lying && !S.sitting && player.position.y > SHELL_STUDIO_POS.y + 2.6; },
     label: function () { return cdLeft('poste-emission') ? 'Micro — repos ' + cdLeft('poste-emission') + ' s' : 'Émettre au micro'; },
@@ -4039,7 +4567,7 @@ function buildGuidePath() {
      débutant est reconstruit quand le guidage libre s'arrête. */
   if (S.navTarget) {
     if (S.navTarget === 'maison') {
-      if (S.isInside === 'maison') maisonLeg(HX(0), HZ(5.6));            // déjà dedans : vers l'entrée, côté intérieur
+      if (S.isInside === 'maison') maisonLeg(HX(0), HZ(6.9));            // déjà dedans : vers l'entrée, côté intérieur
       else if (S.isInside === 'studio') studioLeg(SX(13.0), SZ(0), 2);   // sortir de la tour d'abord ; la suite après le franchissement du seuil
       else doorLeg(maisonE);                                             // en ville : rues -> portail -> porte de la maison
     } else {
@@ -4047,7 +4575,7 @@ function buildGuidePath() {
         if (P.y < SHELL_STUDIO_POS.y + 2.6) studioLeg(SX(7.05), SZ(0), 3);   // hall -> devant d'ascenseur ; l'étage après la montée
         else { ileg(3, SX(3.5), SZ(-10.0)); ileg(3, SX(-6.7), SZ(0)); }      // étage -> porte du studio -> poste d'antenne (chantier 7c : cible = le point d'APPROCHE du poste (-6,7 ; 0), pas son centre (-5,2 ; 0) qui est DANS l'emprise du meuble)
       }
-      else if (S.isInside === 'maison') maisonLeg(HX(0), HZ(5.6));       // sortir de la maison d'abord
+      else if (S.isInside === 'maison') maisonLeg(HX(0), HZ(6.9));       // sortir de la maison d'abord
       else doorLeg(studioE);                                             // en ville : rues -> entrée de la tour
     }
     guidePath = pts;
@@ -4058,23 +4586,23 @@ function buildGuidePath() {
   }
   var step = S.guideStep;
   if (step === 0) {
-    if (S.isInside === 'maison') { maisonLeg(HX(-7.5), HZ(0.5)); }   // chantier 7c : cible = le point d'approche DEVANT le canapé (-7,5 ; 0,5), pas le centre du canapé qui est dans le meuble
+    if (S.isInside === 'maison') { maisonLeg(HX(-10.0), HZ(0.5)); }   // chantier 7c : cible = le point d'approche DEVANT le canapé (-10,0 ; 0,5 — maison agrandie), pas le centre du canapé qui est dans le meuble
     else if (S.isInside === 'studio') { studioLeg(SX(13.0), SZ(0), 2); }  // vers la sortie de la coque studio
     else { doorLeg(maisonE); }
   } else if (step === 1) {
-    if (S.isInside === 'maison') { maisonLeg(HX(0), HZ(5.6)); }   // vers la porte d'entrée de la nouvelle maison (sortie)
+    if (S.isInside === 'maison') { maisonLeg(HX(0), HZ(6.9)); }   // vers la porte d'entrée de la nouvelle maison (sortie)
     else if (S.isInside === 'studio') { studioLeg(SX(7.05), SZ(0), -1); }
     else { doorLeg(studioE); }
   } else if (step === 2) {
     if (S.isInside === 'studio') { studioLeg(SX(7.05), SZ(0), -1); }
-    else if (S.isInside === 'maison') { maisonLeg(HX(0), HZ(5.6)); }
+    else if (S.isInside === 'maison') { maisonLeg(HX(0), HZ(6.9)); }
     else { doorLeg(studioE); }
   } else if (step === 3) {
     if (S.isInside === 'studio') {
       if (P.y < SHELL_STUDIO_POS.y + 2.6) studioLeg(SX(7.05), SZ(0), 3);
       else { ileg(3, SX(3.5), SZ(-10.0)); ileg(3, SX(-6.7), SZ(0)); }   // chantier 7c : cible = point d'APPROCHE du poste (-6,7 ; 0), pas son centre (dans le meuble)
     }
-    else if (S.isInside === 'maison') { maisonLeg(HX(0), HZ(5.6)); }
+    else if (S.isInside === 'maison') { maisonLeg(HX(0), HZ(6.9)); }
     else { doorLeg(studioE); }
   }
   guidePath = pts;
@@ -4363,14 +4891,14 @@ function initScene() {
     pl.position.set(x, y, z);
     scene.add(pl);
   }
-  /* VERSION CONSOLIDÉE : une lumière chaude PAR PIÈCE de la nouvelle
-     maison (ambiance plus chaude et contrastée, bloc C) — l'ancienne
-     lumière « étage » disparaît avec l'étage. */
-  shellLight(HX(-6), HOUSE_FLOOR_RDC + 2.9, HZ(0.5), 0.95, 19);          // salon maison
-  shellLight(HX(0.75), HOUSE_FLOOR_RDC + 2.9, HZ(-3.7), 0.6, 12);        // bureau maison
-  shellLight(HX(0.75), HOUSE_FLOOR_RDC + 2.9, HZ(2.7), 0.7, 13);         // cuisine maison
-  shellLight(HX(6.7), HOUSE_FLOOR_RDC + 2.9, HZ(2.7), 0.8, 14);          // chambre maison
-  shellLight(HX(6.7), HOUSE_FLOOR_RDC + 2.9, HZ(-3.7), 0.5, 10);        // salle de bain maison
+  /* PASSE DÉCO + AGRANDISSEMENT : une lumière chaude PAR PIÈCE de la
+     maison agrandie (26 x 17 m, plafond 3,55 m), recentrée sur les
+     nouvelles pièces et relevée sous les nouveaux plafonniers. */
+  shellLight(HX(-8.2), HOUSE_FLOOR_RDC + 3.15, HZ(0.5), 0.95, 21);       // salon maison
+  shellLight(HX(0.75), HOUSE_FLOOR_RDC + 3.15, HZ(-5.25), 0.6, 13);      // bureau maison
+  shellLight(HX(0.75), HOUSE_FLOOR_RDC + 3.15, HZ(3.25), 0.7, 14);       // cuisine maison
+  shellLight(HX(9), HOUSE_FLOOR_RDC + 3.15, HZ(3.25), 0.8, 15);          // chambre maison
+  shellLight(HX(9), HOUSE_FLOOR_RDC + 3.15, HZ(-5.25), 0.5, 11);         // salle de bain maison
   shellLight(SHELL_STUDIO_POS.x + 7.5, SHELL_STUDIO_POS.y + 2.9, SHELL_STUDIO_POS.z - 1, 0.8, 20);   // hall RDC (bande ascenseur)
   shellLight(SX(9.6), STUDIO_FLOOR_RDC + 3.0, SZ(-3.6), 0.55, 12);      // VERSION CONSOLIDÉE : halo chaud devant le logo du hall (touches dorées)
   shellLight(SHELL_STUDIO_POS.x + 7.5, SHELL_STUDIO_POS.y + 6.9, SHELL_STUDIO_POS.z - 1, 0.7, 18);   // palier (étage)
@@ -4468,7 +4996,7 @@ function startGame() {
      pour vérifier les intérieurs (isInside positionné en conséquence). */
   if (gotoName && player) {
     var GP = {
-      maison: { x: HX(0), y: HOUSE_FLOOR_RDC, z: HZ(4.9), h: Math.PI, elev: null, inside: 'maison' },   // VERSION CONSOLIDÉE : spawn de la NOUVELLE maison (= spawn du registre)
+      maison: { x: HX(0), y: HOUSE_FLOOR_RDC, z: HZ(6.6), h: Math.PI, elev: null, inside: 'maison' },   // PASSE DÉCO + AGRANDISSEMENT : spawn de la maison agrandie (= spawn du registre)
       hall:   { x: SX(11.15), y: STUDIO_FLOOR_RDC, z: SZ(-0.81), h: -2.8657, elev: 0, inside: 'studio' },   // MICRO-PASSE « HALL DÉCALÉ » : arrivée DÉCALÉE au sud du logo en (11,15 ; -0,81), cap -2,8657 = face au centre du logo (plan x = 10,36, z -5,8..-1,4) ; caméra d'arrivée SUR L'AXE via frameHallArrival (x ≈ 13,54) + cadrage gelé (hallFrame) + révélation FOV 68° tant que le personnage ne bouge pas : logo entier ET slogan entier visibles dès la première image, personnage à côté du logo, en 16:9 et 4:3 (preuve par projection sur la grille réelle). Historique : (11,4 ; -3,6) sur l'axe (post-?v=15) tenait le logo en entier mais le personnage en masquait le centre (vérification réelle ?v=16).
       studio: { x: SX(-5.2), y: STUDIO_FLOOR_ETAGE, z: SZ(2.6),   h: Math.PI, elev: 1, inside: 'studio' },
       regie:  { x: SX(-5.5), y: STUDIO_FLOOR_ETAGE, z: SZ(-12.15), h: Math.PI, elev: 1, inside: 'studio' }
