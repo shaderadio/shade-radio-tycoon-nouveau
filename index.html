@@ -693,6 +693,7 @@ var FILES = [
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
   { key: 'studio',    label: 'Studio de la tour',  path: 'studio-interieur.glb',      size: 7995348 },
   { key: 'bureau',    label: 'Bureau moderne',     path: 'bureau-moderne.glb',        size: 911340 },
+  { key: 'entree',    label: 'Entrée vitrée de la tour', path: 'entree-verre.glb',    size: 153164 },
   { key: 'perso',     label: 'Personnage',         path: 'personnage-naya-jeu.glb',   size: 4280968 },
   { key: 'sedan1',    label: 'Berline',            path: 'vehicules/sedan1.glb',      size: 312384 },
   { key: 'car2',      label: 'Voiture 2',          path: 'vehicules/car2.glb',        size: 378056 },
@@ -841,6 +842,16 @@ function buildCollidersAndSurfaces() {
   addRect(tx1 - 0.4, TOWER.z + 1.15, tx1, tz1, 0, 30);
   // Note : l'entrée (gap de 2,3 m) est franchissable à pied ; la berline
   // (cercle de collision 1,7 m) ne passe pas — elle reste dehors.
+  /* SAS VITRÉ DE L'ENTRÉE (passe 2026-12-21, modèle entree-verre.glb posé
+     en (57,32 ; 60,0), dos contre la tour à x ≈ 55,86, face avant à
+     x ≈ 58,78) : seules les parois latérales et les panneaux fixes avant
+     bloquent. Le passage central avant (z 58,65 -> 61,35), le couloir
+     intérieur du sas, le déclencheur d'entrée du hall (x 54,6–57,6 ;
+     z 58,6–61,4) et l'ancre d'arrivée (59,6 ; 60) restent LIBRES. */
+  addRect(55.80, 56.55, 58.85, 56.85, 0, 3.20);   // paroi latérale sud du sas
+  addRect(55.80, 63.15, 58.85, 63.45, 0, 3.20);   // paroi latérale nord du sas
+  addRect(58.55, 56.55, 58.85, 58.65, 0, 3.20);   // panneau fixe avant sud
+  addRect(58.55, 61.35, 58.85, 63.45, 0, 3.20);   // panneau fixe avant nord
   /* ===== STUDIO v2 : murs du bloc (coordonnées locales mesurées sur le
      GLB v2 ; rappel conversion : three.z = -blender.y). Le bloc v2 n'a
      plus ni gaine séparée ni comptoir : l'ascenseur est aligné sur le
@@ -907,13 +918,14 @@ function buildCollidersAndSurfaces() {
      que le studio : coque déportée sous la ville, entrée par la
      porte (registre INTERIORS, id « maison » inchangé, donc
      sauvegardes srt2.* préservées).
-     Plan (local coque ; x ouest->est, z nord->sud) :
-       SALON   x[-13 ; -3,5]  z[-8,5 ; 8,5]   canapé + TV à l'ouest
-       BUREAU  x[-3,5 ; 5]    z[-8,5 ; -2]    bureau moderne au nord
-       CUISINE x[-3,5 ; 5]    z[-2 ; 8,5]     entrée sud au centre
-       BAIN    x[5 ; 13]      z[-8,5 ; -2]
-       CHAMBRE x[5 ; 13]      z[-2 ; 8,5]     lit double, tête à l'est
-     Cloisons de 0,24 m, portes de 1,6 m (2,3 m à l'entrée) ;
+     Plan (local coque ; x ouest->est, z nord->sud) — RESTRUCTURÉ le
+     2026-12-21 (demande de Naya : grand espace ouvert à l'ouest) :
+       ESPACE OUVERT x[-13 ; 5]   z[-8,5 ; 8,5]  salon (ouest) + salle
+              à manger (centre-nord) + cuisine (sud), SANS cloison
+       BAIN    x[5 ; 13]      z[-8,5 ; -2]   porte unique sur P3
+       CHAMBRE+STUDIO x[5 ; 13] z[-2 ; 8,5]  lit à l'est, coin studio
+              (bureau moderne) contre la cloison z = -2, porte sur P3
+     Cloisons restantes de 0,24 m, portes de 1,6 m (2,3 m à l'entrée) ;
      toutes les pièces communiquent (vérifié par BFS sur la grille
      générée ci-dessous). */
   var HY = SHELL_HOUSE_POS.y; // -60 : la coque maison est SOUS la ville
@@ -924,16 +936,16 @@ function buildCollidersAndSurfaces() {
   hRect(-13, -8.65, 13, -8.35, HW[0], HW[1]);             // nord
   hRect(-13.15, -8.5, -12.85, 8.5, HW[0], HW[1]);          // ouest
   hRect(12.85, -8.5, 13.15, 8.5, HW[0], HW[1]);            // est
-  // Cloison P1 (x = -3,5) salon | bureau+cuisine — jours z[-5,6 ; -4,0] et z[3,0 ; 4,6]
-  hRect(-3.62, -8.5, -3.38, -5.6, HW[0], HW[1]);
-  hRect(-3.62, -4.0, -3.38, -2.12, HW[0], HW[1]);
-  hRect(-3.62, -1.88, -3.38, 3.0, HW[0], HW[1]);
-  hRect(-3.62, 4.6, -3.38, 8.5, HW[0], HW[1]);
-  // Cloison P2 (z = -2) nord | sud — jours x[0,5 ; 2,1] et x[8,0 ; 9,6]
-  hRect(-3.5, -2.12, 0.5, -1.88, HW[0], HW[1]);
-  hRect(2.1, -2.12, 4.88, -1.88, HW[0], HW[1]);
-  hRect(5.12, -2.12, 8.0, -1.88, HW[0], HW[1]);
-  hRect(9.6, -2.12, 13, -1.88, HW[0], HW[1]);
+  // PASSE RESTRUCTURATION (2026-12-21, demande de Naya) : la cloison P1
+  // (x = -3,5) est SUPPRIMÉE et la cloison P2 (z = -2) ne subsiste qu'à
+  // l'est — l'ouest devient UN SEUL ESPACE OUVERT (salon + salle à
+  // manger + cuisine, x[-13 ; 5], z[-8,5 ; 8,5], sans aucune cloison).
+  // Seules pièces fermées, à l'est : CHAMBRE AVEC STUDIO (x[5 ; 13],
+  // z[-2 ; 8,5]) et SALLE DE BAIN (x[5 ; 13], z[-8,5 ; -2]).
+  // Cloison P2 est (z = -2, x[5 ; 13]) : PLEINE — l'ancien jour
+  // x[8,0 ; 9,6] est BOUCHÉ ; chaque pièce fermée n'a qu'une porte,
+  // sur la cloison P3, donnant sur l'espace ouvert.
+  hRect(5.12, -2.12, 13, -1.88, HW[0], HW[1]);
   // Cloison P3 (x = 5) bureau+cuisine | bain+chambre — jours z[-5,8 ; -4,2] et z[3,4 ; 5,0]
   hRect(4.88, -8.5, 5.12, -5.8, HW[0], HW[1]);
   hRect(4.88, -4.2, 5.12, -2.12, HW[0], HW[1]);
@@ -941,11 +953,12 @@ function buildCollidersAndSurfaces() {
   hRect(4.88, 5.0, 5.12, 8.5, HW[0], HW[1]);
   /* Mobilier (emprises alignées sur les modèles de buildHouseShell) */
   SOFA_RECT = hRect(-9.4, -0.87, -8.2, 1.87, HY, HY + 1.2);    // canapé du salon : dossier à l'EST, assise ouverte vers la TV à l'ouest (ignoré quand on est assis dessus)
-  DESK_RECT = hRect(-0.62, -8.19, 2.2, -6.31, HY, HY + 1.05); // bureau moderne en L, groupe posé en (0,75 ; -7,17) (ignoré pendant l'action bureau)
+  DESK_RECT = hRect(6.19, -1.72, 9.01, 0.16, HY, HY + 1.05); // bureau moderne en L DÉPLACÉ dans le coin studio de la chambre : groupe posé en (7,56 ; -0,70), dos contre la cloison z = -2, chaise intégrée en (8,06 ; -1,16) (ignoré pendant l'action bureau)
   BED_RECT = hRect(9.35, 2.4, 11.86, 4.4, HY, HY + 1.1);       // lit double de la chambre, tête de lit à l'EST (ignoré quand on est couché dedans)
   hRect(-3.4, 7.5, -1.3, 8.38, HY, HY + 0.95);            // plan de travail cuisine ouest (la porte reste libre au centre)
   hRect(1.3, 7.5, 4.98, 8.38, HY, HY + 0.95);             // plan de travail cuisine est + frigo
   hRect(1.0, 3.65, 2.8, 4.75, HY, HY + 0.95);             // îlot central de la cuisine
+  hRect(-0.6, -6.2, 2.1, -4.3, HY, HY + 0.8);             // table à manger + 4 chaises de la SALLE À MANGER (centre-nord de l'espace ouvert, à la place de l'ancien bureau)
   hRect(-11.85, -0.2, -10.55, 1.2, HY, HY + 0.5);          // table basse du salon (basse : hors masque haut caméra)
   hRect(-7.35, 4.6, -4.65, 6.6, HY, HY + 0.8);             // table à manger du salon (basse : hors masque haut)
   hRect(-12.85, -0.7, -12.35, 1.7, HY, HY + 0.55);         // meuble TV (bas)
@@ -953,7 +966,7 @@ function buildCollidersAndSurfaces() {
   hRect(6.05, -8.35, 7.95, -7.45, HY, HY + 0.7);           // baignoire
   hRect(11.9, -8.35, 12.8, -7.55, HY, HY + 0.85);          // WC
   hRect(9.5, -8.35, 11.1, -7.6, HY, HY + 0.9);             // meuble vasque
-  hRect(5.65, -1.9, 7.55, -1.2, HY, HY + 2.3);             // armoire de la chambre (contre la cloison nord)
+  hRect(12.15, -0.75, 12.85, 1.15, HY, HY + 2.3);          // armoire de la chambre DÉPLACÉE le long du mur est (le coin studio occupe le mur z = -2)
   hRect(12.25, 1.9, 12.75, 2.4, HY, HY + 0.5);             // chevet nord (lampe)
   hRect(12.25, 4.4, 12.75, 4.9, HY, HY + 0.5);             // chevet sud (livres)
   hRect(-12.55, -3.1, -12.15, -2.7, HY, HY + 1.7);         // lampadaire du salon
@@ -1018,24 +1031,22 @@ function buildHouseGrid() {
     var cz0 = Math.floor((lz0 - dil - g.oz) / g.cell), cz1 = Math.floor((lz1 + dil - g.oz) / g.cell);
     for (var cz = cz0; cz <= cz1; cz++) for (var cx = cx0; cx <= cx1; cx++) setB(cx, cz, blocked);
   }
-  // Les 5 pièces (faces intérieures des murs)
-  fill(-12.85, -8.35, -3.62, 8.35, false);          // SALON
-  fill(-3.38, -8.35, 4.88, -2.12, false);           // BUREAU
-  fill(-3.38, -1.88, 4.88, 8.35, false);            // CUISINE
+  // Les zones praticables (faces intérieures des murs) — PLAN
+  // RESTRUCTURÉ 2026-12-21 : un seul espace ouvert à l'ouest.
+  fill(-12.85, -8.35, 4.88, 8.35, false);           // ESPACE OUVERT (salon + salle à manger + cuisine)
   fill(5.12, -8.35, 12.85, -2.12, false);           // BAIN
-  fill(5.12, -1.88, 12.85, 8.35, false);            // CHAMBRE
-  // Les jours de porte (dans l'épaisseur des cloisons)
-  fill(-3.62, -5.6, -3.38, -4.0, false);            // salon <-> bureau
-  fill(-3.62, 3.0, -3.38, 4.6, false);              // salon <-> cuisine
-  fill(0.5, -2.12, 2.1, -1.88, false);              // bureau <-> cuisine
-  fill(8.0, -2.12, 9.6, -1.88, false);              // bain <-> chambre
-  fill(4.88, -5.8, 5.12, -4.2, false);              // bureau <-> bain
-  fill(4.88, 3.4, 5.12, 5.0, false);                // cuisine <-> chambre
+  fill(5.12, -1.88, 12.85, 8.35, false);            // CHAMBRE + STUDIO
+  // Les jours de porte (dans l'épaisseur des cloisons restantes)
+  fill(4.88, -5.8, 5.12, -4.2, false);              // espace ouvert <-> bain (porte P3)
+  fill(4.88, 3.4, 5.12, 5.0, false);                // espace ouvert <-> chambre (porte P3)
   fill(-1.15, 8.35, 1.15, 8.95, false);             // porte d'entrée (sud)
+  // NB : l'ancien jour P2 x[8,0 ; 9,6] n'est PAS creusé : cloison
+  // pleine, non franchissable (chaque pièce fermée n'a qu'une porte).
   // Mobilier et plans de travail (dilatés de 0,20 m, alignés sur les RECTS)
   fill(-9.4, -0.87, -8.2, 1.87, true, 0.2);         // canapé
-  fill(-0.62, -8.19, 2.2, -6.31, true, 0.2);        // bureau moderne
-  fill(0.8, -7.91, 1.7, -5.81, false);              // NICHE DE LA CHAISE du bureau : le retour sous le plateau où la chaise se glisse — sans elle, la cellule de la chaise serait bloquée et le joueur, posé EXACTEMENT dessus par l'action, ne pourrait plus en ressortir à pied (collideMove refuse tout pas dans une cellule bloquée)
+  fill(-0.6, -6.2, 2.1, -4.3, true, 0.2);           // table à manger + 4 chaises (salle à manger)
+  fill(6.19, -1.72, 9.01, 0.16, true, 0.2);         // bureau moderne (coin studio de la chambre)
+  fill(7.61, -1.44, 8.51, 0.66, false);             // NICHE DE LA CHAISE du bureau : le retour sous le plateau où la chaise se glisse — sans elle, la cellule de la chaise serait bloquée et le joueur, posé EXACTEMENT dessus par l'action, ne pourrait plus en ressortir à pied (collideMove refuse tout pas dans une cellule bloquée)
   fill(9.35, 2.4, 11.86, 4.4, true, 0.2);           // lit
   fill(-3.4, 7.5, -1.3, 8.38, true, 0.2);           // plan de travail ouest
   fill(1.3, 7.5, 4.98, 8.38, true, 0.2);            // plan de travail est + frigo
@@ -1047,7 +1058,7 @@ function buildHouseGrid() {
   fill(6.05, -8.35, 7.95, -7.45, true, 0.2);        // baignoire
   fill(11.9, -8.35, 12.8, -7.55, true, 0.2);        // WC
   fill(9.5, -8.35, 11.1, -7.6, true, 0.2);          // vasque
-  fill(5.65, -1.9, 7.55, -1.2, true, 0.2);          // armoire
+  fill(12.15, -0.75, 12.85, 1.15, true, 0.2);       // armoire (déplacée le long du mur est)
   fill(12.25, 1.9, 12.75, 2.4, true, 0.2);          // chevet nord
   fill(12.25, 4.4, 12.75, 4.9, true, 0.2);          // chevet sud
   fill(-12.55, -3.1, -12.15, -2.7, true, 0.2);      // lampadaire du salon
@@ -1291,14 +1302,18 @@ function applyAsset(key, gltf) {
       { node: studioNodes['Sol_Palier'], x0: SX(3.35), x1: SX(14.15), z0: SZ(-18.15), z1: SZ(18.15) }  // le palier fait plafond du hall en v2
     ];
     syncElevatorVisual(true);
+    applyStudioMaterials(sc);
     buildStudioDeco();
     registerStudioWalls(sc);   // PASSE CORRECTIVE : murs du bloc studio enregistrés pour la transparence d'occlusion intérieure
   } else if (key === 'bureau') {
-    // BUREAU MODERNE de la coque maison : posé dans la pièce BUREAU de
-    // la maison agrandie, dos contre le mur nord (z local -8,35).
-    // PASSE DÉCO + AGRANDISSEMENT : groupe NON pivoté en (0,75 ; -7,17) —
-    // emprise x[-0,62 ; 2,20], z[-8,19 ; -6,31] (= DESK_RECT),
-    // centre de la chaise en (1,25 ; -7,63).
+    // BUREAU MODERNE de la coque maison : DÉPLACÉ (passe 2026-12-21)
+    // dans le COIN STUDIO DE LA CHAMBRE, contre la cloison z = -2.
+    // Groupe NON pivoté en (7,56 ; -0,70) : emprise x[6,19 ; 9,01],
+    // z[-1,72 ; 0,16] (= DESK_RECT), dos du bureau à 0,16 m de la face
+    // de la cloison (même retrait que l'ancien placement), centre du
+    // bureau en x = 7,60, chaise intégrée centrée en (8,06 ; -1,16),
+    // moniteur procédural face au sud (vers la pièce, voir
+    // buildHouseShell). L'action 'bureau-maison' suit la chaise.
     bureauGroup = sc;
     // PIÈGE du fichier : Metallic = 1,0 (artefact de conversion) -> rendu
     // quasi noir dans three.js. On force metalness à 0,3 sur ses matériaux.
@@ -1308,10 +1323,26 @@ function applyAsset(key, gltf) {
       ms.forEach(function (mt) { if (mt && typeof mt.metalness === 'number') mt.metalness = 0.3; });
     });
     setShadow(sc, true, true);
-    sc.position.set(HX(0.75), HOUSE_FLOOR_RDC, HZ(-7.17));
+    sc.position.set(HX(7.56), HOUSE_FLOOR_RDC, HZ(-0.70));
     scene.add(sc);
     bureauLoaded = true;
     hideOldDesk();
+  } else if (key === 'entree') {
+    // SAS VITRÉ devant la tour (passe 2026-12-21) : GLB pré-orienté,
+    // aucune rotation — dos côté tour à x ≈ 55,86, face avant à
+    // x ≈ 58,78, largeur z 56,59 -> 63,41, hauteur 3,62. Il marque
+    // l'entrée exacte du hall (déclencheur et ancre inchangés).
+    sc.position.set(57.32, 0, 60.0);
+    setShadow(sc, true, true);
+    sc.traverse(function (o) {
+      if (!o.isMesh) return;
+      var ms = Array.isArray(o.material) ? o.material : [o.material];
+      ms.forEach(function (mt) {
+        if (mt && mt.name === 'Sas_Vitre') { mt.transparent = true; mt.opacity = 0.30; mt.depthWrite = false; }
+      });
+    });
+    scene.add(sc);
+    buildSasSignage();
   } else if (key === 'perso') {
     buildPlayer(gltf);
   } else if (VEHICLE_SPOTS[key]) {
@@ -1397,6 +1428,22 @@ function parquetTexture(dark, rx, ry) {   // lames droites (bureau clair / chamb
       }
     }
   }, rx || 2, ry || 2);
+}
+function verticalSlatTexture(rx, ry) {   // lattes de bois verticales, chêne clair (accent salon de la maison, photo games room de Naya) : une tuile = 16 lattes de 0,09 m = 1,44 m de large, rainures sombres entre lattes, légère variation par latte
+  return canvasTexture(512, 512, function (ctx, w, h) {
+    var shades = ['#c49a68', '#cda271', '#bb9160', '#c69e6c', '#c2955f'];
+    var pitch = w / 16;
+    for (var i = 0; i < 16; i++) {
+      ctx.fillStyle = shades[Math.abs(i * 7 + 3) % shades.length];
+      ctx.fillRect(i * pitch, 0, pitch, h);
+      ctx.fillStyle = 'rgba(70,48,24,0.16)';
+      for (var gLine = 0; gLine < 5; gLine++) ctx.fillRect(i * pitch + 3 + ((i * 13 + gLine * 7) % 24), 0, 1, h);
+      ctx.fillStyle = 'rgba(52,34,14,0.85)';
+      ctx.fillRect(i * pitch - 1, 0, 2, h);
+      ctx.fillStyle = 'rgba(255,240,214,0.20)';
+      ctx.fillRect(i * pitch + 1, 0, 1, h);
+    }
+  }, rx || 1, ry || 1);
 }
 function tileTexture(c1, c2, rx, ry) {   // carrelage (cuisine chaude / bain aqua)
   return canvasTexture(256, 256, function (ctx, w, h) {
@@ -1489,6 +1536,24 @@ function panelTexture(base, groove) {   // lambris à panneaux verticaux : renvo
       for (var i = 0; i < 420; i++) { ctx.fillStyle = 'rgba(0,0,0,0.05)'; ctx.fillRect(Math.random() * w, Math.random() * h, 2, 1); }
     }, Math.max(1, Math.round(len / 2.9)), 1);
   };
+}
+/* Écriteaux (signalétique portes/entrée/sortie, passe 2026-12-21) :
+   fond plein, texte blanc gras centré, fin liseré doré optionnel —
+   texture canvas, aucune image externe. */
+function signTexture(text, bgCss, fgCss, goldTrim) {
+  return canvasTexture(512, 128, function (ctx, w, h) {
+    ctx.fillStyle = bgCss; ctx.fillRect(0, 0, w, h);
+    if (goldTrim) { ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 5; ctx.strokeRect(7, 7, w - 14, h - 14); }
+    ctx.fillStyle = fgCss || '#ffffff';
+    ctx.font = 'bold 64px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, w / 2, h / 2 + 3);
+  }, 1, 1);
+}
+function signMesh(text, wdt, hgt, bgCss, goldTrim) {
+  var m = new THREE.Mesh(new THREE.PlaneGeometry(wdt, hgt),
+    new THREE.MeshBasicMaterial({ map: signTexture(text, bgCss, '#ffffff', goldTrim) }));
+  return m;
 }
 function haloTexture() {   // halo radial doux pour les lampes (sprite additif)
   return canvasTexture(128, 128, function (ctx, w, h) {
@@ -1759,42 +1824,52 @@ function buildHouseShell(sofaNode, bedNode) {
   shellRoofNode = null; // plafond procédural : il RESTE visible de l'intérieur (la caméra est contenue sous le plafond)
   /* PASSE DÉCO + AGRANDISSEMENT (2026-12-21, demande de Naya : intérieur
      « petit et étriqué », référence GTA) : la coque passe de 20 x 13 m /
-     plafond 3,3 m à 26 x 17 m / plafond 3,55 m. Plan (local coque) :
-       SALON   x[-13 ; -3,5]  z[-8,5 ; 8,5]   (9,5 x 17 m, TV à l'ouest)
-       BUREAU  x[-3,5 ; 5]    z[-8,5 ; -2]    (8,5 x 6,5 m)
-       CUISINE x[-3,5 ; 5]    z[-2 ; 8,5]     (8,5 x 10,5 m, entrée sud)
-       BAIN    x[5 ; 13]      z[-8,5 ; -2]    (8 x 6,5 m)
-       CHAMBRE x[5 ; 13]      z[-2 ; 8,5]     (8 x 10,5 m)
+     plafond 3,3 m à 26 x 17 m / plafond 3,55 m.
+     PASSE RESTRUCTURATION + REPEINTURE (2026-12-21, demandes de Naya) :
+     Plan (local coque) :
+       ESPACE OUVERT x[-13 ; 5]  z[-8,5 ; 8,5]  salon (ouest, TV) +
+              salle à manger (centre-nord) + cuisine (sud), SANS cloison
+       BAIN    x[5 ; 13]      z[-8,5 ; -2]    porte unique sur P3
+       CHAMBRE+STUDIO x[5 ; 13] z[-2 ; 8,5]  lit à l'est, coin studio
+              (bureau moderne) contre la cloison z = -2, porte sur P3
+     Palette MAISON (photo games room de Naya) : murs BLEU SOUTENU
+     0x49688f, parquet bois clair continu, plinthes blanches, bandeaux
+     bas bleu profond — sauf le salon : bandeau et panneau pleine
+     hauteur en LATTES DE BOIS verticales. (Le studio de la tour, lui,
+     est rouge/anthracite : aucun rapport.)
      Portes de 1,6 m partout (2,3 m pour l'entrée vitrée), dégagements
      ≥ 0,9 m autour du mobilier. Les ancres interactives sont redérivées
      dans ce plan (canapé : assise (-9,06 ; 0,5), approche ouest
-     (-10,0 ; 0,5) ; bureau : chaise (1,25 ; -7,63) ; lit : centre
-     (10,6 ; 3,4), pied (10,6 ; 5,35)) et les rayons validés sont
-     inchangés (canapé 3,4 m). Murs DEUX TONS partout : enduit texturé
-     en haut, bandeau bas (lambris bois ou carrelage selon la pièce),
-     cimaise et plinthes — ingrédients des captures GTA de Naya. */
+     (-10,0 ; 0,5) ; bureau-maison : chaise (8,06 ; -1,16) ; lit :
+     centre (10,6 ; 3,4), pied (10,6 ; 5,35)) et les rayons validés
+     sont inchangés (canapé 3,4 m). Murs DEUX TONS partout : enduit
+     texturé en haut, bandeau bas, cimaise et plinthes blanches —
+     ingrédients des captures GTA de Naya. */
   var WH = 3.55;
   var plaster = plasterTexture();
   function wallMat(color) { return new THREE.MeshLambertMaterial({ color: color, map: plaster }); }
-  var wallSalon = wallMat(0xe9dec6), wallWarm = wallMat(0xddd5c2), wallCuisine = wallMat(0xf0e7d3),
-      wallChambre = wallMat(0xcfd8e2), wallBain = wallMat(0xd7e8e4), wallBlue = lam(0x16283f),
+  var wallSalon = wallMat(0x49688f), wallWarm = wallMat(0x49688f), wallCuisine = wallMat(0x49688f),
+      wallChambre = wallMat(0x49688f), wallBain = wallMat(0x49688f), wallBlue = lam(0x16283f),   // PASSE REPEINTURE 2026-12-21 : TOUS les murs de la maison en bleu soutenu 0x49688f (photo games room), texture enduit conservée
       trimGold = lam(0xc9a227, { emissive: 0x4a3200 }), woodDark = lam(0x6e4f2e),
       woodMid = lam(0x8a6844), white = lam(0xf4f1ea), fabricBlue = lam(0x2e4a6b),
       metal = lam(0xb9c0c7), black = lam(0x14161a), counterMat = lam(0xdcd2bd);
-  /* Bandeaux bas par pièce (générateurs de texture paramétrés par la longueur) */
-  var lowSalon = panelTexture('#6e4f2e', 'rgba(30,18,8,0.85)'),
-      lowBureau = panelTexture('#8a6844', 'rgba(40,24,10,0.85)'),
-      lowChambre = panelTexture('#7e93a8', 'rgba(28,38,50,0.85)'),
-      lowCuisine = function (len) { return tileTexture('#d9cdb4', '#c8b797', Math.max(2, Math.round(len / 1.05)), 1); },
+  /* Bandeaux bas (générateurs de texture paramétrés par la longueur) —
+     PASSE REPEINTURE 2026-12-21 : espace ouvert et chambre en panneaux
+     BLEU PROFOND, salon en LATTES DE BOIS verticales, bain inchangé
+     (carrelage aqua). Cimaises et plinthes BLANCHES partout. */
+  var lowBlue = panelTexture('#38557c', 'rgba(16,26,44,0.85)'),
+      lowSlat = function (len) { return verticalSlatTexture(Math.max(1, Math.round(len / 1.44)), 1); },
+      lowSalon = lowSlat,
+      lowBureau = lowBlue,
+      lowChambre = lowBlue,
+      lowCuisine = lowBlue,
       lowBain = function (len) { return tileTexture('#a8d4d8', '#eef6f4', Math.max(2, Math.round(len / 1.05)), 1); };
 
   /* ----- Sols par pièce : parquets et carrelages (règle déco de Naya) ----- */
   pfloor(26.4, 17.4, lam(0x8a7a5c), 0, 0, G, 0.004);                                                            // sous-couche (jours de porte)
-  pfloor(9.23, 16.7, new THREE.MeshLambertMaterial({ map: chevronTexture(3, 6) }), -8.24, 0, G);               // SALON : chevrons chêne clair
-  pfloor(8.26, 6.23, new THREE.MeshLambertMaterial({ map: parquetTexture(false, 3, 3) }), 0.75, -5.24, G);     // BUREAU : parquet clair
-  pfloor(8.26, 10.23, new THREE.MeshLambertMaterial({ map: tileTexture('#cfc4ae', '#bfb198', 5, 6) }), 0.75, 3.24, G); // CUISINE : carreaux chauds
-  pfloor(7.73, 6.23, new THREE.MeshLambertMaterial({ map: tileTexture('#a8d4d8', '#eef6f4', 5, 4) }), 8.99, -5.24, G); // BAIN : carreaux aqua/blanc
-  pfloor(7.73, 10.23, new THREE.MeshLambertMaterial({ map: parquetTexture(true, 3, 4) }), 8.99, 3.24, G);      // CHAMBRE : parquet foncé
+  pfloor(18.0, 17.0, new THREE.MeshLambertMaterial({ map: parquetTexture(false, 6, 6) }), -4, 0, G);           // ESPACE OUVERT : UN seul parquet clair continu sur x[-13 ; 5], z[-8,5 ; 8,5] (remplace les anciens sols salon/bureau/cuisine)
+  pfloor(7.73, 6.23, new THREE.MeshLambertMaterial({ map: tileTexture('#a8d4d8', '#eef6f4', 5, 4) }), 8.99, -5.24, G); // BAIN : carreaux aqua/blanc (conservés)
+  pfloor(7.73, 10.23, new THREE.MeshLambertMaterial({ map: parquetTexture(false, 3, 4) }), 8.99, 3.24, G);      // CHAMBRE : parquet clair aussi
 
   /* ----- Murs (segments alignés sur les colliders) ----- */
   function wall(x0, z0, x1, z1, mat) {
@@ -1829,34 +1904,34 @@ function buildHouseShell(sofaNode, bedNode) {
     parts.forEach(function (m) { registerFadeWall(m, HX(Math.min(x0, x1)), HZ(Math.min(z0, z1)), HX(Math.max(x0, x1)), HZ(Math.max(z0, z1)), 'maison'); });
   }
   // Mur sud (porte vitrée au centre, x[-1,15 ; 1,15])
-  wall(-13, 8.35, -3.62, 8.65, wallSalon); wains(-13, 8.35, -3.62, 8.65, 'N', lowSalon, woodDark);
+  wall(-13, 8.35, -3.62, 8.65, wallSalon); wains(-13, 8.35, -3.62, 8.65, 'N', lowSalon, white);
   wall(-3.38, 8.35, -1.15, 8.65, wallCuisine); wall(1.15, 8.35, 4.88, 8.65, wallCuisine);
   wains(-3.38, 8.35, -1.15, 8.65, 'N', lowCuisine, white); wains(1.15, 8.35, 4.88, 8.65, 'N', lowCuisine, white);
-  wall(5.12, 8.35, 13, 8.65, wallChambre); wains(5.12, 8.35, 13, 8.65, 'N', lowChambre, woodDark);
+  wall(5.12, 8.35, 13, 8.65, wallChambre); wains(5.12, 8.35, 13, 8.65, 'N', lowChambre, white);
   // Mur nord
-  wall(-13, -8.65, -3.62, -8.35, wallSalon); wains(-13, -8.65, -3.62, -8.35, 'S', lowSalon, woodDark);
-  wall(-3.38, -8.65, 4.88, -8.35, wallWarm); wains(-3.38, -8.65, 4.88, -8.35, 'S', lowBureau, woodDark);
+  wall(-13, -8.65, -3.62, -8.35, wallSalon); wains(-13, -8.65, -3.62, -8.35, 'S', lowSalon, white);
+  wall(-3.38, -8.65, 4.88, -8.35, wallWarm); wains(-3.38, -8.65, 4.88, -8.35, 'S', lowBureau, white);
   wall(5.12, -8.65, 13, -8.35, wallBain); wains(5.12, -8.65, 13, -8.35, 'S', lowBain, white);
   // Mur ouest (salon) et mur est (bain + chambre)
-  wall(-13.15, -8.5, -12.85, 8.5, wallSalon); wains(-13.15, -8.5, -12.85, 8.5, 'E', lowSalon, woodDark);
+  wall(-13.15, -8.5, -12.85, 8.5, wallSalon); wains(-13.15, -8.5, -12.85, 8.5, 'E', lowSalon, white);
   wall(12.85, -8.5, 13.15, -2.12, wallBain); wains(12.85, -8.5, 13.15, -2.12, 'W', lowBain, white);
-  wall(12.85, -1.88, 13.15, 8.5, wallChambre); wains(12.85, -1.88, 13.15, 8.5, 'W', lowChambre, woodDark);
-  // Cloison P1 (x = -3,5) salon | bureau+cuisine — portes z[-5,6 ; -4,0] et z[3,0 ; 4,6]
-  wall(-3.62, -8.5, -3.38, -5.6, wallWarm); wains(-3.62, -8.5, -3.38, -5.6, 'W', lowSalon, woodDark); wains(-3.62, -8.5, -3.38, -5.6, 'E', lowBureau, woodDark);
-  wall(-3.62, -4.0, -3.38, -2.12, wallWarm); wains(-3.62, -4.0, -3.38, -2.12, 'W', lowSalon, woodDark); wains(-3.62, -4.0, -3.38, -2.12, 'E', lowBureau, woodDark);
-  wall(-3.62, -1.88, -3.38, 3.0, wallWarm); wains(-3.62, -1.88, -3.38, 3.0, 'W', lowSalon, woodDark); wains(-3.62, -1.88, -3.38, 3.0, 'E', lowCuisine, white);
-  wall(-3.62, 4.6, -3.38, 8.5, wallWarm); wains(-3.62, 4.6, -3.38, 8.5, 'W', lowSalon, woodDark); wains(-3.62, 4.6, -3.38, 8.5, 'E', lowCuisine, white);
-  // Cloison P2 (z = -2) nord | sud — portes x[0,5 ; 2,1] et x[8,0 ; 9,6]
-  wall(-3.5, -2.12, 0.5, -1.88, wallCuisine); wains(-3.5, -2.12, 0.5, -1.88, 'N', lowBureau, woodDark); wains(-3.5, -2.12, 0.5, -1.88, 'S', lowCuisine, white);
-  wall(2.1, -2.12, 4.88, -1.88, wallCuisine); wains(2.1, -2.12, 4.88, -1.88, 'N', lowBureau, woodDark); wains(2.1, -2.12, 4.88, -1.88, 'S', lowCuisine, white);
-  wall(5.12, -2.12, 8.0, -1.88, wallCuisine); wains(5.12, -2.12, 8.0, -1.88, 'N', lowBain, white); wains(5.12, -2.12, 8.0, -1.88, 'S', lowChambre, woodDark);
-  wall(9.6, -2.12, 13, -1.88, wallCuisine); wains(9.6, -2.12, 13, -1.88, 'N', lowBain, white); wains(9.6, -2.12, 13, -1.88, 'S', lowChambre, woodDark);
-  // Cloison P3 (x = 5) bureau+cuisine | bain+chambre — portes z[-5,8 ; -4,2] et z[3,4 ; 5,0]
-  wall(4.88, -8.5, 5.12, -5.8, wallWarm); wains(4.88, -8.5, 5.12, -5.8, 'W', lowBureau, woodDark); wains(4.88, -8.5, 5.12, -5.8, 'E', lowBain, white);
-  wall(4.88, -4.2, 5.12, -2.12, wallWarm); wains(4.88, -4.2, 5.12, -2.12, 'W', lowBureau, woodDark); wains(4.88, -4.2, 5.12, -2.12, 'E', lowBain, white);
-  wall(4.88, -1.88, 5.12, 3.4, wallWarm); wains(4.88, -1.88, 5.12, 3.4, 'W', lowCuisine, white); wains(4.88, -1.88, 5.12, 3.4, 'E', lowChambre, woodDark);
-  wall(4.88, 5.0, 5.12, 8.5, wallWarm); wains(4.88, 5.0, 5.12, 8.5, 'W', lowCuisine, white); wains(4.88, 5.0, 5.12, 8.5, 'E', lowChambre, woodDark);
-  pbox(0.05, 2.9, 6.4, wallBlue, -12.82, 1.55, 0.5, G);                                   // accent bleu nuit derrière la TV (écho au studio)
+  wall(12.85, -1.88, 13.15, 8.5, wallChambre); wains(12.85, -1.88, 13.15, 8.5, 'W', lowChambre, white);
+  // (Cloison P1 SUPPRIMÉE : l'ouest est un seul espace ouvert.)
+  // Cloison P2 est (z = -2, x[5 ; 13]) PLEINE — l'ancien jour x[8,0 ; 9,6] est bouché : bain au nord, chambre au sud
+  wall(5.12, -2.12, 13, -1.88, wallCuisine); wains(5.12, -2.12, 13, -1.88, 'N', lowBain, white); wains(5.12, -2.12, 13, -1.88, 'S', lowChambre, white);
+  // Cloison P3 (x = 5) espace ouvert | bain+chambre — portes z[-5,8 ; -4,2] et z[3,4 ; 5,0]
+  wall(4.88, -8.5, 5.12, -5.8, wallWarm); wains(4.88, -8.5, 5.12, -5.8, 'W', lowBureau, white); wains(4.88, -8.5, 5.12, -5.8, 'E', lowBain, white);
+  wall(4.88, -4.2, 5.12, -2.12, wallWarm); wains(4.88, -4.2, 5.12, -2.12, 'W', lowBureau, white); wains(4.88, -4.2, 5.12, -2.12, 'E', lowBain, white);
+  wall(4.88, -1.88, 5.12, 3.4, wallWarm); wains(4.88, -1.88, 5.12, 3.4, 'W', lowCuisine, white); wains(4.88, -1.88, 5.12, 3.4, 'E', lowChambre, white);
+  wall(4.88, 5.0, 5.12, 8.5, wallWarm); wains(4.88, 5.0, 5.12, 8.5, 'W', lowCuisine, white); wains(4.88, 5.0, 5.12, 8.5, 'E', lowChambre, white);
+  pbox(0.05, 2.9, 6.1, wallBlue, -12.82, 1.55, 0.45, G);                                  // accent bleu nuit derrière la TV (écho au studio)
+  /* Accent LATTES DE BOIS verticales pleine hauteur sur le mur ouest
+     du salon (photo games room de Naya) : x = -12,96, z de 3,6 à 8,4 —
+     le TV (z ≈ 0,5) n'est pas couvert. Enregistré pour la transparence
+     d'occlusion avec le rectangle du mur ouest du salon : il s'efface
+     en même temps que lui. */
+  var slatPanel = pbox(0.03, 3.55, 4.8, new THREE.MeshLambertMaterial({ map: verticalSlatTexture(3, 2) }), -12.96, 1.775, 6.0, G);
+  registerFadeWall(slatPanel, HX(-13.15), HZ(-8.5), HX(-12.85), HZ(8.5), 'maison');
   /* Plafond relevé (3,55 m) + disques lumineux chauds + halos, poutres du salon */
   pbox(26.5, 0.15, 17.5, lam(0xf5efe2), 0, 3.67, 0, G);
   function addHalo(x, y, z, s) { var sp = haloSprite(s); sp.position.set(x, y, z); G.add(sp); }
@@ -1872,12 +1947,8 @@ function buildHouseShell(sofaNode, bedNode) {
   /* Montants dorés des ouvertures (finition) */
   function trimV(x, z) { pbox(0.1, 2.42, 0.1, trimGold, x, 1.21, z, G); }
   function trimL(x, z, alongZ, len) { if (alongZ) pbox(0.26, 0.12, len, trimGold, x, 2.48, z, G); else pbox(len, 0.12, 0.26, trimGold, x, 2.48, z, G); }
-  trimV(-3.5, -5.6); trimV(-3.5, -4.0); trimL(-3.5, -4.8, true, 1.72);
-  trimV(-3.5, 3.0); trimV(-3.5, 4.6); trimL(-3.5, 3.8, true, 1.72);
   trimV(5, -5.8); trimV(5, -4.2); trimL(5, -5.0, true, 1.72);
   trimV(5, 3.4); trimV(5, 5.0); trimL(5, 4.2, true, 1.72);
-  trimV(0.5, -2); trimV(2.1, -2); trimL(1.3, -2, false, 1.72);
-  trimV(8.0, -2); trimV(9.6, -2); trimL(8.8, -2, false, 1.72);
   trimV(-1.15, 8.5); trimV(1.15, 8.5); trimL(0, 8.5, false, 2.42);
   /* Portes vitrées coulissantes de l'entrée (proximité, comme avant) */
   var glassMat = new THREE.MeshLambertMaterial({ color: 0x9fd4e8, transparent: true, opacity: 0.42 });
@@ -1885,6 +1956,25 @@ function buildHouseShell(sofaNode, bedNode) {
   var gdR = pbox(1.12, 2.4, 0.06, glassMat, 0.57, 1.2, 8.5, G);
   slidingDoors.push({ node: gdL, axis: 'x', closed: gdL.position.x, open: gdL.position.x - 1.05, cx: HX(0), cz: HZ(8.5), radius: 2.3, t: 0, houseShell: true });
   slidingDoors.push({ node: gdR, axis: 'x', closed: gdR.position.x, open: gdR.position.x + 1.05, cx: HX(0), cz: HZ(8.5), radius: 2.3, t: 0, houseShell: true });
+  /* Portes des pièces fermées (règle de Naya : des portes à toutes les
+     pièces) : un battant OUVERT plaqué contre la cloison P3, côté
+     espace ouvert, à chacun des deux seuils restants — panneau
+     1,56 x 2,28 x 0,05 m ardoise 0x3a3f46, poignée dorée. Le battant
+     longe le mur DANS la pièce d'à côté du seuil : il n'obstrue pas
+     le passage (1,6 m libre) et ne change ni colliders ni grille.
+     (Plaqué à x = 4,85 : la face ouest de P3 est à 4,88.) */
+  var doorLeafMat = lam(0x3a3f46);
+  function doorLeaf(zc, handleZ) {
+    pbox(0.05, 2.28, 1.56, doorLeafMat, 4.85, 1.14, zc, G);
+    pbox(0.04, 0.04, 0.20, trimGold, 4.81, 1.05, handleZ, G);
+  }
+  doorLeaf(-6.62, -5.98);   // porte de la SALLE DE BAIN (seuil z[-5,8 ; -4,2], battant au nord du seuil)
+  doorLeaf(5.82, 5.18);     // porte de la CHAMBRE (seuil z[3,4 ; 5,0], battant au sud du seuil)
+  /* Écriteau SORTIE au-dessus de la porte d'entrée, côté intérieur
+     (dans le jour de la porte vitrée, au-dessus des battants coulissants) */
+  var exitSign = signMesh('SORTIE', 1.30, 0.32, '#1c1e22', true);
+  exitSign.position.set(0, 2.62, 8.38); exitSign.rotation.y = Math.PI;
+  G.add(exitSign);
   /* Fausses fenêtres lumineuses AVEC RIDEAUX (la coque est sous la ville :
      aucun vrai jour possible — des panneaux clairs encadrés donnent la
      lumière du jour sans jamais montrer le vide). */
@@ -1950,7 +2040,7 @@ function buildHouseShell(sofaNode, bedNode) {
   }
   wallFrame('disc', -7.5, 2.05, -8.31, 0, 0.94, 1.14);
   wallFrame('mic', -7.5, 2.05, 8.31, Math.PI, 0.94, 1.14);
-  wallFrame('eq', -3.31, 1.8, 6.4, Math.PI / 2, 1.1, 0.85);
+  wallFrame('eq', 4.83, 1.8, 6.4, -Math.PI / 2, 1.1, 0.85);   // DÉPLACÉ sur la face ouest de P3 (la cloison P1 qui le portait a été supprimée)
   wallFrame('disc', 12.81, 2.05, 2.9, -Math.PI / 2, 0.66, 0.86);
   wallFrame('eq', 12.81, 2.05, 3.9, -Math.PI / 2, 0.66, 0.86);
   wallFrame('mic', 12.81, 1.75, -5.2, -Math.PI / 2, 0.9, 0.72);
@@ -1985,11 +2075,9 @@ function buildHouseShell(sofaNode, bedNode) {
   var dBulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffe9b8 }));
   dBulb.position.set(-6.0, 2.36, 5.6); G.add(dBulb);
   addHalo(-6.0, 2.36, 5.6, 1.15);
-  // Affiche Shade Radio sur la cloison du salon
-  pbox(0.05, 1.05, 1.4, woodDark, -3.66, 1.75, 0.8, G);
-  var art = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.95), new THREE.MeshBasicMaterial({ map: artTexture() }));
-  art.position.set(-3.70, 1.75, 0.8); art.rotation.y = -Math.PI / 2;
-  G.add(art);
+  // (L'affiche Shade Radio qui pendait sur la cloison P1 du salon a été
+  // retirée avec la cloison ; celle du bureau est déplacée sur le mur
+  // nord de l'espace ouvert, voir plus bas — aucun élément flottant.)
   /* Canapé d'origine replacé (holder) ou repli procédural */
   function placeCloned(srcNode, cx, cz, ry, hMin, hMax, fallbackFn) {
     if (srcNode) {
@@ -2057,27 +2145,38 @@ function buildHouseShell(sofaNode, bedNode) {
     fr.position.set(f[0], 1.07, f[1]); G.add(fr);
   });
   pfloor(4.6, 1.0, lam(0x9a4a42), 0.75, 6.85, G, 0.018);                                   // tapis de passage devant les plans
-  var clockFace = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.04, 20), white); // horloge murale de la cuisine
-  clockFace.rotation.x = Math.PI / 2; clockFace.position.set(3.6, 2.2, -1.84); G.add(clockFace);
-  pbox(0.03, 0.17, 0.02, black, 3.6, 2.24, -1.81, G);
-  pbox(0.13, 0.03, 0.02, black, 3.65, 2.18, -1.81, G);
+  var clockFace = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.04, 20), white); // horloge murale de la cuisine — DÉPLACÉE sur le mur sud (elle était fixée à la partie ouest de P2, supprimée)
+  clockFace.rotation.x = Math.PI / 2; clockFace.position.set(3.6, 2.2, 8.31); G.add(clockFace);
+  pbox(0.03, 0.17, 0.02, black, 3.6, 2.24, 8.28, G);
+  pbox(0.13, 0.03, 0.02, black, 3.65, 2.18, 8.28, G);
 
-  /* ----- BUREAU ----- */
-  pbox(0.35, 2.2, 1.7, woodDark, 4.68, 1.1, -6.9, G);                                      // bibliothèque contre la cloison est
+  /* ----- BIBLIOTHÈQUE (conservée contre P3, dans l'espace ouvert) ----- */
+  pbox(0.35, 2.2, 1.7, woodDark, 4.68, 1.1, -6.9, G);                                      // bibliothèque contre la cloison P3
   var books = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.0), new THREE.MeshBasicMaterial({ map: booksTexture() }));
   books.position.set(4.49, 1.1, -6.9); books.rotation.y = -Math.PI / 2;
   G.add(books);
-  pbox(0.08, 0.24, 0.08, black, 1.25, 0.85, -7.98, G);                                    // pied du moniteur posé sur le bureau moderne
-  pbox(0.66, 0.42, 0.03, black, 1.25, 1.08, -7.97, G);                                    // moniteur (cadre)
-  var deskTex = makeLiveScreen('bureau'); deskTex.userData.screen.space = 'maison';
-  var deskScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.36), new THREE.MeshBasicMaterial({ map: deskTex }));
-  deskScreen.position.set(1.25, 1.08, -7.95);
-  G.add(deskScreen);
-  pfloor(4.6, 3.2, lam(0x66788e), 0.75, -4.7, G, 0.018);                                   // tapis du bureau
-  pbox(0.05, 1.05, 1.4, woodDark, -3.34, 1.75, -6.9, G);                                   // affiche Shade Radio côté bureau
+  pbox(1.4, 1.05, 0.05, woodDark, 0.75, 1.75, -8.32, G);                                   // affiche Shade Radio DÉPLACÉE sur le mur nord de l'espace ouvert (elle était sur la cloison P1, supprimée)
   var art2 = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.95), new THREE.MeshBasicMaterial({ map: artTexture() }));
-  art2.position.set(-3.30, 1.75, -6.9); art2.rotation.y = Math.PI / 2;
+  art2.position.set(0.75, 1.75, -8.29);
   G.add(art2);
+  // (Le bureau moderne, son moniteur vivant, sa chaise et son tapis ont
+  // quitté cette zone : ils forment le COIN STUDIO DE LA CHAMBRE, voir
+  // la section CHAMBRE. La zone libérée accueille la SALLE À MANGER.)
+
+  /* ----- SALLE À MANGER (centre-nord de l'espace ouvert, à la place
+     de l'ancien bureau) : table procédurale, tapis, suspension ----- */
+  pfloor(3.2, 2.4, new THREE.MeshLambertMaterial({ map: rugTexture() }), 0.75, -5.25, G, 0.018);   // tapis sous la table
+  pbox(2.0, 0.06, 1.0, woodMid, 0.75, 0.74, -5.25, G);                                              // plateau 2,0 x 1,0 m
+  [[-0.15, -5.65], [1.65, -5.65], [-0.15, -4.85], [1.65, -4.85]].forEach(function (lp) { pbox(0.08, 0.72, 0.08, woodDark, lp[0], 0.36, lp[1], G); });   // 4 pieds
+  [[0.05, -6.0, 0], [1.45, -6.0, 0], [0.05, -4.5, 1], [1.45, -4.5, 1]].forEach(function (cp) {        // 4 chaises autour (2 au nord face au sud, 2 au sud face au nord)
+    pbox(0.44, 0.05, 0.44, woodMid, cp[0], 0.45, cp[1], G);
+    pbox(0.44, 0.55, 0.05, woodMid, cp[0], 0.75, cp[1] + (cp[2] === 0 ? -0.22 : 0.22), G);
+  });
+  var dCone2 = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.24, 12), black);                       // suspension au-dessus de la table
+  dCone2.position.set(0.75, 2.52, -5.25); G.add(dCone2);
+  var dBulb2 = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffe9b8 }));
+  dBulb2.position.set(0.75, 2.36, -5.25); G.add(dBulb2);
+  addHalo(0.75, 2.36, -5.25, 1.15);
 
   /* ----- SALLE DE BAIN ----- */
   pbox(1.9, 0.62, 0.9, white, 7.0, 0.31, -7.9, G);                                         // baignoire
@@ -2112,9 +2211,9 @@ function buildHouseShell(sofaNode, bedNode) {
     pbox(0.5, 0.12, 0.6, white, 11.4, 0.62, 3.85, G);
     pbox(1.5, 0.08, 1.85, fabricBlue, 10.0, 0.58, 3.4, G);
   });
-  pbox(1.9, 2.3, 0.65, woodMid, 6.6, 1.15, -1.55, G);                                      // armoire
-  pbox(0.9, 2.1, 0.02, woodDark, 6.15, 1.1, -1.21, G);
-  pbox(0.9, 2.1, 0.02, woodDark, 7.05, 1.1, -1.21, G);
+  pbox(0.65, 2.3, 1.9, woodMid, 12.5, 1.15, 0.2, G);                                       // armoire DÉPLACÉE le long du mur est (le coin studio occupe le mur z = -2)
+  pbox(0.02, 2.1, 0.9, woodDark, 12.16, 1.1, -0.25, G);
+  pbox(0.02, 2.1, 0.9, woodDark, 12.16, 1.1, 0.65, G);
   pbox(0.5, 0.45, 0.5, woodDark, 12.5, 0.225, 2.15, G);                                    // tables de chevet
   pbox(0.5, 0.45, 0.5, woodDark, 12.5, 0.225, 4.65, G);
   var lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.18, 10), lam(0xf2b63c, { emissive: 0x6a4a00 }));
@@ -2123,6 +2222,44 @@ function buildHouseShell(sofaNode, bedNode) {
   pbox(0.3, 0.04, 0.22, lam(0xa33), 12.5, 0.475, 4.65, G);                                 // livres sur le chevet sud
   pbox(0.26, 0.035, 0.2, lam(0x37a), 12.5, 0.512, 4.65, G);
   pfloor(3.4, 4.4, lam(0x5a6b84), 8.7, 3.4, G, 0.02);                                       // tapis de chambre
+
+  /* ----- COIN STUDIO DE LA CHAMBRE (contre la cloison z = -2) -----
+     Ambiance home studio cosy (référence de Naya) : le bureau moderne
+     (GLB 'bureau', posé par applyAsset en (7,56 ; -0,70), chaise
+     intégrée en (8,06 ; -1,16)) reçoit ici son moniteur à écran vivant
+     — face au sud, vers la pièce —, le champ de panneaux acoustiques
+     hexagonaux noirs au mur au-dessus, et une petite console de
+     mixage décorative posée sur le bureau, à côté du moniteur. */
+  pbox(0.08, 0.24, 0.08, black, 8.06, 0.85, -1.52, G);                                     // pied du moniteur posé sur le bureau moderne
+  pbox(0.66, 0.42, 0.03, black, 8.06, 1.08, -1.51, G);                                     // moniteur (cadre)
+  var deskTex = makeLiveScreen('bureau'); deskTex.userData.screen.space = 'maison';
+  var deskScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.36), new THREE.MeshBasicMaterial({ map: deskTex }));
+  deskScreen.position.set(8.06, 1.08, -1.49);
+  G.add(deskScreen);
+  pfloor(4.6, 3.2, lam(0x66788e), 7.9, 0.2, G, 0.018);                                     // tapis du coin studio
+  (function () {                                                                            // panneaux acoustiques hexagonaux noirs (cylindres à 6 pans plats, rayon 0,26, épaisseur 0,04) sur le mur z = -2, environ x[6,2 ; 9,0], y[1,15 ; 2,65] — plaqués à z = -1,86 (face chambre de la cloison à -1,88)
+    var hexMats = [lam(0x17181a), lam(0x1e2023), lam(0x26282d)];
+    var dx = 0.47, dy = 0.42;
+    for (var row = 0; row < 4; row++) {
+      var y = 1.28 + row * dy;
+      var off = (row % 2) * dx / 2;
+      for (var x = 6.35 + off; x <= 8.95; x += dx) {
+        var hm = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.04, 6), hexMats[Math.abs((row * 7 + Math.round(x * 10)) % 3)]);
+        hm.rotation.x = Math.PI / 2;
+        hm.position.set(x, y, -1.86);
+        G.add(hm);
+      }
+    }
+  })();
+  (function () {                                                                            // petite console de mixage décorative sur le bureau (boîte fine + pastilles colorées)
+    pbox(0.52, 0.05, 0.30, lam(0x1c1e22), 7.35, 0.755, -1.30, G);
+    var dotCols = [0xc23b2e, 0x3377aa, 0x7ab648, 0xe0a51e];
+    for (var i = 0; i < 8; i++) {
+      var dot = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.012, 8), lam(dotCols[i % 4]));
+      dot.position.set(7.16 + i * 0.055, 0.786, -1.36 + (i % 2) * 0.12);
+      G.add(dot);
+    }
+  })();
 
   scene.add(G);
 }
@@ -2245,6 +2382,39 @@ function buildHouseExterior() {
 
 /* ---------- Déco du bloc studio : écrans vivants + hall doré (bloc C) ---------- */
 var studioDecoBuilt = false;
+/* ---------- PASSE STUDIO ROUGE / ANTHRACITE (2026-12-21) ----------
+   Référence de Naya : studio radio pro rouge et noir — ZÉRO bleu dans
+   le studio. Overrides par NOM de matériau glTF (facteurs linéaires,
+   appliqués via color.setRGB, le même espace que le chargeur glTF).
+   Le matériau texturé bleu des panneaux acoustiques d'origine est
+   PARTAGÉ avec d'autres pièces : on ne le teinte pas, on MASQUE le
+   nœud (remplacé par les panneaux procéduraux de buildStudioDeco) ;
+   idem pour le bras de micro d'origine, remplacé par le SM7B. */
+function applyStudioMaterials(sc) {
+  var COL = {
+    'Mur_BleuNuit': [0.055, 0.055, 0.062],          // anthracite
+    'Porte_BleuNuit': [0.36, 0.030, 0.034],         // rouge profond (le liseré or, matériau Or_ShadeRadio, est conservé)
+    'Sol_Studio': [0.058, 0.058, 0.064],            // charbon
+    'Sol_Regie': [0.20, 0.20, 0.21],                // gris neutre
+    'Sol_Hall': [0.15, 0.15, 0.16],                 // gris neutre
+    'Desk | satin black.005': [0.40, 0.035, 0.040]  // bureau du poste d'émission ROUGE comme la référence (clé vérifiée dans le GLB : matériau utilisé par Studio_PosteEmission seul)
+  };
+  sc.traverse(function (o) {
+    if (!o.isMesh) return;
+    var ms = Array.isArray(o.material) ? o.material : [o.material];
+    ms.forEach(function (mt) {
+      if (!mt) return;
+      var c = COL[mt.name];
+      if (c && mt.color) mt.color.setRGB(c[0], c[1], c[2]);
+      if (mt.name === 'Panneau_Lumineux' && mt.emissive) mt.emissive.setRGB(0.55, 0.58, 0.62);   // dalles lumineuses des plafonds (studio, régie, bureau)
+    });
+  });
+  var pa = findNode(sc, 'Studio_PanneauxAcoustiques');
+  if (pa) pa.visible = false;
+  var mb = findNode(sc, 'Studio_MicroBras');
+  if (mb) mb.visible = false;
+}
+
 function buildStudioDeco() {
   if (!scene || studioDecoBuilt) return;
   studioDecoBuilt = true;
@@ -2293,12 +2463,12 @@ function buildStudioDeco() {
      hanches (z = -14,62, profondeur -14,90..-14,34 : genoux à
      -14,14 et orteils à -13,97 restent DEVANT l'assise, avant la
      console à -13,85), dossier au NORD (z ≈ -14,86, derrière le dos).
-     Pied central + base disque, cuir bleu nuit et liseré doré (charte
-     Shade Radio). Son collider est ajouté dans buildColliders
+     Pied central + base disque, cuir anthracite (repeint en 2026-12-21,
+     passe rouge/anthracite) et liseré doré. Son collider est ajouté dans buildColliders
      (bande basse, hors masque haut caméra). */
   (function () {
     var chair = new THREE.Group();
-    var leather = new THREE.MeshLambertMaterial({ color: 0x1d2f47 });
+    var leather = new THREE.MeshLambertMaterial({ color: 0x232428 });   // PASSE ROUGE/ANTHRACITE 2026-12-21 : cuir anthracite (était bleu nuit 0x1d2f47 — zéro bleu dans le studio)
     var darkMetal = new THREE.MeshLambertMaterial({ color: 0x2a2e35 });
     var goldTrim = new THREE.MeshLambertMaterial({ color: 0xc9a227, emissive: 0x4a3200 });
     var seat = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.09, 0.56), leather);
@@ -2337,6 +2507,129 @@ function buildStudioDeco() {
   var strip = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 4.9), new THREE.MeshBasicMaterial({ color: 0xffdf9e }));
   strip.position.set(SX(8.4), STUDIO_FLOOR_RDC + 3.32, SZ(-3.6));
   G.add(strip);
+
+  /* ===== PASSE ROUGE/ANTHRACITE + SIGNALÉTIQUE + SM7B (2026-12-21) =====
+     Panneaux acoustiques procéduraux (les panneaux texturés bleus du
+     GLB sont masqués dans applyStudioMaterials). Plaquage pris sur les
+     FACES MESURÉES du GLB : Mur_Ouest_Etage face x = -13,85 ;
+     Cloison_Bureau face studio z = 11,00 ; Cloison_Regie face studio
+     z = -10,97 (vitre jusqu'à +2,45 au-dessus du sol de l'étage,
+     plafond à 3,10) ; Mur_Nord_Etage face régie z = -17,85. Boîtes de
+     0,05 d'épaisseur, MeshLambert, teinte variée de ±5 % par panneau. */
+  var FE = STUDIO_FLOOR_ETAGE;
+  var panRed = 0x9e1420, panAnt = 0x24262b;
+  function panMat(hex) {
+    var c = new THREE.Color(hex);
+    c.multiplyScalar(0.95 + Math.random() * 0.10);
+    return new THREE.MeshLambertMaterial({ color: c });
+  }
+  function panX(xC, yRel, zLoc, size, hex) {   // panneau plaqué sur un mur d'abscisse constante
+    var m = new THREE.Mesh(new THREE.BoxGeometry(0.05, size, size), panMat(hex));
+    m.position.set(SX(xC), FE + yRel, SZ(zLoc)); G.add(m); return m;
+  }
+  function panZ(zC, yRel, xLoc, size, hex) {   // panneau plaqué sur un mur de cote constante
+    var m = new THREE.Mesh(new THREE.BoxGeometry(size, size, 0.05), panMat(hex));
+    m.position.set(SX(xLoc), FE + yRel, SZ(zC)); G.add(m); return m;
+  }
+  function fieldX(xC, z0, z1, hex) {           // champ 0,92 x 0,92, pas 0,98, rangées y 0,30-1,22 et 1,28-2,20
+    var n = Math.floor((z1 - z0) / 0.98);
+    for (var i = 0; i < n; i++) { var zc = z0 + 0.46 + i * 0.98; panX(xC, 0.76, zc, 0.92, hex); panX(xC, 1.74, zc, 0.92, hex); }
+  }
+  function fieldZ(zC, x0, x1, hex, y1, y2) {
+    var n = Math.floor((x1 - x0) / 0.98);
+    for (var i = 0; i < n; i++) { var xc = x0 + 0.46 + i * 0.98; panZ(zC, y1, xc, 0.92, hex); panZ(zC, y2, xc, 0.92, hex); }
+  }
+  // Mur ouest du studio : RIEN sur z[-1,5 ; 1,5] (logo) ni z[4,0 ; 8,0] (les 6 disques d'or restent en place et visibles)
+  fieldX(-13.82, -10.9, -1.6, panAnt);
+  fieldX(-13.82, 1.6, 3.9, panRed);
+  fieldX(-13.82, 8.1, 10.9, panAnt);
+  // Mur sud du studio : grand champ ROUGE puis champ anthracite
+  fieldZ(10.97, -12.5, -2.0, panRed, 0.76, 1.74);
+  fieldZ(10.97, -1.8, 3.0, panAnt, 0.76, 1.74);
+  // Au-dessus de la vitre de régie (côté studio) : damier rouge/anthracite alterné, carrés de 0,55, y 2,52-3,07
+  (function () {
+    var x = -13.6, k = 0;
+    while (x + 0.55 <= 3.2 + 0.001) { panZ(-10.94, 2.795, x + 0.275, 0.55, (k % 2 === 0) ? panRed : panAnt); x += 0.61; k++; }
+  })();
+  // Régie, mur nord : champ ROUGE (rangées y 0,35-1,27 et 1,33-2,25), visible depuis le studio à travers la vitre
+  fieldZ(-17.82, -9.0, -2.0, panRed, 0.81, 1.79);
+
+  /* Écriteaux : fond anthracite, texte blanc gras, liseré doré (sauf
+     ON AIR : fond rouge, comme la référence). Les cotes de plaquage
+     suivent les faces mesurées du GLB (Cloison_Regie face -10,97 ->
+     enseigne à -10,94 ; Mur_Nord_Etage face -17,85 -> -17,82 ;
+     front ascenseur du palier x <= 6,60 -> SORTIE à 6,64). */
+  function sign(text, w, h, bg, gold, x, y, z, ry) {
+    var m = signMesh(text, w, h, bg, gold);
+    m.position.set(x, y, z); m.rotation.y = ry; G.add(m); return m;
+  }
+  sign('ON AIR', 1.30, 0.34, '#a5121d', false, SX(-5.5), FE + 2.80, SZ(-10.89), 0);          // côté studio, au-dessus de la vitre (devant le damier de panneaux)
+  sign('ON AIR', 1.30, 0.34, '#a5121d', false, SX(-5.5), FE + 2.62, SZ(-17.80), 0);          // côté régie, mur nord — visible à travers la vitre depuis le studio
+  sign('SORTIE', 1.50, 0.38, '#1c1e22', true, SX(13.80), STUDIO_FLOOR_RDC + 2.80, SZ(0), -Math.PI / 2);   // hall RDC, au-dessus des portes d'entrée, côté intérieur
+  sign('STUDIO', 1.30, 0.32, '#1c1e22', true, SX(3.74), FE + 2.80, SZ(-10.0), Math.PI / 2);   // palier étage, plaques des portes
+  sign('RÉGIE', 1.30, 0.32, '#1c1e22', true, SX(3.74), FE + 2.80, SZ(-14.6), Math.PI / 2);
+  sign('BUREAU', 1.30, 0.32, '#1c1e22', true, SX(3.74), FE + 2.80, SZ(16.7), Math.PI / 2);
+  sign('SORTIE', 1.50, 0.38, '#1c1e22', true, SX(6.64), FE + 2.80, SZ(0), Math.PI / 2);       // palier étage, au-dessus des portes de l'ascenseur
+
+  /* MICRO SHURE SM7B sur bras articulé (procédural) au poste
+     d'émission — remplace le MicroBras du GLB, masqué. Le joueur se
+     tient en (-6,7 ; 0), cap +X face au poste (voir l'action
+     'poste-emission') : le micro est devant sa bouche, à ~1,50 m
+     au-dessus du sol de l'étage. */
+  (function () {
+    var blackM = new THREE.MeshLambertMaterial({ color: 0x101114 });
+    var anthM = new THREE.MeshLambertMaterial({ color: 0x232428 });
+    function P(x, y, z) { return new THREE.Vector3(SX(x), FE + y, SZ(z)); }
+    function tube(a, b, r) {
+      var d = new THREE.Vector3().subVectors(b, a);
+      var len = d.length();
+      var c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), blackM);
+      c.position.copy(a).addScaledVector(d, 0.5);
+      c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
+      c.castShadow = true; G.add(c); return c;
+    }
+    function ball(p, r) { var s = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), blackM); s.position.copy(p); G.add(s); }
+    var clamp = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.16, 0.14), anthM);   // pince de bureau sur le bord ouest du poste
+    clamp.position.copy(P(-5.80, 1.02, -0.95)); G.add(clamp);
+    var a0 = P(-5.80, 1.06, -0.95), a1 = P(-5.86, 1.62, -0.80), a2 = P(-5.52, 1.52, -0.42);
+    tube(a0, a1, 0.021); tube(a1, a2, 0.021);
+    ball(a0, 0.035); ball(a1, 0.038); ball(a2, 0.034);
+    var mic = new THREE.Group();
+    mic.position.copy(a2);
+    var body = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.047, 0.19, 14), new THREE.MeshLambertMaterial({ color: 0x17181a }));
+    body.rotation.x = Math.PI / 2; body.position.z = -0.03; mic.add(body);                       // corps charbon
+    var ring = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.050, 0.018, 14), new THREE.MeshLambertMaterial({ color: 0xb9c0c7 }));
+    ring.rotation.x = Math.PI / 2; ring.position.z = 0.072; mic.add(ring);                       // fin anneau argenté
+    var foam = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.10, 14), new THREE.MeshLambertMaterial({ color: 0x1e1f22 }));
+    foam.rotation.x = Math.PI / 2; foam.position.z = 0.13; mic.add(foam);                        // bonnette mousse, côté joueur
+    G.add(mic);
+    mic.lookAt(SX(-6.55), FE + 1.52, SZ(0));   // orienté vers la bouche du joueur debout au poste (-6,7 ; 0)
+  })();
+}
+
+/* ---------- Signalétique du sas d'entrée de la tour (2026-12-21) ----------
+   Logo Shade Radio détouré de Naya (aucun cadre, aucun fond ajouté) et
+   écriteau ENTRÉE sur la face avant du sas, côté rue (+x). Appelée par
+   applyAsset('entree') et par son remplaçant. */
+var sasSignageBuilt = false;
+function buildSasSignage() {
+  if (!scene || sasSignageBuilt) return;
+  sasSignageBuilt = true;
+  var G = new THREE.Group();
+  scene.add(G);
+  var ent = signMesh('ENTRÉE', 1.70, 0.42, '#1c1e22', true);
+  ent.position.set(58.84, 3.42, 60.0); ent.rotation.y = Math.PI / 2;
+  G.add(ent);
+  var logoMat = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.05, side: THREE.DoubleSide });
+  var logo = new THREE.Mesh(new THREE.PlaneGeometry(2.40, 1.24), logoMat);
+  logo.position.set(58.84, 2.78, 60.0); logo.rotation.y = Math.PI / 2;
+  logo.visible = false;   // affiché seulement quand la texture du vrai logo est chargée (jamais de rectangle blanc)
+  G.add(logo);
+  var tl = new THREE.TextureLoader();
+  function onLogo(t) { t.encoding = THREE.sRGBEncoding; logoMat.map = t; logoMat.needsUpdate = true; logo.visible = true; }
+  tl.load('logo-shade-radio-alpha.png', onLogo, undefined, function () {
+    tl.load('assets/logo-shade-radio-alpha.png', onLogo, undefined, function () {});
+  });
 }
 
 /* ---------- Points clés (bloc D) — PASSE CORRECTIVE (2026-12-20) ----------
@@ -2414,6 +2707,24 @@ function applyFallback(key) {
       new THREE.MeshBasicMaterial({ color: 0xf2b63c, wireframe: true }));
     wire.position.set(SHELL_STUDIO_POS.x, SHELL_STUDIO_POS.y + 3.45 + STUDIO_LIFT, SHELL_STUDIO_POS.z);
     scene.add(wire);
+  } else if (key === 'entree') {
+    // Sas simplifié aux mêmes dimensions/emplacement que le GLB
+    // (colliders identiques, déjà posés dans buildCollidersAndSurfaces) :
+    // montants anthracite, parois latérales vitrées, panneaux fixes
+    // avant (passage central libre), dos ouvert côté tour, toit plat.
+    var eg = new THREE.Group();
+    var frameM = new THREE.MeshLambertMaterial({ color: 0x232528 });
+    var glassM = new THREE.MeshLambertMaterial({ color: 0x9fc8dc, transparent: true, opacity: 0.30, depthWrite: false });
+    function ebox(w, h, d, m, x, y, z) { var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; eg.add(b); return b; }
+    ebox(0.08, 3.62, 0.08, frameM, 55.90, 1.81, 56.63); ebox(0.08, 3.62, 0.08, frameM, 55.90, 1.81, 63.37);
+    ebox(0.08, 3.62, 0.08, frameM, 58.74, 1.81, 56.63); ebox(0.08, 3.62, 0.08, frameM, 58.74, 1.81, 63.37);
+    ebox(2.92, 3.20, 0.04, glassM, 57.32, 1.60, 56.63);                    // paroi latérale sud
+    ebox(2.92, 3.20, 0.04, glassM, 57.32, 1.60, 63.37);                    // paroi latérale nord
+    ebox(0.04, 3.20, 2.02, glassM, 58.74, 1.60, 57.62);                    // panneau fixe avant sud
+    ebox(0.04, 3.20, 2.02, glassM, 58.74, 1.60, 62.38);                    // panneau fixe avant nord
+    ebox(3.00, 0.10, 6.90, frameM, 57.32, 3.60, 60.0);                     // toit plat
+    scene.add(eg);
+    buildSasSignage();
   } else if (key === 'perso') {
     buildPlayer(null);
   } else if (key === 'sedan1') {
@@ -3568,7 +3879,7 @@ function timedPose(x, z, heading, clip, dur, onDone) {
 function defineInteractables() {
   SRT2.registerInteractable({
     id: 'bureau-maison', radius: 3.0,
-    pos: function () { return { x: HX(1.25), z: HZ(-7.63) }; },   // PASSE DÉCO + AGRANDISSEMENT : chaise du bureau moderne dans la pièce BUREAU de la maison agrandie (groupe en (0,75 ; -7,17), chaise centrée en (1,25 ; -7,63))
+    pos: function () { return { x: HX(8.06), z: HZ(-1.16) }; },   // PASSE RESTRUCTURATION 2026-12-21 : chaise du bureau moderne dans le COIN STUDIO DE LA CHAMBRE (groupe en (7,56 ; -0,70) contre la cloison z = -2, chaise intégrée centrée en (8,06 ; -1,16))
     available: function () { return S.mode === 'foot' && !S.lying && !S.sitting && !S.deskSit && player.position.y < SHELL_HOUSE_POS.y + 2; },
     label: function () { return cdLeft('bureau-maison') ? 'Bureau — repos ' + cdLeft('bureau-maison') + ' s' : 'Travailler au bureau'; },
     sub: function () { return '+10 $'; },
@@ -3581,11 +3892,11 @@ function defineInteractables() {
          même, et la pose finale est insensible au blocage). */
       if (S.deskSit) return;
       S.inputLocked = true; S.deskSit = true;
-      walkTo(HX(1.25), HZ(-6.02), 3.2).then(function () {   // devant le bureau, côté pièce
-        return walkTo(HX(1.25), HZ(-6.79), 3.2);            // puis glissement vers la chaise
+      walkTo(HX(8.06), HZ(0.45), 3.2).then(function () {   // devant le bureau, côté pièce (mêmes décalages relatifs à la chaise que l'ancien placement validé)
+        return walkTo(HX(8.06), HZ(-0.32), 3.2);            // puis glissement vers la chaise
       }).then(function () {
-        player.position.set(HX(1.25), HOUSE_FLOOR_RDC, HZ(-7.63));
-        playerHeading = Math.PI;   // face au mur nord et aux écrans du bureau en L
+        player.position.set(HX(8.06), HOUSE_FLOOR_RDC, HZ(-1.16));
+        playerHeading = Math.PI;   // face à la cloison z = -2 et aux écrans du bureau en L
         player.rotation.y = playerHeading;
         snapInteriorCamera(); // recadrage d'action : snap explicite
         playClip('type');
@@ -3594,7 +3905,7 @@ function defineInteractables() {
       }).then(function () {
         playClip('idle');
         S.deskSit = false;
-        player.position.set(HX(1.25), HOUSE_FLOOR_RDC, HZ(-5.76));   // recul devant le bureau : à 0,55 m du bord du DESK_RECT — le cercle du joueur (0,45 m) ne doit JAMAIS chevaucher le RECT après la pose exacte, sinon collideMove refuse tous ses pas et il reste coincé (le test de circleHitsRects se fait sur la position CIBLE de chaque sous-pas)
+        player.position.set(HX(8.06), HOUSE_FLOOR_RDC, HZ(0.71));   // recul devant le bureau : à 0,55 m du bord du DESK_RECT — le cercle du joueur (0,45 m) ne doit JAMAIS chevaucher le RECT après la pose exacte, sinon collideMove refuse tous ses pas et il reste coincé (le test de circleHitsRects se fait sur la position CIBLE de chaque sous-pas)
         /* PASSE CANAPÉ (chantier 3, « retour de caméra en douceur
            pour TOUTES les actions assises ») : plus de snap au retour
            du bureau — la caméra suit en lissage depuis sa position
