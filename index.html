@@ -255,7 +255,7 @@
            fond bleu nuit. L'écran titre n'apparaît qu'après la fin de la
            vidéo ou son passage manuel (bouton, clic, Échap/Entrée). -->
       <div id="screen-intro">
-        <video id="intro-video" src="intro.mp4?v=30" autoplay muted playsinline preload="auto"></video>
+        <video id="intro-video" src="intro.mp4?v=31" autoplay muted playsinline preload="auto"></video>
         <button class="intro-btn" id="btn-intro-sound">🔊 Son</button>
         <button class="intro-btn" id="btn-intro-skip">Passer l'intro ▸</button>
       </div>
@@ -712,7 +712,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '30';
+var ASSET_VERSION = '31';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -3093,9 +3093,9 @@ var extMats = null;
 function ensureExtTex() {
   if (extMats) return extMats;
   extMats = {
-    herbeDiff: houseTex('ext-herbe-diff.jpg', true, 1, 1, extSolid('#5d8a3c')),
-    herbeNor: houseTex('ext-herbe-nor.jpg', false, 1, 1, flatNorImg),
-    herbeArm: houseTex('ext-herbe-arm.jpg', false, 1, 1, midArmImg),
+    herbeDiff: houseTex('ext-herbe-naya-diff.jpg', true, 1, 1, extSolid('#63963a')), // ?v=31 : herbe fournie par Naya
+    herbeNor: houseTex('ext-herbe-naya-nor.jpg', false, 1, 1, flatNorImg),
+    herbeArm: houseTex('ext-herbe-naya-arm.jpg', false, 1, 1, midArmImg),
     asphDiff: houseTex('ext-asphalte-diff.jpg', true, 1, 1, extSolid('#4c4c4c')),
     asphNor: houseTex('ext-asphalte-nor.jpg', false, 1, 1, flatNorImg),
     asphArm: houseTex('ext-asphalte-arm.jpg', false, 1, 1, midArmImg),
