@@ -425,17 +425,23 @@ var INTERIORS = [
     door: { x0: TOWER.x + 14.8, z0: TOWER.z - 1.4, x1: TOWER.x + 17.8, z1: TOWER.z + 1.4 },
     anchor: { x: TOWER.x + 19.8, z: TOWER.z, h: -Math.PI / 2 },
     shell: SHELL_STUDIO_POS,
-    /* Arrivée hall CÔTÉ ENTRÉE, SUR L'AXE DU LOGO (passe post-?v=15,
-       mesures sur le GLB et la grille réels) : le logo du hall est un
-       plan en x local = 10,36, z de -5,8 à -1,4 (centre -3,6), fait
-       pour être vu depuis l'ENTRÉE (est, portes en x = 14). Spawn en
-       (11,4 ; -3,6), cap -π/2 = face au logo ; la caméra d'arrivée est
-       posée explicitement sur le même axe par frameHallArrival (point
-       libre le plus éloigné vers l'entrée, x ≈ 13,49). Historique :
-       (8,2 ; -1,1) était à l'ouest du logo, masqué par un pilier ;
-       (12,3 ; 0) cap -2,65 + snap générique plaçait la caméra en
-       diagonale, puis le suivi la rabattait de profil — logo croppé. */
-    spawn: { lx: 11.4, lz: -3.6, y: STUDIO_FLOOR_RDC, h: -Math.PI / 2 },
+    /* Arrivée hall CÔTÉ ENTRÉE, DÉCALÉE AU SUD DU LOGO (micro-passe
+       « HALL DÉCALÉ », mesures sur le GLB et la grille réels) : le
+       logo du hall est un plan en x local = 10,36, z de -5,8 à -1,4
+       (centre -3,6 ; 4,40 m de large), fait pour être vu depuis
+       l'ENTRÉE (est, portes en x = 14). Spawn en (11,15 ; -0,81) :
+       juste au sud du bord du logo, hors du rectangle de sortie
+       (lx < 13,1), à 0,86 m du pilastre doré sud, chemin grille libre
+       vers l'ascenseur (20 cellules) ; cap -2,8657 = face au centre
+       du logo. La caméra d'arrivée reste SUR L'AXE (z = -3,6), posée
+       par frameHallArrival (point libre le plus éloigné vers
+       l'entrée, x ≈ 13,54) avec cadrage gelé (hallFrame) : le logo
+       entier et le slogan entier sont visibles dès la première
+       image, le personnage debout À CÔTÉ du logo. Historique :
+       (8,2 ; -1,1) masqué par un pilier ; (11,4 ; -3,6) sur l'axe
+       (passe post-?v=15) : logo entier mais centre masqué par le
+       personnage — vérification réelle ?v=16. */
+    spawn: { lx: 11.15, lz: -0.81, y: STUDIO_FLOOR_RDC, h: -2.8657 },
     exit: { lx0: 13.1, lz0: -1.7, lx1: 14.7, lz1: 1.7 },
     camDist: 2.9
   }
@@ -1188,6 +1194,30 @@ function applyAsset(key, gltf) {
         ms.forEach(function (mt) { if (mt && typeof mt.metalness === 'number') mt.metalness = 0.25; });
       });
     });
+    /* REFONTE CAMÉRA + LOGO DE L'ÉTAGE (2026-12-21, demande de Naya) :
+       le logo du PREMIER ÉTAGE — Logo_Studio, plan détouré mesuré dans
+       le GLB à 4,90 x 2,52 m, centre local (-13,83 ; 0) sur le mur ouest
+       du studio, à 1,55 m au-dessus du sol de l'étage (côté du bloc où
+       l'on arrive par les ascenseurs) — est « vraiment trop grand » :
+       réduit à 45 % (soit ~2,20 x 1,13 m), CENTRE INCHANGÉ (même mur,
+       même hauteur, même orientation). Le nœud GLB porte une
+       translation et sa géométrie est décalée par rapport à son
+       origine : on mesure la boîte monde, on met le nœud à l'échelle,
+       puis on translate le nœud de l'écart de centre (le groupe studio
+       n'a qu'une translation : l'écart monde vaut l'écart local). Le
+       logo du HALL (Logo_Hall, rez-de-chaussée) n'est PAS touché. */
+    (function () {
+      var lg = findNode(sc, 'Logo_Studio');
+      if (!lg) return;
+      sc.updateMatrixWorld(true);
+      var c0 = new THREE.Box3().setFromObject(lg).getCenter(new THREE.Vector3());
+      lg.scale.multiplyScalar(0.45);
+      lg.updateMatrixWorld(true);
+      var c1 = new THREE.Box3().setFromObject(lg).getCenter(new THREE.Vector3());
+      lg.position.x += c0.x - c1.x;
+      lg.position.y += c0.y - c1.y;
+      lg.position.z += c0.z - c1.z;
+    })();
     // Portes coulissantes automatiques (proximité)
     function sDoor(name, axis, delta, cx, cz, radius) {
       var nd = studioNodes[name];
@@ -2105,6 +2135,33 @@ function updatePlayer(dt) {
 var camYaw = PLAYER_START.h;
 var ZOOMS = [{ d: 6.5, h: 3.1 }, { d: 10.5, h: 4.6 }, { d: 16, h: 7.2 }];
 var camPos = null;
+/* ---------- REFONTE CAMÉRA (2026-12-21, validée par Naya) ----------
+   Le suivi passe au système standard des jeux à la 3e personne :
+   - ORBITE libre à la souris (glisser sur le canvas : yaw 360°, pitch
+     borné [-0,10 ; 0,95] rad) indépendante de la direction du
+     personnage ; sans input récent (> 2,5 s) et en mouvement, le cap
+     caméra se RÉALIGNE en douceur derrière le personnage (λ = 1,6/s) ;
+     pendant les virages, le cap caméra suit les ROTATIONS du
+     personnage par delta (l'écart d'orbite est conservé, pas résorbé).
+   - SPRING ARM : la caméra est au bout d'un bras de longueur distCur,
+     raccourci le long de l'axe pivot -> visée quand le décor bloque
+     (visée 3D sightClear3D en intérieur, extCamBlocked en extérieur),
+     rallongé en douceur quand la voie se libère. L'ancien éventail de
+     clampCameraToGrid et la séparation minimale à éventail — qui
+     plaçaient la caméra de PROFIL au lever du canapé — sont RETIRÉS du
+     chemin de suivi ; la transparence des murs reste le filet de
+     sécurité quand le bras est au plus court.
+   - DAMPING : position lissée (le lerp existant) + longueur de bras
+     amortie + pitch amorti — aucun snap en suivi libre.
+   - OVER-THE-SHOULDER discret (0,35 m) en suivi libre uniquement. */
+var camTime = 0;   // horloge caméra (secondes, avancée par updateCamera)
+var ORBIT = {
+  pitch: 0, pitchT: 0,          // inclinaison courante / visée (rad, + = caméra plus haute)
+  lastInput: -1e9,              // camTime du dernier input d'orbite
+  dragId: null, lx: 0, ly: 0,   // glisser en cours
+  distCur: 0,                   // longueur courante du spring arm (0 = à initialiser)
+  prevHead: PLAYER_START.h      // cap suivi à la frame précédente (suivi par delta)
+};
 /* ---------- Caméra intérieure contenue par les grilles des coques ----------
    Les grilles intérieures (0,25 m) décrivent l'espace RÉELLEMENT libre des
    pièces des COQUES (murs et mobilier rasterisés depuis les GLB) : la
@@ -2167,7 +2224,16 @@ function farthestFreeOnSegment(gi, x0, z0, x1, z1, eroded) {
   }
   return last;
 }
-/* Contraint la position visée de la caméra à l'espace libre réel :
+/* [RETIRÉ DU SUIVI — REFONTE CAMÉRA 2026-12-21] clampCameraToGrid
+   n'est PLUS appelée par updateCamera : son « cadrage garanti » en
+   éventail déportait la caméra sur un flanc (profils imposés au lever
+   du canapé et dans le hall). Le suivi passe désormais par le SPRING
+   ARM (visée 3D sightClear3D le long du seul axe pivot -> visée) +
+   garde-segment + transparence des murs. La fonction est conservée
+   pour mémoire ; ses helpers (farthestFreeOnSegment,
+   nearestErodedFree, sightClear3D) restent utilisés par les snaps
+   d'arrivée et le spring arm.
+   Contraint la position visée de la caméra à l'espace libre réel :
    XZ ramené à la cellule libre érodée la plus proche, hauteur dans la
    bande de l'étage, puis point libre le plus éloigné sur personnage->caméra. */
 function clampCameraToGrid(gi, tx, tz, desired, wantDist) {
@@ -2351,6 +2417,7 @@ var CAM_IN_MIN_SEP = 3.4;   // séparation minimale permanente en intérieur (m�
 var camSnapFresh = false;   // vrai pendant la frame qui suit un snap (lissage suspendu)
 var camLastZone = 'out';    // filet de sécurité : snap sur toute transition extérieur -> intérieur
 var hallAnchor = null;      // PASSE POST-?v=15 : point d'arrivée dans le hall (révélation FOV du logo, voir updateCamera)
+var hallFrame = null;       // MICRO-PASSE « HALL DÉCALÉ » : cadrage d'arrivée gelé du hall { camPos, look } posé par frameHallArrival (voir updateCamera)
 /* ---------- PASSE CORRECTIVE N°3 (2026-12-20) : anti-occlusion du snap ----------
    Constat réel n°3 : un point caméra « libre » sur la grille ne garantit
    PAS une vue dégagée — à ?goto=maison, la caméra retenue voyait le
@@ -2505,22 +2572,30 @@ function snapInteriorCamera(preferOverride) {
    le snap générique plaçait la caméra en diagonale (éventail de
    directions), puis le suivi la rabattait de profil : logo croppé à
    l'arrivée dans les fenêtres étroites, et à TOUS les formats après
-   quelques secondes de suivi (reproduit en simulation). Ici, le
-   personnage arrive sur l'axe du logo (z local -3,6 ; spawn du registre
-   et ?goto alignés en (11,4 ; -3,6), cap -π/2 = face au logo) et la
-   caméra est posée EXPLICITEMENT sur le même axe, au point libre le
-   plus éloigné vers l'entrée (mesuré sur la grille réelle : x ≈ 13,49,
-   la façade d'entrée rasterisée bloque au-delà) — soit ~3,13 m devant
-   le plan du logo (x = 10,36), la plus grande distance utile que la
-   pièce permette, à +1,70 m de haut. Le suivi conserve ensuite ce point
-   (conservation d'axe de clampCameraToGrid, branche hall) et la
-   révélation FOV fait tenir le logo entier même en fenêtre carrée. */
+   quelques secondes de suivi (reproduit en simulation). Depuis la
+   micro-passe « HALL DÉCALÉ », le personnage n'arrive PLUS sur l'axe :
+   en ?v=16, le logo tenait enfin en entier mais le personnage, debout
+   sur l'axe juste devant, en masquait le centre (le E de « SHADE »,
+   le milieu du slogan). Le spawn est donc décalé AU SUD du logo, en
+   (11,15 ; -0,81) — le logo mesure 4,40 m de large (z -5,8..-1,4),
+   « à côté » impose ~2,8 m hors axe — cap -2,8657 = face au centre du
+   logo ; la caméra, elle, reste posée EXPLICITEMENT sur l'axe, au
+   point libre le plus éloigné vers l'entrée (mesuré sur la grille
+   réelle : x ≈ 13,54, la façade d'entrée rasterisée bloque au-delà)
+   — soit 3,18 m devant le plan du logo (x = 10,36), à +1,70 m de
+   haut, avec un point visé pivoté de +4,5° vers le joueur et un
+   cadrage GELÉ tant qu'il ne bouge pas (hallFrame, voir updateCamera) :
+   logo et slogan entiers, personnage à côté, en 16:9 comme en 4:3. */
 function frameHallArrival() {
   if (!player) return;
-  var pz = player.position.z;
-  var far = farthestFreeOnSegment(2, player.position.x, pz, SX(13.9), pz, false);
-  var cx = far.dist >= 1.2 ? far.x : player.position.x + 2.0;
-  camPos = new THREE.Vector3(cx, STUDIO_FLOOR_RDC + 1.7, pz);
+  /* MICRO-PASSE « HALL DÉCALÉ » : la caméra reste SUR L'AXE DU LOGO
+     (z local -3,6), au point libre le plus éloigné vers l'entrée —
+     segment cherché LE LONG DE L'AXE, et non le long du z du joueur :
+     le spawn est désormais DÉCALÉ au sud du logo (11,15 ; -0,81). */
+  var az = SZ(-3.6);
+  var far = farthestFreeOnSegment(2, SX(11.4), az, SX(13.9), az, false);
+  var cx = far.dist >= 1.2 ? far.x : SX(11.4) + 2.0;
+  camPos = new THREE.Vector3(cx, STUDIO_FLOOR_RDC + 1.7, az);
   camYaw = -Math.PI / 2;
   camSnapFresh = true;
   /* Sans ceci, le filet de sécurité d'updateCamera (« snap sur toute
@@ -2532,6 +2607,27 @@ function frameHallArrival() {
      d'updateCamera ne la verrait pas (la zone est déjà « hall »). */
   camLastZone = 'hall';
   hallAnchor = { x: player.position.x, z: player.position.z };
+  /* Cadrage GELÉ de l'arrivée (consommé par updateCamera tant que le
+     personnage reste sur l'ancre) : point visé = le point où l'ancien
+     regard d'axe (caméra -> buste de l'ancien spawn (11,4 ; -3,6) à
+     +1,35 m) atteint le plan du logo (x = 10,36), pivoté de +4,5°
+     autour de la caméra vers le côté du joueur décalé. Preuve par
+     projection sur la grille réelle (harnais, FOV 68) : logo entier
+     et slogan entier en 16:9 [-0,52..0,73] comme en 4:3
+     [-0,69..0,97], AUCUN recouvrement par le personnage (écart
+     minimal 0,047 NDC en 16:9 avec une boîte silhouette de 0,80 m de
+     large ; l'ancien spawn sur l'axe recouvrait le centre du logo et
+     du slogan aux deux formats — bug ?v=16 reproduit au harnais). */
+  var camLx = cx - 400; // SX inverse : SX(x) = x + 400
+  var tA = (camLx - 10.36) / (camLx - 11.4);
+  var lookBase = new THREE.Vector3(SX(10.36), STUDIO_FLOOR_RDC + 1.7 + tA * (1.35 - 1.7), az);
+  var lvx = lookBase.x - cx, lvz = lookBase.z - az;
+  var pa = 4.5 * Math.PI / 180;
+  var look = new THREE.Vector3(
+    cx + lvx * Math.cos(pa) + lvz * Math.sin(pa),
+    lookBase.y,
+    az + (-lvx * Math.sin(pa) + lvz * Math.cos(pa)));
+  hallFrame = { camPos: camPos.clone(), look: look };
 }
 function playerZone() {
   if (!player) return 'out';
@@ -2643,6 +2739,7 @@ function extCamBlocked(x, z, y) {
 }
 function updateCamera(dt) {
   if (!camera || !player) return;
+  camTime += dt;
   var inCar = S.mode === 'car' && sedan;
   var target = inCar ? sedan.group.position : player.position;
   /* VERSION CONSOLIDÉE (B4) : pendant l'assise canapé, le cap suivi par
@@ -2650,12 +2747,45 @@ function updateCamera(dt) {
      face au personnage assis, du côté ouvert du canapé, au lieu de se
      retrouver derrière le dossier en suivant son cap. */
   var head = inCar ? sedan.heading : (S.actionCamYaw !== null && S.actionCamYaw !== undefined ? S.actionCamYaw : playerHeading);
-  camYaw = angleLerp(camYaw, head, 1 - Math.exp(-6.0 * dt));   // PASSE N°3 : suivi plus réactif (4,2 -> 6,0) — la caméra « ne suivait pas assez » en marchant
+  var actionCam = S.actionCamYaw !== null && S.actionCamYaw !== undefined;
+  /* REFONTE CAMÉRA — gestion du cap :
+     - cadrage scripté (actionCam) ou conduite : cap imposé/suivi
+       amorti comme avant (λ = 6/s), pitch ramené à 0 ; en conduite,
+       un input d'orbite récent suspend le suivi le temps du glisser ;
+     - à pied en suivi libre : le cap caméra suit les ROTATIONS du
+       personnage PAR DELTA (camYaw += Δcap) — l'écart d'orbite choisi
+       à la souris est conservé pendant les virages — puis, sans input
+       d'orbite depuis plus de 2,5 s et personnage en mouvement,
+       RÉALIGNEMENT DOUX derrière lui (λ = 1,6/s, élastique). */
+  if (actionCam || inCar) {
+    if (!(inCar && !actionCam && camTime - ORBIT.lastInput < 2.5)) {
+      camYaw = angleLerp(camYaw, head, 1 - Math.exp(-6.0 * dt));
+    }
+    ORBIT.pitchT = 0;
+  } else {
+    var headDelta = head - ORBIT.prevHead;
+    if (headDelta > Math.PI) headDelta -= Math.PI * 2;
+    if (headDelta < -Math.PI) headDelta += Math.PI * 2;
+    if (isFinite(headDelta)) camYaw += headDelta;
+    var speedNow = Math.hypot(moveVel.x, moveVel.z);
+    if (camTime - ORBIT.lastInput > 2.5 && (speedNow > 0.3 || walkTarget)) {
+      camYaw = angleLerp(camYaw, head, 1 - Math.exp(-1.6 * dt));
+    }
+  }
+  ORBIT.prevHead = head;
+  ORBIT.pitch = dampTo(ORBIT.pitch, ORBIT.pitchT, 12, dt);
+  /* Un placement scripté (snap d'arrivée, frameHallArrival, lever du
+     canapé…) vient d'écraser camPos/camYaw : resynchroniser l'orbite
+     dessus pour que le suivi reparte de CE cadrage, sans à-coup. */
+  if (camSnapFresh && camPos) {
+    ORBIT.pitch = 0; ORBIT.pitchT = 0;
+    ORBIT.distCur = Math.hypot(camPos.x - target.x, camPos.z - target.z);
+  }
   var zone = inCar ? 'out' : playerZone();
   var indoor = zone !== 'out';
   var z = ZOOMS[S.zoom];
   var dist = indoor ? indoorCamDist() : z.d;
-  if (indoor && S.actionCamYaw !== null && S.actionCamYaw !== undefined) dist = Math.min(dist, 3.1);   // caméra d'action : distance contenue (la pièce du canapé borne la profondeur utile)
+  if (indoor && actionCam) dist = Math.min(dist, 3.1);   // caméra d'action : distance contenue (la pièce du canapé borne la profondeur utile)
   /* Cadrage intérieur corrigé : caméra à +1,50 m regardant le buste
      (+1,35 m) — visée quasi horizontale. À 2,6 m, les pieds sont à
      ~24° sous l'axe et le haut de la tête à ~15° au-dessus : le
@@ -2664,7 +2794,11 @@ function updateCamera(dt) {
   var hh = indoor ? 1.5 : z.h;
   var fx = Math.sin(camYaw), fz = Math.cos(camYaw);
   var ty = target.y + (inCar ? 1.1 : (indoor ? 1.35 : 1.65));
-  var desired = new THREE.Vector3(target.x - fx * dist, target.y + hh, target.z - fz * dist);
+  /* REFONTE CAMÉRA : le pitch d'orbite relève/abaisse la caméra autour
+     du pivot (à pitch 0, le cadrage est EXACTEMENT l'ancien : distance
+     horizontale dist, hauteur hh). */
+  var cp = Math.cos(ORBIT.pitch), sp = Math.sin(ORBIT.pitch);
+  var desired = new THREE.Vector3(target.x - fx * cp * dist, target.y + hh + sp * dist, target.z - fz * cp * dist);
   if (!indoor && desired.y < 0.55) desired.y = 0.55;
   // En intérieur, la caméra reste DANS la pièce de la coque : pré-contrainte
   // par la boîte de la coque, puis contrainte FINE par sa grille intérieure.
@@ -2685,8 +2819,51 @@ function updateCamera(dt) {
      l'action (point libre choisi par l'interactable) ; les corrections
      par grille — qui traverseraient le canapé et ramèneraient la
      caméra derrière le dossier — sont suspendues le temps de l'assise. */
-  var actionCam = S.actionCamYaw !== null && S.actionCamYaw !== undefined;
-  if (camGi >= 0 && !actionCam) clampCameraToGrid(camGi, target.x, target.z, desired, dist);
+  /* REFONTE CAMÉRA — SPRING ARM (remplace clampCameraToGrid et son
+     éventail, retirés du suivi) : la longueur libre est mesurée le
+     long du segment pivot (buste) -> point visé, SUR LE MÊME AXE —
+     jamais de déport latéral, donc plus aucun « profil imposé ».
+     En intérieur, le test est la visée 3D (sightClear3D) : un meuble
+     bas sous la ligne de visée (dossier du canapé) ne raccourcit pas
+     le bras, un vrai mur le raccourcit par pas de 7 % jusqu'à la
+     première position dégagée. En extérieur, échantillonnage
+     extCamBlocked (hauteur prise en compte). Le bras se raccourcit
+     vite (linéaire 16 m/s, le garde-segment ci-dessous reste le
+     garde-fou absolu) et se rallonge en douceur (λ = 3/s). Pendant
+     les cadrages scriptés et la conduite, pas de bras : la visée est
+     utilisée telle quelle, et distCur est réinitialisé pour que la
+     reprise du suivi reparte de la longueur libre mesurée. */
+  if (!actionCam && !inCar) {
+    var pvx = target.x, pvy = ty, pvz = target.z;
+    var bsx = desired.x - pvx, bsy = desired.y - pvy, bsz = desired.z - pvz;
+    var segLen = Math.hypot(bsx, bsy, bsz);
+    if (segLen > 0.01) {
+      var freeT = 1;
+      if (camGi >= 0) {
+        if (!sightClear3D(camGi, desired.x, desired.y, desired.z, target.x, target.z)) {
+          freeT = 0.18;
+          for (var bt1 = 0.93; bt1 >= 0.22; bt1 -= 0.07) {
+            if (sightClear3D(camGi, pvx + bsx * bt1, pvy + bsy * bt1, pvz + bsz * bt1, target.x, target.z)) { freeT = bt1; break; }
+          }
+        }
+      } else {
+        var bSteps = Math.max(2, Math.ceil(segLen / 0.2));
+        for (var bi = 1; bi <= bSteps; bi++) {
+          var bt2 = bi / bSteps;
+          if (bt2 * segLen < 0.55) continue;   // le premier demi-mètre (meuble du spawn) ne compte pas
+          if (extCamBlocked(pvx + bsx * bt2, pvy + bsy * bt2, pvz + bsz * bt2)) { freeT = (bi - 1) / bSteps; break; }
+        }
+      }
+      var boomLen = Math.max(0.55, freeT * segLen);
+      if (ORBIT.distCur <= 0) ORBIT.distCur = boomLen;
+      else if (boomLen < ORBIT.distCur) ORBIT.distCur = Math.max(boomLen, ORBIT.distCur - 16 * dt);
+      else ORBIT.distCur = dampTo(ORBIT.distCur, boomLen, 3.0, dt);
+      var bk = clamp(ORBIT.distCur / segLen, 0, 1);
+      desired.set(pvx + bsx * bk, pvy + bsy * bk, pvz + bsz * bk);
+    }
+  } else {
+    ORBIT.distCur = 0;
+  }
   /* Filet structurel : toute transition extérieur -> intérieur non
      couverte par un hook d'arrivée déclenche quand même le snap. */
   if (indoor && camLastZone === 'out' && S.started) snapInteriorCamera();
@@ -2701,7 +2878,7 @@ function updateCamera(dt) {
      entier tient à tous les formats. Dès le premier pas (> 0,4 m) ou
      la sortie du hall, le champ revient à 58° en fondu (~10°/s). */
   if (zone === 'hall' && camLastZone !== 'hall') hallAnchor = { x: target.x, z: target.z };
-  if (zone !== 'hall') hallAnchor = null;
+  if (zone !== 'hall') { hallAnchor = null; hallFrame = null; }
   var wantFov = (zone === 'hall' && hallAnchor && Math.hypot(target.x - hallAnchor.x, target.z - hallAnchor.z) < 0.4) ? 68 : 58;
   if (typeof camera.fov === 'number') {
     var fovStep = clamp(wantFov - camera.fov, -dt * 45, dt * 45);
@@ -2733,31 +2910,29 @@ function updateCamera(dt) {
         else camPos.copy(desired);
       }
     }
-    /* SÉPARATION MINIMALE PERMANENTE (intérieur) : la caméra ne peut
-       JAMAIS rester collée au personnage, quelle que soit la cause
-       (état hérité, lissage, garde-fou ci-dessus…). Si la distance XZ
-       passe sous le minimum, on recule la caméra le long de l'axe
-       personnage -> caméra jusqu'au minimum ou jusqu'au mur ; si l'axe
-       est scellé et la caméra quasi dans la tête (< 1,2 m), l'éventail
-       complet cherche la direction libre la plus proche de l'axe. */
-    var sdx = camPos.x - target.x, sdz = camPos.z - target.z;
-    var sd = Math.hypot(sdx, sdz);
-    var minSep = Math.min(CAM_IN_MIN_SEP, dist);
-    if (sd < minSep) {
-      var ux = sd > 0.01 ? sdx / sd : -Math.sin(camYaw);
-      var uz = sd > 0.01 ? sdz / sd : -Math.cos(camYaw);
-      var orgPt = nearestErodedFree(camGi, target.x, target.z);
-      var gox = target.x, goz = target.z;
-      if (orgPt && !igridErodedFreeAt(camGi, target.x, target.z)) { gox = orgPt.x; goz = orgPt.z; }
-      var pf = farthestFreeOnSegment(camGi, gox, goz, gox + ux * minSep, goz + uz * minSep, false);
-      var pfd = Math.hypot(pf.x - target.x, pf.z - target.z);
-      if (pf.dist >= 0.3 && pfd > sd) { camPos.x = pf.x; camPos.z = pf.z; sd = pfd; }
-      if (sd < 1.2) {
-        var spot2 = findInteriorCamSpot(camGi, target.x, target.z, minSep, Math.atan2(camPos.x - target.x, camPos.z - target.z));
-        if (spot2 && spot2.d > sd) { camPos.x = spot2.x; camPos.z = spot2.z; }
-      }
-    }
+    /* REFONTE CAMÉRA : l'ancienne « séparation minimale permanente »
+       (recul le long de l'axe + ÉVENTAIL findInteriorCamSpot sous
+       1,2 m) est RETIRÉE : son éventail était la deuxième source des
+       cadrages de profil imposés. La distance caméra-personnage est
+       désormais celle du SPRING ARM (≥ 0,55 m, sur l'axe) ; quand le
+       bras est au plus court derrière un meuble ou une cloison, la
+       transparence des murs (updateWallFade) dégage la vue — c'est le
+       filet de sécurité prévu pour ce cas. */
   }
+  /* MICRO-PASSE « HALL DÉCALÉ » — CADRAGE D'ARRIVÉE GELÉ : tant que
+     le personnage reste sur son point d'arrivée décalé (rayon de
+     l'ancre : 0,4 m, le même que la révélation FOV), la caméra et le
+     point visé posés par frameHallArrival sont conservés TELS QUELS :
+     sans ce gel, le suivi recadrerait sur le buste du joueur décalé
+     et le logo ressortirait du champ (c'était le mécanisme du
+     rognage post-?v=15). Dès le premier pas, le gel cesse et le
+     suivi reprend depuis ce cadrage sans saut : camYaw est maintenu
+     à -π/2 pendant le gel et ORBIT.prevHead est synchronisé chaque
+     frame par le mécanisme de delta ci-dessus. Le gel ne s'applique
+     QU'AUX arrivées par la porte et ?goto=hall (seules à poser
+     hallFrame) — jamais à la descente d'ascenseur. */
+  var hallFreeze = !!(hallFrame && zone === 'hall' && hallAnchor && Math.hypot(target.x - hallAnchor.x, target.z - hallAnchor.z) < 0.4);
+  if (hallFreeze) { camPos.copy(hallFrame.camPos); camYaw = -Math.PI / 2; }
   /* PASSE N°3 — SUIVI EXTÉRIEUR ANTI-MUR (capture réelle : en marchant,
      la caméra finissait DANS un mur, écran rempli par une façade). Avant
      cette passe, l'ExteriorRig n'avait AUCUNE contrainte : camYaw
@@ -2783,8 +2958,22 @@ function updateCamera(dt) {
       }
     }
   }
-  camera.position.copy(camPos);
-  camera.lookAt(target.x, ty, target.z);
+  /* REFONTE CAMÉRA — OVER-THE-SHOULDER discret : en suivi libre
+     uniquement (jamais pendant les cadrages scriptés : actions
+     assises, arrivée hall ancrée, conduite, action en cours), la
+     caméra et le point visé sont décalés latéralement de 0,35 m —
+     le personnage sort légèrement de l'axe, vue par-dessus l'épaule.
+     En intérieur, le décalage s'atténue au prorata du raccourcissement
+     du bras (pièces étroites : quasi nul, aucun mur latéral heurté). */
+  var otsX = 0, otsZ = 0;
+  if (!actionCam && !inCar && !S.busyAction && !(zone === 'hall' && hallAnchor)) {
+    var otsK = indoor ? clamp(ORBIT.distCur / Math.max(dist, 0.01), 0, 1) : 1;
+    otsX = -Math.cos(camYaw) * 0.35 * otsK;
+    otsZ = Math.sin(camYaw) * 0.35 * otsK;
+  }
+  camera.position.set(camPos.x + otsX, camPos.y, camPos.z + otsZ);
+  if (hallFreeze) camera.lookAt(hallFrame.look.x, hallFrame.look.y, hallFrame.look.z);
+  else camera.lookAt(target.x + otsX, ty, target.z + otsZ);
   if (sunLight) {
     sunLight.position.set(target.x + 45, target.y + 70, target.z + 28);
     sunLight.target.position.set(target.x, target.y, target.z);
@@ -4256,7 +4445,7 @@ function startGame() {
   if (gotoName && player) {
     var GP = {
       maison: { x: HX(0), y: HOUSE_FLOOR_RDC, z: HZ(4.9), h: Math.PI, elev: null, inside: 'maison' },   // VERSION CONSOLIDÉE : spawn de la NOUVELLE maison (= spawn du registre)
-      hall:   { x: SX(11.4), y: STUDIO_FLOOR_RDC,   z: SZ(-3.6),  h: -Math.PI / 2, elev: 0, inside: 'studio' },   // PASSE POST-?v=15 : arrivée SUR L'AXE DU LOGO en (11,4 ; -3,6), cap -π/2 = face au logo (plan x = 10,36, z -5,8..-1,4) ; caméra d'arrivée explicite sur le même axe via frameHallArrival (x ≈ 13,49, le plus loin que la pièce permette) + révélation FOV 68° tant que le personnage ne bouge pas : le logo entier tient en 16:9, 4:3 ET carré. Historique : (8,2 ; -1,1) était masqué par un pilier ; (12,2 ; -3,6) + snap générique plaçait la caméra en diagonale puis le suivi la rabattait de profil (logo croppé à tous les formats après quelques secondes, reproduit en simulation).
+      hall:   { x: SX(11.15), y: STUDIO_FLOOR_RDC, z: SZ(-0.81), h: -2.8657, elev: 0, inside: 'studio' },   // MICRO-PASSE « HALL DÉCALÉ » : arrivée DÉCALÉE au sud du logo en (11,15 ; -0,81), cap -2,8657 = face au centre du logo (plan x = 10,36, z -5,8..-1,4) ; caméra d'arrivée SUR L'AXE via frameHallArrival (x ≈ 13,54) + cadrage gelé (hallFrame) + révélation FOV 68° tant que le personnage ne bouge pas : logo entier ET slogan entier visibles dès la première image, personnage à côté du logo, en 16:9 et 4:3 (preuve par projection sur la grille réelle). Historique : (11,4 ; -3,6) sur l'axe (post-?v=15) tenait le logo en entier mais le personnage en masquait le centre (vérification réelle ?v=16).
       studio: { x: SX(-5.2), y: STUDIO_FLOOR_ETAGE, z: SZ(2.6),   h: Math.PI, elev: 1, inside: 'studio' },
       regie:  { x: SX(-5.5), y: STUDIO_FLOOR_ETAGE, z: SZ(-12.15), h: Math.PI, elev: 1, inside: 'studio' }
     }[gotoName];
@@ -4324,6 +4513,37 @@ function initUI() {
     if (!S.started) return;
     S.zoom = clamp(S.zoom + (e.deltaY > 0 ? 1 : -1), 0, 2);
   }, { passive: true });
+  /* REFONTE CAMÉRA — ORBITE à la souris / au doigt sur le canvas 3D :
+     glisser = yaw libre (360°) + pitch borné, SANS toucher au
+     personnage ni à son cap. Écouteurs sur window avec filtre sur la
+     cible (le canvas du renderer) : initUI tourne AVANT initScene,
+     le canvas n'existe donc pas encore au moment de l'enregistrement,
+     et les éléments du HUD (DOM séparés, joystick compris) ne
+     déclenchent pas l'orbite. Pendant un cadrage scripté
+     (actionCamYaw), le glisser est ignoré. */
+  (function () {
+    window.addEventListener('pointerdown', function (e) {
+      if (ORBIT.dragId !== null) return;
+      if (typeof renderer === 'undefined' || !renderer || e.target !== renderer.domElement) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      ORBIT.dragId = e.pointerId; ORBIT.lx = e.clientX; ORBIT.ly = e.clientY;
+      ORBIT.lastInput = camTime;
+    });
+    window.addEventListener('pointermove', function (e) {
+      if (ORBIT.dragId !== e.pointerId) return;
+      var dx = e.clientX - ORBIT.lx, dy = e.clientY - ORBIT.ly;
+      ORBIT.lx = e.clientX; ORBIT.ly = e.clientY;
+      ORBIT.lastInput = camTime;
+      if (S.actionCamYaw !== null && S.actionCamYaw !== undefined) return;   // cadrage scripté : orbite suspendue
+      camYaw -= dx * 0.0052;
+      ORBIT.pitchT = clamp(ORBIT.pitchT + dy * 0.0038, -0.10, 0.95);
+    });
+    function endOrbit(e) {
+      if (ORBIT.dragId === e.pointerId) { ORBIT.dragId = null; ORBIT.lastInput = camTime; }
+    }
+    window.addEventListener('pointerup', endOrbit);
+    window.addEventListener('pointercancel', endOrbit);
+  })();
   $('btn-menu').addEventListener('click', function () { $('modal-menu').classList.remove('hidden'); });
   $('btn-menu-close').addEventListener('click', function () { $('modal-menu').classList.add('hidden'); });
   $('btn-menu-goal').addEventListener('click', function () {
