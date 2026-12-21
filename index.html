@@ -255,7 +255,7 @@
            fond bleu nuit. L'écran titre n'apparaît qu'après la fin de la
            vidéo ou son passage manuel (bouton, clic, Échap/Entrée). -->
       <div id="screen-intro">
-        <video id="intro-video" src="intro.mp4?v=34" autoplay muted playsinline preload="auto"></video>
+        <video id="intro-video" src="intro.mp4?v=35" autoplay muted playsinline preload="auto"></video>
         <button class="intro-btn" id="btn-intro-sound">🔊 Son</button>
         <button class="intro-btn" id="btn-intro-skip">Passer l'intro ▸</button>
       </div>
@@ -712,7 +712,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '34';
+var ASSET_VERSION = '35';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -724,6 +724,7 @@ var FILES = [
   { key: 'mobilier', label: 'Mobilier de la tour', path: 'mobilier-tour.glb', size: 6868868 },
   { key: 'streamer', label: 'Studio streamer + disque d\'or', path: 'studio-streamer.glb', size: 2756268 },  // ?v=30 : bureau réaliste ggajh151422 + chaise + plaque disque d'or
   { key: 'porte',    label: 'Porte d\'entrée de la maison', path: 'porte-entree-maison.glb', size: 243116 },  // ?v=33 : French Doors Mint.gg CC0, recolorée noir métal
+  { key: 'avions',   label: 'Avions du ciel',     path: 'avions-ciel.glb',           size: 517912 },  // ?v=35 : 3 avions réels 3DAssets.dev CC0 (ligne/turboprop/léger), allégés
   { key: 'sedan1',    label: 'Berline',            path: 'vehicules/sedan1.glb',      size: 312384 },
   { key: 'car2',      label: 'Voiture 2',          path: 'vehicules/car2.glb',        size: 378056 },
   { key: 'sportcar2', label: 'Sportive',           path: 'vehicules/sportcar2.glb',   size: 270948 },
@@ -1420,6 +1421,21 @@ function applyAsset(key, gltf) {
     sc.position.set(HOUSE_POS.x + 0.023, 1.28, HOUSE_POS.z + 2.82);
     setShadow(sc, true, true);
     scene.add(sc);
+  } else if (key === 'avions') {
+    /* ?v=35 — VRAIS AVIONS 3D (demande de Naya). Trois modèles
+       3DAssets.dev CC0 1.0, prix 0 $ vérifié sur les pages détail :
+       avion de ligne en vol (train rentré), turbopropulseur régional
+       (train retiré pour le vol), petit avion à hélice. Allégés et
+       recentrés dans avions-ciel.glb (517 912 octets, Draco) ;
+       gabarits clonés à chaque passage, jamais ajoutés tels quels. */
+    skyPlaneModels = [];
+    ['AvionLigne', 'AvionTurboprop', 'AvionLeger'].forEach(function (n) {
+      var tpl = findNode(sc, n);
+      if (tpl) {
+        tpl.traverse(function (o) { o.castShadow = false; o.receiveShadow = false; o.renderOrder = 20; });
+        skyPlaneModels.push(tpl);
+      }
+    });
   } else if (key === 'studio') {
     if (studioGroup) { scene.remove(studioGroup); }
     studioGroup = sc;
@@ -4385,7 +4401,7 @@ function placeVehicle(key, sc) {
 /* Remplaçants si un GLB échoue : le jeu continue (jamais d'écran noir). */
 function applyFallback(key) {
   if (!scene) return;
-  if (key === 'streamer') return;  // ?v=30 : échec = cellule sans bureau, jamais d'écran noir
+  if (key === 'streamer' || key === 'avions') return;  // échec = pas de bureau / avions procéduraux de secours, jamais d'écran noir
   if (key === 'ville') {
     var g = new THREE.Group();
     var ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshLambertMaterial({ color: 0x77a75e }));
@@ -7138,12 +7154,12 @@ function updateGauges(dt) {
    et de course synchronisés sur les foulées, ambiance de ville :
    circulation, voitures qui passent ; atténué en intérieur).
    ?v=28 : klaxons supprimés à la demande de Naya.
-   Tout est procédural : nuages/soleil en sprites canvas, avions en
-   primitives, sons 100 % synthèse WebAudio (aucun échantillon, donc
+   Nuages/soleil en sprites canvas, avions 3D réels CC0 depuis ?v=35
+   (repli procédural si le GLB échoue), sons 100 % synthèse WebAudio (aucun échantillon, donc
    aucune licence). Le ciel ne s'affiche qu'en extérieur ; le son
    démarre à la première interaction (contrainte navigateur).
    ===================================================================== */
-var skyGroup = null, skyClouds = [], skySun = null, skyPlanes = [], skyPlaneTimer = 6;   // ?v=34 : premier avion dès ~6 s (était 18 s)
+var skyGroup = null, skyClouds = [], skySun = null, skyPlanes = [], skyPlaneTimer = 6, skyPlaneModels = [];   // ?v=34 : premier avion dès ~6 s ; ?v=35 : gabarits avions 3D réels
 function puffTexture(inner, outer) {
   var cv = document.createElement('canvas'); cv.width = cv.height = 256;
   var ctx = cv.getContext('2d');
@@ -7161,55 +7177,100 @@ function buildSky() {
   skyGroup = new THREE.Group();
   scene.add(skyGroup);
   var cloudTex = puffTexture('rgba(255,255,255,0.85)', 'rgba(255,255,255,0)');
-  /* ?v=34 (demande de Naya : « plus de nuages dans le ciel ») :
-     46 -> 130 nuages, en trois couches d'altitude (basse 95-130 m,
-     moyenne 130-170 m, haute 170-215 m), tailles 55-230 m et
-     opacités 0,35-0,75 variées (jamais opaques : le soleil reste
-     visible, au pire voilé un instant), dérive propre à chaque
-     nuage (0,8-2,4 m/s). Même texture partagée, aucun coût de
-     chargement ; 130 sprites = 130 draw calls transparents,
-     négligeable. */
-  for (var i = 0; i < 130; i++) {
-    var band = i % 3;
-    var m = new THREE.SpriteMaterial({ map: cloudTex, transparent: true, opacity: 0.35 + Math.random() * 0.40, depthWrite: false, fog: false });
+  /* ?v=35 (demande de Naya : « ENCORE PLUS DE NUAGES, de tailles
+     différentes, parfois blanc parfois gris, soleil visible ») :
+     130 -> 240 nuages, tailles très variées en trois familles
+     (petits épars 26-78 m, moyens 78-185 m, grandes masses
+     185-340 m), teintes mélangées blanc / gris clair / gris,
+     quatre couches d'altitude 85-245 m. Opacités d'autant plus
+     faibles que le nuage est grand (max 0,62, grandes masses
+     ≤ 0,36) et soleil dessiné après les nuages (renderOrder) :
+     il reste toujours visible, au pire légèrement voilé.
+     Même texture partagée, aucun téléchargement ajouté ;
+     240 sprites transparents restent raisonnables sur PC. */
+  var cloudTones = [0xffffff, 0xdfe6ec, 0xb9c3cd];   // blanc / gris clair / gris
+  for (var i = 0; i < 240; i++) {
+    var sizeClass = i % 12;                    // 5 petits / 5 moyens / 2 grands sur 12
+    var tonePick = (i * 7) % 20;               // décorrélé de la taille
+    var tone = tonePick < 11 ? 0 : (tonePick < 17 ? 1 : 2);   // ~55 % blanc, 30 % gris clair, 15 % gris
+    var w, opacity;
+    if (sizeClass < 5)      { w = 26 + Math.random() * 52;  opacity = 0.30 + Math.random() * 0.32; }
+    else if (sizeClass < 10){ w = 78 + Math.random() * 107; opacity = 0.24 + Math.random() * 0.26; }
+    else                    { w = 185 + Math.random() * 155; opacity = 0.16 + Math.random() * 0.20; }
+    if (tone === 2) opacity *= 0.92;
+    var m = new THREE.SpriteMaterial({ map: cloudTex, color: cloudTones[tone], transparent: true, opacity: opacity, depthWrite: false, fog: false });
     var sp = new THREE.Sprite(m);
-    var w = 55 + Math.random() * 175;
-    sp.scale.set(w, w * (0.30 + Math.random() * 0.14), 1);
-    sp.position.set((Math.random() - 0.5) * 1400,
-      band === 0 ? 95 + Math.random() * 35 : (band === 1 ? 130 + Math.random() * 40 : 170 + Math.random() * 45),
-      (Math.random() - 0.5) * 1400);
-    sp.userData.drift = 0.8 + Math.random() * 1.6;
+    sp.renderOrder = 10;
+    sp.scale.set(w, w * (0.24 + Math.random() * 0.18), 1);
+    var band = i % 4;
+    sp.position.set((Math.random() - 0.5) * 1500,
+      band === 0 ? 85 + Math.random() * 40 : (band === 1 ? 120 + Math.random() * 45 : (band === 2 ? 160 + Math.random() * 45 : 200 + Math.random() * 45)),
+      (Math.random() - 0.5) * 1500);
+    sp.userData.drift = 0.7 + Math.random() * 1.9;
+    sp.userData.tone = tone;
     skyGroup.add(sp);
     skyClouds.push(sp);
   }
   var sunTex = puffTexture('rgba(255,246,214,1)', 'rgba(255,214,140,0)');
   skySun = new THREE.Sprite(new THREE.SpriteMaterial({ map: sunTex, transparent: true, depthWrite: false, fog: false }));
   skySun.scale.set(210, 210, 1);
+  skySun.renderOrder = 30;   // ?v=35 : soleil dessiné après nuages et avions, toujours visible
   skyGroup.add(skySun);
 }
 function spawnPlane() {
   var g = new THREE.Group();
-  var mat = new THREE.MeshLambertMaterial({ color: 0x3c4249 });
-  var body = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 26, 10), mat);
-  body.rotation.z = Math.PI / 2; g.add(body);
-  var nose = new THREE.Mesh(new THREE.SphereGeometry(1.1, 10, 8), mat);
-  nose.position.x = 13; g.add(nose);
-  var wing = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.22, 30), mat);
-  wing.position.x = 1.5; g.add(wing);
-  var tail = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.4, 0.22), mat);
-  tail.position.set(-12.2, 1.7, 0); g.add(tail);
-  var tailW = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.2, 10), mat);
-  tailW.position.x = -12.2; g.add(tailW);
-  var trail = new THREE.Mesh(new THREE.PlaneGeometry(110, 2.0),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.30, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-  trail.rotation.x = -Math.PI / 2;
-  trail.position.x = -68;
-  g.add(trail);
-  /* ?v=34 (demande de Naya : « plus d'avions qui traversent le
-     ciel ») : trajectoires variées — cap libre, décalage latéral
-     perpendiculaire au cap (±420 m, la plupart traversent le champ
-     de vue), altitude 100-175 m, vitesse 46-72 m/s, légère montée
-     ou descente (±0,6 m/s, jamais sous ~80 m), taille 0,8-1,3x. */
+  /* ?v=35 (demande de Naya : « récupère de vrais avions différents
+     sur les sites 3d ») : trois modèles réels 3DAssets.dev CC0
+     (avion de ligne, turbopropulseur régional, petit avion à
+     hélice), clonés depuis avions-ciel.glb, nez +Z du modèle
+     tourné vers +X (sens de vol historique), échelles crédibles
+     en altitude (ligne ~32 m, turboprop ~26 m, léger ~15 m,
+     avant variation 0,8-1,3x). Hélices tournées en code.
+     Repli procédural uniquement si le GLB n'a pas chargé. */
+  var props = [], trailLen = 0, trailW = 2.0, trailOpacity = 0.30;
+  if (skyPlaneModels.length) {
+    var pick = Math.random();
+    var typeIdx = pick < 0.45 ? 0 : (pick < 0.80 ? 1 : 2);
+    var tpl = skyPlaneModels[Math.min(typeIdx, skyPlaneModels.length - 1)];
+    var model = tpl.clone(true);
+    model.rotation.y = Math.PI / 2;
+    var baseScale = typeIdx === 0 ? 0.82 : (typeIdx === 1 ? 0.95 : 1.65);
+    model.scale.setScalar(baseScale);
+    model.traverse(function (o) { o.renderOrder = 20; });
+    g.add(model);
+    ['prop', 'prop-right', 'prop-left'].forEach(function (n) {
+      var pr = model.getObjectByName(n);
+      if (pr) props.push(pr);
+    });
+    if (typeIdx === 0) { trailLen = 120; trailW = 2.4; }
+    else if (typeIdx === 1) { trailLen = 80; trailW = 1.8; trailOpacity = 0.18; }
+  } else {
+    var mat = new THREE.MeshLambertMaterial({ color: 0x3c4249 });
+    var body = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 26, 10), mat);
+    body.rotation.z = Math.PI / 2; g.add(body);
+    var nose = new THREE.Mesh(new THREE.SphereGeometry(1.1, 10, 8), mat);
+    nose.position.x = 13; g.add(nose);
+    var wing = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.22, 30), mat);
+    wing.position.x = 1.5; g.add(wing);
+    var tail = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.4, 0.22), mat);
+    tail.position.set(-12.2, 1.7, 0); g.add(tail);
+    var tailW = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.2, 10), mat);
+    tailW.position.x = -12.2; g.add(tailW);
+    trailLen = 110;
+  }
+  if (trailLen > 0) {
+    var trail = new THREE.Mesh(new THREE.PlaneGeometry(trailLen, trailW),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: trailOpacity, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    trail.rotation.x = -Math.PI / 2;
+    trail.position.x = -(16 + trailLen / 2);
+    trail.renderOrder = 15;
+    g.add(trail);
+  }
+  /* ?v=34, trajectoires inchangées en ?v=35 : cap libre, décalage
+     latéral perpendiculaire au cap (±420 m), altitude 100-175 m,
+     vitesse 46-72 m/s, légère montée ou descente (±0,6 m/s,
+     jamais sous ~80 m), taille 0,8-1,3x, cadence 9-23 s,
+     jusqu'à 4 simultanés, extérieur uniquement. */
   var ang = Math.random() * Math.PI * 2;
   var px = player ? player.position.x : 0, pz = player ? player.position.z : 0;
   var lat = (Math.random() - 0.5) * 840;
@@ -7221,7 +7282,7 @@ function spawnPlane() {
   g.scale.set(sc, sc, sc);
   skyGroup.add(g);
   var spd = 46 + Math.random() * 26;
-  skyPlanes.push({ g: g, vx: Math.cos(ang) * spd, vz: Math.sin(ang) * spd, vy: (Math.random() - 0.5) * 1.2, life: 32 });
+  skyPlanes.push({ g: g, vx: Math.cos(ang) * spd, vz: Math.sin(ang) * spd, vy: (Math.random() - 0.5) * 1.2, life: 32, props: props });
 }
 function updateSky(dt) {
   if (!skyGroup) return;
@@ -7254,6 +7315,7 @@ function updateSky(dt) {
     p.g.position.x += p.vx * dt;
     p.g.position.z += p.vz * dt;
     p.g.position.y += (p.vy || 0) * dt;   // ?v=34 : légère montée/descente
+    if (p.props) for (var q = 0; q < p.props.length; q++) p.props[q].rotation.z += dt * 55;   // ?v=35 : hélices des vrais modèles
     p.life -= dt;
     if (p.life <= 0) { skyGroup.remove(p.g); skyPlanes.splice(j, 1); }
   }
