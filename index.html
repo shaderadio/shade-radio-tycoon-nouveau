@@ -44,6 +44,20 @@
       .load-mini{margin-top:1.1rem;color:var(--ink-dim);font-size:.82rem;font-weight:700;min-height:1.2em;}
       .load-mini .ok{color:var(--good);} .load-mini .err{color:var(--warn);}
 
+      /* ---------- Vidéo d'intro (une seule fois, au chargement) ---------- */
+      #screen-intro{position:absolute;inset:0;z-index:90;background:var(--navy);
+        display:flex;align-items:center;justify-content:center;}
+      #screen-intro video{width:100%;height:100%;object-fit:contain;background:#04081f;display:block;cursor:pointer;}
+      .intro-btn{position:absolute;z-index:2;border-radius:999px;font-weight:800;letter-spacing:.03em;}
+      #btn-intro-sound{left:1rem;bottom:calc(1rem + var(--bottom-pad));border:none;min-height:3rem;
+        background:linear-gradient(180deg,var(--gold2),var(--gold));color:#231600;
+        padding:.7rem 1.4rem;font-size:1rem;box-shadow:0 6px 0 var(--gold-dark),0 14px 30px rgba(0,0,0,.45);}
+      #btn-intro-sound:active{transform:translateY(3px);box-shadow:0 3px 0 var(--gold-dark);}
+      #btn-intro-skip{right:1rem;bottom:calc(1rem + var(--bottom-pad));min-height:2.6rem;
+        background:rgba(10,18,51,.72);color:var(--ink-dim);border:1.5px solid rgba(242,182,60,.55);
+        padding:.55rem 1.1rem;font-size:.85rem;}
+      #btn-intro-skip:hover{color:var(--gold2);border-color:var(--gold);}
+
       /* ---------- Écran BUT DU JEU ---------- */
       .card{background:var(--panel);border:1.5px solid var(--panel-line);border-radius:20px;max-width:min(92vw,620px);
         padding:1.3rem 1.5rem;text-align:left;box-shadow:0 24px 60px rgba(0,0,0,.5);max-height:88vh;overflow:auto;}
@@ -232,6 +246,16 @@
         </div>
         <div id="toast"></div>
         <div id="floaters"></div>
+      </div>
+
+      <!-- Vidéo d'intro : jouée une seule fois, au chargement de la page,
+           AVANT l'écran titre (JOUER). Plein écran 16:9, letterbox sur
+           fond bleu nuit. L'écran titre n'apparaît qu'après la fin de la
+           vidéo ou son passage manuel (bouton, clic, Échap/Entrée). -->
+      <div id="screen-intro">
+        <video id="intro-video" src="intro.mp4" autoplay muted playsinline preload="auto"></video>
+        <button class="intro-btn" id="btn-intro-sound">🔊 Son</button>
+        <button class="intro-btn" id="btn-intro-skip">Passer l'intro ▸</button>
       </div>
 
       <!-- Accueil -->
@@ -4477,6 +4501,76 @@ function startGame() {
   SRT2.emit('start', {});
 }
 
+/* ---------- Vidéo d'intro (une seule fois, au chargement de la page) ----------
+   L'écran titre (JOUER) n'apparaît qu'après la fin de la vidéo ou son
+   passage manuel. Démarrage en muet (l'autoplay sonore est interdit par
+   les navigateurs), bouton « 🔊 Son » pour activer l'audio en cours de
+   lecture. Passage : bouton « Passer l'intro », clic sur la vidéo, ou
+   touche Échap/Entrée. Repli : si intro.mp4 ne charge pas, on réessaie
+   sous assets/intro.mp4 (même double chemin que le chargeur 3D), puis
+   on passe directement à l'écran titre après un court délai — l'intro
+   ne bloque jamais le jeu. Elle ne se rejoue jamais dans la session :
+   endIntro() est définitif et rien ne réaffiche #screen-intro. */
+var introDone = false;
+function endIntro() {
+  if (introDone) return;
+  introDone = true;
+  var v = $('intro-video');
+  if (v) { try { v.pause(); } catch (e) {} }
+  var s = $('screen-intro');
+  if (s) s.classList.add('hidden');
+}
+function initIntro() {
+  var v = $('intro-video');
+  var wrap = $('screen-intro');
+  if (!v || !wrap) { introDone = true; return; }
+  var triedAssetsPath = false;
+  var started = false;   // la lecture a réellement démarré
+  var gotData = false;   // des données vidéo arrivent (chargement en cours)
+  var watchdog = null;
+  function failover() {
+    if (introDone) return;
+    if (!triedAssetsPath) {
+      triedAssetsPath = true;
+      v.src = 'assets/intro.mp4';
+      var p = v.play(); if (p && p.catch) p.catch(function () {});
+      armWatchdog();
+      return;
+    }
+    setTimeout(endIntro, 400);
+  }
+  function armWatchdog() {
+    if (watchdog) clearTimeout(watchdog);
+    watchdog = setTimeout(function () {
+      if (introDone || started) return;
+      if (gotData) { armWatchdog(); return; } // ça charge encore : on laisse sa chance à la vidéo
+      failover();                              // silence réseau total : repli
+    }, 6000);
+  }
+  v.addEventListener('playing', function () { started = true; });
+  v.addEventListener('loadeddata', function () { gotData = true; });
+  v.addEventListener('progress', function () { gotData = true; });
+  v.addEventListener('ended', endIntro);
+  v.addEventListener('error', failover, true);
+  v.addEventListener('click', endIntro);
+  $('btn-intro-skip').addEventListener('click', function (e) { e.stopPropagation(); endIntro(); });
+  $('btn-intro-sound').addEventListener('click', function (e) {
+    e.stopPropagation();
+    v.muted = !v.muted;
+    if (!v.muted) {
+      v.volume = 1;
+      if (v.paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+    }
+    this.textContent = v.muted ? '🔊 Son' : '🔇 Muet';
+  });
+  document.addEventListener('keydown', function (e) {
+    if (introDone) return;
+    if (e.key === 'Escape' || e.key === 'Enter') endIntro();
+  });
+  var p0 = v.play(); if (p0 && p0.catch) p0.catch(function () {});
+  armWatchdog();
+}
+
 /* ---------- Flux des écrans + menu ---------- */
 var goalFromMenu = false;
 function initUI() {
@@ -4595,6 +4689,7 @@ function initUI() {
   decodeIGrids();
   buildLoadUI();
   initUI();
+  initIntro();
   initJoystick();
   if (typeof THREE === 'undefined' || !THREE.GLTFLoader || !THREE.DRACOLoader) {
     $('load-note').innerHTML = '<span class="err">three.js n\'a pas pu être chargé depuis le CDN. Vérifie ta connexion puis recharge la page.</span>';
