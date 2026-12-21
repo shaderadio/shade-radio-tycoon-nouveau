@@ -458,8 +458,8 @@ var INTERIORS = [
   },
   {
     id: 'studio', label: 'Tour Shade Radio',
-    door: { x0: TOWER.x + 14.8, z0: TOWER.z - 1.4, x1: TOWER.x + 17.8, z1: TOWER.z + 1.4 },
-    anchor: { x: TOWER.x + 19.8, z: TOWER.z, h: -Math.PI / 2 },
+    door: { x0: TOWER.x + 9.45, z0: TOWER.z - 1.4, x1: TOWER.x + 12.45, z1: TOWER.z + 1.4 },   // ?v=23 point 7 : couloir du sas translaté de -5,35 en x avec le sas (dos contre la façade réelle)
+    anchor: { x: TOWER.x + 14.45, z: TOWER.z, h: -Math.PI / 2 },   // ?v=23 point 7 : 1,2 m devant la face avant du sas (x 52,97), même translation -5,35
     shell: SHELL_STUDIO_POS,
     /* Arrivée hall CÔTÉ ENTRÉE, DÉCALÉE AU SUD DU LOGO (micro-passe
        « HALL DÉCALÉ », mesures sur le GLB et la grille réels) : le
@@ -601,6 +601,7 @@ var S = {
   sitting: null,           // null | 'canape'
   actionCamYaw: null,      // cap caméra IMPOSÉ pendant l'assise canapé — PASSE CANAPÉ (chantier 2, demande de Naya) : = cap du personnage, la caméra se place DERRIÈRE lui, de dos face à la TV (l'ancienne vue de face B4 a été rejetée sur ?v=14)
   deskSit: false,          // action « bureau moderne » en cours (collider du bureau ignoré, comme le canapé)
+  poseAction: null,        // ?v=23 : id de l'action d'assise en cours hors maison ('poste-emission', 'regie-miller') — exemption de fondu du meuble utilisé (point 3b)
   lying: false,
   busyAction: false,       // une action minutée est en cours
   inputLocked: false,      // séquences (ascenseur, voiture…)
@@ -858,18 +859,88 @@ function buildCollidersAndSurfaces() {
   // Note : l'entrée (gap de 2,3 m) est franchissable à pied ; la berline
   // (cercle de collision 1,7 m) ne passe pas — elle reste dehors.
   /* SAS VITRÉ DE L'ENTRÉE (passe 2026-12-21, modèle entree-verre.glb ;
-     CHANTIER 2 ?v=21 : tout le sas est décalé de -0,46 m en x — posé en
-     (56,86 ; 60,0), dos à x ≈ 55,40 SOUDÉ DANS la bande du mur est de
-     la tour [55,4 ; 55,8], face avant à x ≈ 58,32 : plus aucun jour
-     visible entre le sas et la façade) : seules les parois latérales
-     et les panneaux fixes avant bloquent. Le passage central avant
-     (z 58,65 -> 61,35), le couloir intérieur du sas, le déclencheur
-     d'entrée du hall (x 54,6–57,6 ; z 58,6–61,4) et l'ancre d'arrivée
-     (59,6 ; 60) restent LIBRES et INCHANGÉS. */
-  addRect(55.34, 56.55, 58.39, 56.85, 0, 3.20);   // paroi latérale sud du sas (chantier 2 ?v=21 : sas décalé de -0,46 en x, plaqué à la tour)
-  addRect(55.34, 63.15, 58.39, 63.45, 0, 3.20);   // paroi latérale nord du sas
-  addRect(58.09, 56.55, 58.39, 58.65, 0, 3.20);   // panneau fixe avant sud
-  addRect(58.09, 61.35, 58.39, 63.45, 0, 3.20);   // panneau fixe avant nord
+     CHANTIER 2 ?v=21 : sas posé en (56,86 ; 60,0), dos à x ≈ 55,40
+     prétendument soudé à la façade — MESURE FAUSSE, voir ?v=23).
+     PASSE ?v=23 (point 7) : la façade réelle (raycasts sur le GLB
+     ville) est un arc à x ≈ 49,95-50,49 ; tout le sas est translaté
+     de -5,35 m en x — posé en (51,51 ; 60,0), dos à x ≈ 50,10-50,21
+     noyé dans l'arc, cadre de jonction anthracite aux coins arrière,
+     face avant à x ≈ 52,97 : plus aucun jour visible entre le sas et
+     la façade. Seules les parois latérales et les panneaux fixes
+     avant bloquent. Le passage central avant (z 58,65 -> 61,35), le
+     couloir intérieur du sas, le déclencheur d'entrée du hall
+     (x 49,25–52,25 ; z 58,6–61,4, registre INTERIORS) et l'ancre
+     d'arrivée (54,25 ; 60) restent LIBRES, translatés du même -5,35. */
+  addRect(49.99, 56.55, 53.04, 56.85, 0, 3.20);   // paroi latérale sud du sas (?v=23 point 7 : sas translaté de -5,35 en x, dos contre la façade réelle x ≈ 50,1-50,5)
+  addRect(49.99, 63.15, 53.04, 63.45, 0, 3.20);   // paroi latérale nord du sas
+  addRect(52.74, 56.55, 53.04, 58.65, 0, 3.20);   // panneau fixe avant sud
+  addRect(52.74, 61.35, 53.04, 63.45, 0, 3.20);   // panneau fixe avant nord
+  /* ===== PASSE ?v=23 (point 9) — COLLIDERS DES VÉHICULES DÉCORATIFS =====
+     Photo de Naya : le personnage monté DEBOUT SUR LE CAPOT de la
+     sportive orange. Le système historique (v.hit orienté, testé par
+     circleHitsVehicles) existe pour les 5 véhicules placés, mais en
+     jeu réel il a laissé passer le joueur sur sportcar2. On ajoute
+     donc, ceinture + bretelles, des RECTS STATIQUES aux emprises
+     MESURÉES dans Blender sur les GLB déployés (marge +0,03 m,
+     hauteur 1,5 m : impossible à escalader — groundHeightAt ne
+     monte que de 0,55 m — et le personnage les contourne). Les
+     RECTS entrent automatiquement dans le bitmap du trait cyan
+     (guideRectBlocked), donc le guide contourne aussi les voitures.
+     PAS de rect pour sedan1 : c'est la voiture CONDUISIBLE, elle
+     bouge — son v.hit dynamique continue de la suivre seule. */
+  addRect(68.00, 40.97, 70.80, 47.03, 0, 1.5);   // car2 — trottoir est, rue de la tour (emprise mesurée 2,74 x 6,00)
+  addRect(67.86, 49.46, 70.94, 55.54, 0, 1.5);   // sportcar2 — la sportive ORANGE de la photo (emprise mesurée 3,02 x 6,02)
+  addRect(-33.05, -102.25, -26.95, -98.95, 0, 1.5);   // jeep2 — avenue (longueur le long de X après rotation π/2 : 6,04 x 3,24)
+  addRect(26.50, -108.62, 33.50, -105.48, 0, 1.5);    // microbus4 — avenue (6,94 x 3,08 après rotation)
+  /* PASSE ?v=23 (point 9, suite) — VOITURES DU PACK VILLE : le GLB
+     ville-grande contient ~80 voitures décoratives FIGÉES dans le
+     maillage (détectées par analyse voxel du GLB déployé : îlots de
+     géométrie 2,4-3,6 m x 4,8-6,4 m, hauts de 1,6-2,4 m, au sol).
+     La grille ville bakée n'en bloque le centre que pour ~73 %
+     d'entre elles (rasterisation 1 m) — le joueur pouvait donc
+     entrer dans la carrosserie des autres. Un RECT par voiture
+     (emprise voxel mesurée, hauteur 1,5 m) : couverture complète,
+     et le trait cyan les contourne aussi (guideRectBlocked). */
+  addRect(-203.6, -164.8, -200.4, -158.4, 0, 1.5); addRect(-202.0, 106.8, -199.2, 112.4, 0, 1.5);
+  addRect(-199.2, -184.4, -195.6, -179.2, 0, 1.5); addRect(-197.2, 0.4, -194.0, 6.8, 0, 1.5);
+  addRect(-196.0, 159.2, -193.6, 164.0, 0, 1.5); addRect(-167.2, -298.8, -162.0, -295.2, 0, 1.5);
+  addRect(-142.4, -151.2, -139.6, -146.0, 0, 1.5); addRect(-141.2, -219.6, -137.6, -213.6, 0, 1.5);
+  addRect(-132.4, 208.0, -129.2, 212.8, 0, 1.5); addRect(-131.6, -19.6, -128.4, -14.0, 0, 1.5);
+  addRect(-128.0, -6.4, -124.4, -1.2, 0, 1.5); addRect(-126.8, -28.0, -123.6, -22.0, 0, 1.5);
+  addRect(-126.4, -62.4, -123.6, -57.2, 0, 1.5); addRect(-125.6, 5.2, -122.0, 11.2, 0, 1.5);
+  addRect(-96.4, 85.6, -91.2, 89.2, 0, 1.5); addRect(-71.2, -269.6, -68.0, -264.0, 0, 1.5);
+  addRect(-71.2, -214.4, -67.6, -209.6, 0, 1.5); addRect(-71.2, -60.4, -67.6, -54.4, 0, 1.5);
+  addRect(-71.2, -28.8, -67.6, -23.6, 0, 1.5); addRect(-71.2, 16.4, -68.0, 21.6, 0, 1.5);
+  addRect(-71.2, 162.8, -67.6, 169.2, 0, 1.5); addRect(-70.8, 123.6, -67.6, 128.8, 0, 1.5);
+  addRect(-70.4, -165.6, -67.2, -159.6, 0, 1.5); addRect(-70.0, 8.0, -67.6, 13.2, 0, 1.5);
+  addRect(-69.6, 174.4, -66.4, 180.4, 0, 1.5); addRect(-68.8, 108.0, -65.6, 113.6, 0, 1.5);
+  addRect(-66.8, 1.6, -63.2, 7.6, 0, 1.5); addRect(-66.4, 56.4, -63.6, 62.0, 0, 1.5);
+  addRect(-66.4, 146.8, -64.0, 152.0, 0, 1.5); addRect(-65.2, -186.4, -61.6, -181.2, 0, 1.5);
+  addRect(-64.8, -12.4, -61.6, -6.4, 0, 1.5); addRect(-64.0, -230.0, -61.2, -225.2, 0, 1.5);
+  addRect(-64.0, 40.4, -60.8, 46.0, 0, 1.5); addRect(-64.0, 192.4, -60.4, 197.2, 0, 1.5);
+  addRect(-63.2, -219.2, -60.8, -214.4, 0, 1.5); addRect(-39.6, 79.2, -34.8, 82.8, 0, 1.5);
+  addRect(-34.0, 80.0, -28.8, 83.6, 0, 1.5); addRect(-8.4, -186.0, -4.8, -180.0, 0, 1.5);
+  addRect(-7.6, 228.4, -5.2, 233.2, 0, 1.5); addRect(-6.0, -195.6, -2.8, -190.0, 0, 1.5);
+  addRect(2.8, -20.0, 6.0, -14.4, 0, 1.5); addRect(4.4, -7.6, 8.0, -2.4, 0, 1.5);
+  addRect(4.8, -28.0, 8.4, -21.6, 0, 1.5); addRect(5.2, 6.4, 8.8, 12.8, 0, 1.5);
+  addRect(7.2, -62.0, 10.0, -56.8, 0, 1.5); addRect(28.0, 84.8, 33.2, 88.4, 0, 1.5);
+  addRect(35.6, 86.4, 40.4, 90.0, 0, 1.5); addRect(36.4, -293.2, 41.2, -289.6, 0, 1.5);
+  addRect(60.8, 121.6, 64.0, 127.2, 0, 1.5); addRect(61.2, 5.2, 64.0, 10.4, 0, 1.5);
+  addRect(62.0, -28.4, 65.6, -23.6, 0, 1.5); addRect(66.0, -47.2, 69.6, -40.8, 0, 1.5);
+  addRect(66.0, 148.0, 68.8, 153.2, 0, 1.5); addRect(68.4, -10.4, 71.6, -4.0, 0, 1.5);
+  addRect(100.0, 111.6, 103.2, 117.6, 0, 1.5); addRect(100.4, -269.2, 103.6, -262.8, 0, 1.5);
+  addRect(104.8, -207.2, 108.4, -201.2, 0, 1.5); addRect(105.6, 23.2, 109.2, 28.4, 0, 1.5);
+  addRect(106.0, 211.2, 109.2, 216.8, 0, 1.5); addRect(136.8, -90.4, 142.0, -86.8, 0, 1.5);
+  addRect(159.6, 22.0, 163.2, 28.4, 0, 1.5); addRect(161.2, -11.6, 164.4, -5.2, 0, 1.5);
+  addRect(161.2, 2.4, 164.8, 7.2, 0, 1.5); addRect(163.6, 11.6, 166.8, 17.6, 0, 1.5);
+  addRect(168.4, 184.4, 170.8, 189.6, 0, 1.5); addRect(174.4, -214.4, 178.0, -209.2, 0, 1.5);
+  addRect(175.2, -203.2, 178.8, -197.2, 0, 1.5); addRect(176.8, 142.4, 180.0, 148.8, 0, 1.5);
+  addRect(204.8, -85.6, 210.0, -82.0, 0, 1.5); addRect(231.2, -46.8, 234.4, -41.2, 0, 1.5);
+  addRect(232.4, 143.2, 236.0, 148.4, 0, 1.5); addRect(232.8, -234.8, 236.4, -229.6, 0, 1.5);
+  addRect(236.4, 157.6, 239.6, 163.6, 0, 1.5); addRect(236.8, 53.2, 240.0, 59.2, 0, 1.5);
+  addRect(237.2, 121.2, 240.4, 127.6, 0, 1.5); addRect(237.6, -256.8, 241.2, -250.8, 0, 1.5);
+  addRect(238.0, -220.4, 241.2, -214.4, 0, 1.5); addRect(238.0, -23.2, 241.2, -18.4, 0, 1.5);
+  addRect(238.4, 226.8, 241.6, 232.8, 0, 1.5); addRect(238.8, -151.6, 241.6, -146.0, 0, 1.5);
   /* ===== STUDIO v2 : murs du bloc (coordonnées locales mesurées sur le
      GLB v2 ; rappel conversion : three.z = -blender.y). Le bloc v2 n'a
      plus ni gaine séparée ni comptoir : l'ascenseur est aligné sur le
@@ -1371,6 +1442,19 @@ function applyAsset(key, gltf) {
     scene.add(sc);
     bureauLoaded = true;
     hideOldDesk();
+    /* PASSE ?v=23 (point 3b) — le groupe bureau (plateau + unité
+       haute de 2,10 m à l'ouest + chaise) entre dans le fondu
+       d'occlusion en kind 'furn', exemption pendant l'action
+       bureau-maison (S.deskSit) : hors action, son dos ne doit plus
+       pouvoir boucher la vue caméra -> personnage (photo 2 de Naya).
+       Espace 'bureau' (distinct de 'maison') pour survivre au
+       filtrage de reconstruction de la coque maison. */
+    sc.updateMatrixWorld(true);
+    var bbBureau = new THREE.Box3().setFromObject(sc);
+    sc.traverse(function (o) {
+      if (!o.isMesh || !o.material) return;
+      registerFadeWall(o, bbBureau.min.x, bbBureau.min.z, bbBureau.max.x, bbBureau.max.z, 'bureau', bbBureau.min.y, bbBureau.max.y, 'furn', { act: 'bureau-maison' });
+    });
   } else if (key === 'entree') {
     // SAS VITRÉ devant la tour (passe 2026-12-21 ; CHANTIER 2 ?v=21 :
     // décalé de -0,46 m en x pour être PLAQUÉ à la façade) : GLB
@@ -1378,7 +1462,24 @@ function applyAsset(key, gltf) {
     // dans la bande du mur [55,4 ; 55,8]), face avant à x ≈ 58,32,
     // largeur z 56,59 -> 63,41, hauteur 3,62. Il marque l'entrée
     // exacte du hall (déclencheur et ancre inchangés).
-    sc.position.set(56.86, 0, 60.0);
+    // PASSE ?v=23 (point 7, retour réel de Naya : « toujours un jour
+    // visible ») — la bande [55,4 ; 55,8] de la ?v=21 était FAUSSE :
+    // raycasts Blender sur ville-grande.glb réel (28 tirs, z 56,8 ->
+    // 63,2, hauteurs 0,5 / 1,8 / 3,3) : la façade est de la TwistedTower
+    // est un ARC CONVEXE dont la surface court de x ≈ 49,95 (z 56,8)
+    // à x ≈ 50,49 (z 59,5) puis ≈ 50,0 (z 63,2) — le sas ?v=22 flottait
+    // donc à ~5,3 m DEVANT la tour, au milieu du parvis (rendus de
+    // contrôle sas-dessus.png / sas-vue-rue.png). Recalage : tout le
+    // sas est translaté de -5,35 m en x -> posé en (51,51 ; 60,0) :
+    // montants du dos à x [50,10 ; 50,21] et vitre du dos à 50,17,
+    // NOYÉS dans l'arc au centre (façade 50,30-50,45 à z 60) ; aux
+    // coins arrière, l'arc s'éloigne (49,6-50,0) : le jour résiduel
+    // est fermé par le cadre de jonction anthracite de
+    // buildSasSignage (2 piliers d'angle + traverse haute, x
+    // [49,55 ; 50,30], enfoncés dans la façade à toutes les hauteurs
+    // mesurées). Face avant à x ≈ 52,97. Colliders, déclencheur du
+    // hall et ancre d'arrivée translatés du même -5,35 m.
+    sc.position.set(51.51, 0, 60.0);
     setShadow(sc, true, true);
     sc.traverse(function (o) {
       if (!o.isMesh) return;
@@ -2473,15 +2574,29 @@ function buildHouseShell(sofaNode, bedNode) {
   /* ----- COIN STUDIO DE LA CHAMBRE (contre la cloison z = -2) -----
      Ambiance home studio cosy (référence de Naya) : le bureau moderne
      (GLB 'bureau', posé par applyAsset en (7,56 ; -0,70), chaise
-     intégrée en (8,06 ; -1,16)) reçoit ici son moniteur à écran vivant
-     — face au sud, vers la pièce —, le champ de panneaux acoustiques
-     hexagonaux noirs au mur au-dessus, et une petite console de
-     mixage décorative posée sur le bureau, à côté du moniteur. */
-  pbox(0.08, 0.24, 0.08, black, 8.06, 0.85, -1.52, G);                                     // pied du moniteur posé sur le bureau moderne
-  pbox(0.66, 0.42, 0.03, black, 8.06, 1.08, -1.51, G);                                     // moniteur (cadre)
+     intégrée centrée en (8,06 ; -1,16)) reçoit ici son écran vivant
+     posé sur l'ultrawide incurvé du GLB (?v=23 point 5 : l'ancien
+     moniteur procédural plaqué à la cloison est supprimé), le champ
+     de panneaux acoustiques hexagonaux noirs au mur au-dessus, et une
+     petite console de mixage décorative posée sur le bureau. */
+  /* PASSE ?v=23 (point 5) — le « moniteur » procédural historique
+     (pied + cadre en (8,06 ; -1,51)) était plaqué contre la cloison,
+     AU-DESSUS de la chaise : c'est lui que le personnage « regardait »
+     en tournant le dos au vrai poste. Le bureau GLB a son PROPRE
+     écran : un ultrawide incurvé au bord SUD du plateau (mesuré dans
+     Blender sur bureau-moderne.glb : surface nord de l'écran à
+     lz ≈ 0,53-0,55 dans la bande centrale lx [-0,1 ; +0,6], hauteur
+     1,02-1,48). L'écran vivant devient donc un simple voile posé sur
+     la surface de CET écran, dans l'axe de la chaise (lx GLB 0,25 ->
+     x maison 7,81 ; lz GLB 0,515 -> z maison -0,185, soit <= 3,5 cm
+     devant la surface sur toute sa largeur de 0,80 m), face au nord
+     (rotation π) : le personnage assis (cap 0, voir l'action
+     bureau-maison) l'a EN FACE de lui. L'ancien pied/cadre est
+     supprimé (il traversait le dossier de la chaise). */
   var deskTex = makeLiveScreen('bureau'); deskTex.userData.screen.space = 'maison';
-  var deskScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.36), new THREE.MeshBasicMaterial({ map: deskTex }));
-  deskScreen.position.set(8.06, 1.08, -1.49);
+  var deskScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.4), new THREE.MeshBasicMaterial({ map: deskTex }));
+  deskScreen.position.set(7.81, 1.25, -0.185);
+  deskScreen.rotation.y = Math.PI;   // face au nord, vers la chaise
   G.add(deskScreen);
   pfloor(4.6, 3.2, lam(0x66788e), 7.9, 0.2, G, 0.018);                                     // tapis du coin studio
   (function () {                                                                            // panneaux acoustiques hexagonaux noirs (cylindres à 6 pans plats, rayon 0,26, épaisseur 0,04) sur le mur z = -2, environ x[6,2 ; 9,0], y[1,15 ; 2,65] — plaqués à z = -1,86 (face chambre de la cloison à -1,88)
@@ -2499,11 +2614,11 @@ function buildHouseShell(sofaNode, bedNode) {
     }
   })();
   (function () {                                                                            // petite console de mixage décorative sur le bureau (boîte fine + pastilles colorées)
-    pbox(0.52, 0.05, 0.30, lam(0x1c1e22), 7.35, 0.755, -1.30, G);
+    pbox(0.52, 0.05, 0.30, lam(0x1c1e22), 7.35, 0.945, -1.30, G);   // ?v=23 : console reposée SUR le plateau du bureau GLB (dessus mesuré à 0,92 — à 0,755 elle était NOYÉE dans le plateau, invisible)
     var dotCols = [0xc23b2e, 0x3377aa, 0x7ab648, 0xe0a51e];
     for (var i = 0; i < 8; i++) {
       var dot = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.012, 8), lam(dotCols[i % 4]));
-      dot.position.set(7.16 + i * 0.055, 0.786, -1.36 + (i % 2) * 0.12);
+      dot.position.set(7.16 + i * 0.055, 0.976, -1.36 + (i % 2) * 0.12);
       dot.castShadow = false;   // chantier 5.3 ?v=21 : petite déco sans ombre portée
       G.add(dot);
     }
@@ -2517,6 +2632,40 @@ function buildHouseShell(sofaNode, bedNode) {
   slidingDoors.forEach(function (d) { if (d.houseShell) dynNodes[d.node.uuid] = true; });
   G.updateMatrixWorld(true);
   G.traverse(function (o) { if (!dynNodes[o.uuid]) o.matrixAutoUpdate = false; });
+  /* PASSE ?v=23 (point 3b) — GRANDS MEUBLES DE LA MAISON dans le
+     fondu d'occlusion : photo 2 de Naya (au bureau de la chambre, le
+     dos d'un grand meuble bouche ENTIÈREMENT la vue). Les murs
+     fondaient déjà, pas les meubles. On enregistre ici, en kind
+     'furn', tout maillage de la coque dont le centre tombe dans
+     l'emprise d'un grand meuble (hauteur de boîte >= 0,3 m pour
+     écarter sols, tapis et bandeaux) : armoire et vitrine de la
+     chambre, ensemble du lit (matelas + tête capitonnée, exemption
+     pendant le coucher), canapé (exemption pendant l'assise). Le
+     bureau moderne GLB est enregistré à son application (applyAsset
+     'bureau', exemption pendant le travail). Emprises LOCALES
+     coque, converties en monde à l'enregistrement. */
+  (function registerHouseFurniture() {
+    var specs = [
+      { x0: 12.10, z0: -0.80, x1: 12.90, z1: 1.20, y1: 2.35, act: null },        // armoire (mur est de la chambre)
+      { x0: 12.35, z0: 6.10, x1: 12.95, z1: 6.90, y1: 2.35, act: null },         // vitrine à figurines (mur est de la chambre)
+      { x0: 9.30, z0: 2.35, x1: 11.92, z1: 4.45, y1: 2.50, act: 'lit' },          // lit + tête de lit capitonnée
+      { x0: -9.45, z0: -0.95, x1: -8.15, z1: 1.95, y1: 1.15, act: 'canape' }      // canapé du salon
+    ];
+    G.updateMatrixWorld(true);
+    specs.forEach(function (sp) {
+      var wx0 = HX(sp.x0), wz0 = HZ(sp.z0), wx1 = HX(sp.x1), wz1 = HZ(sp.z1);
+      G.traverse(function (o) {
+        if (!o.isMesh || !o.material) return;
+        var bb = new THREE.Box3().setFromObject(o);
+        if (bb.max.y - bb.min.y < 0.3) return;                       // sols, tapis, plinthes : pas des occluseurs
+        var c = bb.getCenter(new THREE.Vector3());
+        var lx = c.x - SHELL_HOUSE_POS.x, lz = c.z - SHELL_HOUSE_POS.z;
+        if (lx < sp.x0 || lx > sp.x1 || lz < sp.z0 || lz > sp.z1) return;
+        for (var q = 0; q < fadeWalls.length; q++) if (fadeWalls[q].mesh === o) return;
+        registerFadeWall(o, wx0, wz0, wx1, wz1, 'maison', HOUSE_FLOOR_RDC, HOUSE_FLOOR_RDC + sp.y1, 'furn', { act: sp.act });
+      });
+    });
+  })();
 }
 
 /* ---------- EXTÉRIEUR DE LA MAISON EN VILLE (passe déco 2026-12-21) ----------
@@ -2928,11 +3077,11 @@ function buildSasSignage() {
   var G = new THREE.Group();
   scene.add(G);
   var ent = signMesh('ENTRÉE', 1.70, 0.42, '#1c1e22', true);
-  ent.position.set(58.38, 3.42, 60.0); ent.rotation.y = Math.PI / 2;   // chantier 2 ?v=21 : suit le sas plaqué (-0,46 en x)
+  ent.position.set(53.03, 3.42, 60.0); ent.rotation.y = Math.PI / 2;   // ?v=23 point 7 : suit le sas translaté (-5,35 en x, face avant à 52,97)
   G.add(ent);
   var logoMat = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.05, side: THREE.DoubleSide });
   var logo = new THREE.Mesh(new THREE.PlaneGeometry(2.40, 1.24), logoMat);
-  logo.position.set(58.38, 2.78, 60.0); logo.rotation.y = Math.PI / 2;
+  logo.position.set(53.03, 2.78, 60.0); logo.rotation.y = Math.PI / 2;
   logo.visible = false;   // affiché seulement quand la texture du vrai logo est chargée (jamais de rectangle blanc)
   G.add(logo);
   var tl = new THREE.TextureLoader();
@@ -2940,6 +3089,29 @@ function buildSasSignage() {
   tl.load('logo-shade-radio-alpha.png', onLogo, undefined, function () {
     tl.load('assets/logo-shade-radio-alpha.png', onLogo, undefined, function () {});
   });
+  /* PASSE ?v=23 (point 7) — CADRE DE JONCTION SAS <-> FAÇADE : la
+     façade est de la tour est un arc convexe (raycasts sur le GLB
+     ville : x 49,95 à z 56,8 ; 50,49 à z 59,5 ; 50,0 à z 63,2, et
+     recul de ~0,25 m entre le sol et 3,3 m de haut). Le dos droit du
+     sas, noyé dans l'arc au centre, laisserait un jour en coin aux
+     deux extrémités arrière : deux piliers anthracite (même teinte
+     que les montants du sas, 0x232528) + une traverse haute ferment
+     ces coins. Emprises : x [49,55 ; 50,30] — la face ouest (49,55)
+     est ENFONCÉE dans la façade à toutes les hauteurs et positions
+     mesurées (surface la plus à l'ouest : 49,61 à z 56,8 / h 3,3) ;
+     z [56,51 ; 56,93] et [63,07 ; 63,49] (dans le prolongement des
+     parois latérales du sas, z 56,63 / 63,37) ; traverse y
+     [3,29 ; 3,65] sur toute la largeur arrière. Aucun jour visible
+     d'aucun côté (vérifié par rendu de contrôle de la jonction). */
+  var jMat = new THREE.MeshLambertMaterial({ color: 0x232528 });
+  function jbox(w, h, d, x, y, z) {
+    var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), jMat);
+    b.position.set(x, y, z); b.castShadow = false; b.receiveShadow = true;
+    G.add(b); return b;
+  }
+  jbox(0.75, 3.32, 0.42, 49.92, 1.66, 56.72);   // pilier d'angle sud
+  jbox(0.75, 3.32, 0.42, 49.92, 1.66, 63.28);   // pilier d'angle nord
+  jbox(0.75, 0.36, 6.98, 49.92, 3.47, 60.0);    // traverse haute arrière
   /* Chantier 5.4 ?v=21 : signalétique statique — matrices figées. */
   G.updateMatrixWorld(true);
   G.traverse(function (o) { o.matrixAutoUpdate = false; });
@@ -3029,13 +3201,13 @@ function applyFallback(key) {
     var frameM = new THREE.MeshLambertMaterial({ color: 0x232528 });
     var glassM = new THREE.MeshLambertMaterial({ color: 0x9fc8dc, transparent: true, opacity: 0.30, depthWrite: false });
     function ebox(w, h, d, m, x, y, z) { var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; eg.add(b); return b; }
-    ebox(0.08, 3.62, 0.08, frameM, 55.44, 1.81, 56.63); ebox(0.08, 3.62, 0.08, frameM, 55.44, 1.81, 63.37);
-    ebox(0.08, 3.62, 0.08, frameM, 58.28, 1.81, 56.63); ebox(0.08, 3.62, 0.08, frameM, 58.28, 1.81, 63.37);
-    ebox(2.92, 3.20, 0.04, glassM, 56.86, 1.60, 56.63);                    // paroi latérale sud
-    ebox(2.92, 3.20, 0.04, glassM, 56.86, 1.60, 63.37);                    // paroi latérale nord
-    ebox(0.04, 3.20, 2.02, glassM, 58.28, 1.60, 57.62);                    // panneau fixe avant sud
-    ebox(0.04, 3.20, 2.02, glassM, 58.28, 1.60, 62.38);                    // panneau fixe avant nord
-    ebox(3.00, 0.10, 6.90, frameM, 56.86, 3.60, 60.0);                     // toit plat
+    ebox(0.08, 3.62, 0.08, frameM, 50.09, 1.81, 56.63); ebox(0.08, 3.62, 0.08, frameM, 50.09, 1.81, 63.37);
+    ebox(0.08, 3.62, 0.08, frameM, 52.93, 1.81, 56.63); ebox(0.08, 3.62, 0.08, frameM, 52.93, 1.81, 63.37);
+    ebox(2.92, 3.20, 0.04, glassM, 51.51, 1.60, 56.63);                    // paroi latérale sud (?v=23 point 7 : tout le sas de repli translaté de -5,35 en x, comme le GLB)
+    ebox(2.92, 3.20, 0.04, glassM, 51.51, 1.60, 63.37);                    // paroi latérale nord
+    ebox(0.04, 3.20, 2.02, glassM, 52.93, 1.60, 57.62);                    // panneau fixe avant sud
+    ebox(0.04, 3.20, 2.02, glassM, 52.93, 1.60, 62.38);                    // panneau fixe avant nord
+    ebox(3.00, 0.10, 6.90, frameM, 51.51, 3.60, 60.0);                     // toit plat
     scene.add(eg);
     eg.updateMatrixWorld(true);   // chantier 5.4 ?v=21 : sas de repli statique, matrices figées
     eg.traverse(function (o) { o.matrixAutoUpdate = false; });
@@ -3862,7 +4034,7 @@ var fadeWalls = [];
    horizontales (le plafond qui coupait le personnage sur les photos
    de Naya). Par défaut y0/y1 = ±1e6 (mur pleine hauteur, équivalent
    à l'ancien test 2D). */
-function registerFadeWall(mesh, x0, z0, x1, z1, space, y0, y1, kind) {
+function registerFadeWall(mesh, x0, z0, x1, z1, space, y0, y1, kind, opts) {
   if (!mesh || !mesh.material) return;
   var mats = [];
   function prep(m) {
@@ -3872,7 +4044,11 @@ function registerFadeWall(mesh, x0, z0, x1, z1, space, y0, y1, kind) {
   }
   if (Array.isArray(mesh.material)) mesh.material = mesh.material.map(prep);
   else mesh.material = prep(mesh.material);
-  fadeWalls.push({ mesh: mesh, mats: mats, x0: x0, z0: z0, x1: x1, z1: z1, space: space, y0: (typeof y0 === 'number' ? y0 : -1e6), y1: (typeof y1 === 'number' ? y1 : 1e6), kind: kind || 'wall', cur: 1, target: 1, forceHide: false });
+  /* ?v=23 : opts.act = id de l'action qui utilise ce maillage quand
+     kind vaut 'furn' (exemption de fondu pendant l'action, point 3b) ;
+     opts.dynamic = l'emprise est recalculée à chaque frame depuis le
+     maillage (cabine et portes d'ascenseur, point 6). */
+  fadeWalls.push({ mesh: mesh, mats: mats, x0: x0, z0: z0, x1: x1, z1: z1, space: space, y0: (typeof y0 === 'number' ? y0 : -1e6), y1: (typeof y1 === 'number' ? y1 : 1e6), kind: kind || 'wall', cur: 1, target: 1, forceHide: false, act: (opts && opts.act) || null, dynamic: !!(opts && opts.dynamic) });
 }
 function registerStudioWalls(sc) {
   fadeWalls = fadeWalls.filter(function (e) { return e.space !== 'studio'; });
@@ -3934,6 +4110,81 @@ function registerStudioWalls(sc) {
       });
     });
   }
+  /* PASSE ?v=23 (points 6 + 3) — ZONE ASCENSEUR et trous résiduels,
+     audit maillage par maillage du GLB studio déployé (boîtes
+     mesurées dans Blender, voir le rapport de passe) : la passe
+     générique ci-dessus EXCLUT par préfixe ou par forme plusieurs
+     maillages de coque réels, qui restaient donc OPAQUES en pleine
+     vue caméra (photo « écran blanc » de Naya) :
+       - Ascenseur_Cabine : UN mesh (parois + plafond fusionnés,
+         local x [4,0 ; 6,15], z [-1,1 ; 1,1], haut [0,04 ; 2,62]) —
+         DYNAMIQUE : la cabine voyage entre le RDC et l'étage,
+         l'emprise est recalculée à chaque frame ;
+       - Ascenseur_Porte_Gauche / _Droite (portes du RDC, x local
+         ≈ 6,20, haut [0,06 ; 2,52]) et Ascenseur_Portes_Etage
+         (x ≈ 6,20, haut [4,16 ; 6,62]) : trop fins pour le filtre
+         de forme (sx + sz < 1,0) — DYNAMIQUES aussi (les portes
+         du RDC coulissent) ;
+       - feuilles de plafond du palier : Palier_Mats_11 (la dalle,
+         local x [3,65 ; 10,37], z [-6,67 ; 4,68], haut [6,45 ; 7,0])
+         et les fines feuilles Palier_Mats_1..7 / Palier_Material_2
+         (haut ≈ 6,76-6,80) : nommées Palier_*, la passe plafonds
+         (Plafond_/Sol_/Dalle_) ne les voyait pas -> 'ceil-up'
+         (fondu plancher 0,12 du point 4, jamais invisibles) ;
+       - panneaux Palier_Mats_19..24 (panneaux fins à x local
+         ≈ 10,09, haut [4,74 ; 5,98], côté palier/ascenseur) :
+         'wall' avec leurs boîtes réelles.
+     Les chunks fusionnés du hall (HallRDC_Mats_8/9/10, Palier_Mats_8)
+     sont traités juste après, avec des emprises resserrées sur leur
+     géométrie réelle (rendus d'identification à l'appui). */
+  function regNamed(name, kind, opts) {
+    var node = null;
+    sc.traverse(function (o) { if (!node && o.name === name) node = o; });
+    if (!node) return;
+    node.traverse(function (o) {
+      if (!o.isMesh || !o.material) return;
+      for (var q = 0; q < fadeWalls.length; q++) if (fadeWalls[q].mesh === o) return;
+      var bb = new THREE.Box3().setFromObject(o);
+      registerFadeWall(o, bb.min.x, bb.min.z, bb.max.x, bb.max.z, 'studio', bb.min.y, bb.max.y, kind, opts);
+    });
+  }
+  /* Chunks fusionnés du bloc ascenseur (identifiés par rendus
+     Blender isolés, dossier tycoon-v23-preuves) : HallRDC_Mats_8 =
+     le bloc central du hall (parois des gaines + front ascenseur,
+     local x [3,65 ; 10,37], z [-6,67 ; 4,68], haut [0 ; 4,1]) ;
+     HallRDC_Mats_9 = joints/panneaux fins du même bloc ;
+     HallRDC_Mats_10 = panneaux du bloc ; Palier_Mats_8 = le pendant
+     à l'étage (haut [4,1 ; 7,0]). Leur boîte englobante couvre
+     presque tout le hall : un fondu « chirurgical » par sous-boîtes
+     n'est pas fiable sur des meshes fusionnés par matériau. CHOIX
+     ASSUMÉ pour la zone ascenseur (priorité de Naya, point 6 :
+     « tous les murs et plafond me gênent ») : enregistrement en
+     'wall' avec leur boîte réelle — quand le segment caméra ->
+     personnage traverse le bloc, le bloc entier devient
+     transparent et la vue se dégage complètement. Les SOLS
+     praticables ne sont PAS dans ces chunks (Sol_Hall / Sol_Palier
+     sont des meshes séparés, traités en plafonds) : aucun risque
+     de sol qui disparaît sous les pieds. */
+  regNamed('HallRDC_Mats_8', 'wall');
+  regNamed('HallRDC_Mats_9', 'wall');
+  regNamed('HallRDC_Mats_10', 'wall');
+  regNamed('Palier_Mats_8', 'wall');
+  regNamed('Ascenseur_Cabine', 'wall', { dynamic: true });
+  regNamed('Ascenseur_Porte_Gauche', 'wall', { dynamic: true });
+  regNamed('Ascenseur_Porte_Droite', 'wall', { dynamic: true });
+  regNamed('Ascenseur_Portes_Etage', 'wall', { dynamic: true });
+  regNamed('Palier_Mats_11', 'ceil-up');
+  ['Palier_Mats_1', 'Palier_Mats_2', 'Palier_Mats_3', 'Palier_Mats_4', 'Palier_Mats_5', 'Palier_Mats_6', 'Palier_Mats_7', 'Palier_Material_2'].forEach(function (n) { regNamed(n, 'ceil-up'); });
+  ['Palier_Mats_19', 'Palier_Mats_20', 'Palier_Mats_21', 'Palier_Mats_22', 'Palier_Mats_24'].forEach(function (n) { regNamed(n, 'wall'); });
+  /* PASSE ?v=23 (point 3b) — MOBILIER DU STUDIO dans le fondu
+     d'occlusion : le poste d'émission, le bureau Miller et le
+     bureau PC de l'étage sont de gros volumes (1,4-2 m de haut)
+     qui peuvent couper le segment caméra -> personnage exactement
+     comme un mur (photo 2 de Naya, version maison). kind 'furn',
+     exemption pendant leur action (poste / régie). */
+  regNamed('Studio_PosteEmission', 'furn', { act: 'poste-emission' });
+  regNamed('Studio_BureauMiller', 'furn', { act: 'regie-miller' });
+  regNamed('Bureau_BureauPC', 'furn');
 }
 /* PASSE ?v=22 — TEST D'OCCLUSION 3D (segment caméra -> personnage
    contre BOÎTE axis-alignée, méthode des dalles sur les 3 axes).
@@ -3974,37 +4225,63 @@ function updateWallFade(dt) {
   for (var i = 0; i < fadeWalls.length; i++) {
     var e = fadeWalls[i];
     /* REPLI PAR PIÈCE (?v=22, marge d'appréciation laissée par Naya) :
-       certaines emprises horizontales sont MASQUÉES COMPLÈTEMENT tant
-       que le joueur est dans la pièce qu'elles coiffent — la
-       transparence par segment n'y suffit pas quand la caméra passe
-       entièrement au-dessus de la dalle (cas ?v=21 : caméra à 4,6 m
-       au-dessus d'un plafond à 3,55 m, la dalle remplit l'écran) :
-         - 'ceil-house' (dalle de toit unique de la maison) : masquée
-           dès que le joueur est dans la maison, réapparaît à la sortie ;
+       certaines emprises horizontales sont traitées en bloc tant que
+       le joueur est dans la pièce qu'elles coiffent — la transparence
+       par segment n'y suffit pas quand la caméra passe entièrement
+       au-dessus de la dalle (cas ?v=21 : caméra à 4,6 m au-dessus
+       d'un plafond à 3,55 m, la dalle remplit l'écran) :
+         - 'ceil-house' (dalle de toit unique de la maison) : traitée
+           dès que le joueur est dans la maison, normale à la sortie ;
          - 'ceil-mid' (plafond du hall = sol de l'étage, Sol_Palier
-           inclus) : masqué tant que le joueur est au hall (en dessous),
-           visible dès qu'il est à l'étage (c'est son sol) ;
+           inclus) : traitée tant que le joueur est au hall (en
+           dessous), normale dès qu'il est à l'étage (c'est son sol) ;
          - 'ceil-up' (plafonds du studio, de la régie et du bureau) :
-           masqués tant que le joueur est à l'étage, réapparaissent
-           quand il redescend.
-       Les MURS et POUTRES, eux, ne sont jamais masqués : transparence
-       3D seule. EXEMPTIONS : le mobilier et les props (canapé, bureau,
-       lit, chaise…), les bulles et le marqueur d'objectif ne sont
-       JAMAIS enregistrés dans fadeWalls — ils ne peuvent donc ni
-       devenir transparents ni être masqués, y compris pendant
-       l'action qui les utilise. */
+           traitées tant que le joueur est à l'étage, normales quand
+           il redescend.
+       ?v=22 : ce traitement était un MASQUAGE COMPLET (visible =
+       false). ?v=23 (point 4) : c'est désormais un fondu à opacité
+       plancher 0,12 — jamais d'invisible, jamais de ciel à travers
+       le bâtiment (voir le bloc de calcul de e.target ci-dessous).
+       Les MURS et POUTRES, eux, ne sont jamais traités en bloc :
+       transparence 3D par segment seule. EXEMPTIONS : le mobilier
+       enregistré en kind 'furn' (?v=23 point 3b) ne devient jamais
+       transparent pendant l'action qui l'utilise (voir plus bas) ;
+       les props non enregistrés (bulles, marqueur d'objectif…)
+       ne sont jamais touchés. */
     e.forceHide = false;
     if (indoor) {
       if (e.kind === 'ceil-house') e.forceHide = S.isInside === 'maison';
       else if (e.kind === 'ceil-mid') e.forceHide = zone === 'hall';
       else if (e.kind === 'ceil-up') e.forceHide = zone === 'etage';
     }
-    if (e.forceHide) {
-      if (e.mesh.visible) e.mesh.visible = false;
-      e.cur = 0;   // à la levée du masquage, le fondu de retour repart de 0 proprement
-      continue;
+    /* PASSE ?v=23 (point 4, retour réel de Naya : « plafond
+       transparent ≠ ciel visible ») — les plafonds/dalles ne sont
+       PLUS JAMAIS rendus invisibles : là où la ?v=22 les masquait
+       (forceHide) ou les fondait à 0, ils descendent maintenant à
+       une OPACITÉ PLANCHER de 0,12 (transparence forte) : on devine
+       encore la dalle au-dessus de soi au lieu de voir le ciel à
+       travers le bâtiment, et le personnage reste entièrement
+       lisible dessous (le fondu est un fondu d'opacité, la dalle ne
+       ré-occulte pas : depthWrite coupé sous 0,6 comme avant).
+       Murs, poutres et meubles gardent le fondu à 0 historique. */
+    /* ?v=23 point 6 : emprises DYNAMIQUES (cabine et portes de
+       l'ascenseur) — la boîte suit le maillage à chaque frame. */
+    if (e.dynamic) {
+      var bbD = new THREE.Box3().setFromObject(e.mesh);
+      e.x0 = bbD.min.x; e.z0 = bbD.min.z; e.x1 = bbD.max.x; e.z1 = bbD.max.z; e.y0 = bbD.min.y; e.y1 = bbD.max.y;
     }
-    e.target = (indoor && (segHitsBox(cx, cy, cz, px, pyChest, pz, e) || segHitsBox(cx, cy, cz, px, pyHead, pz, e))) ? 0 : 1;
+    var isCeil = e.kind === 'ceil-house' || e.kind === 'ceil-mid' || e.kind === 'ceil-up';
+    /* ?v=23 point 3b : le meuble de l'action EN COURS n'est jamais
+       fondu (le bureau pendant qu'on y travaille, le poste pendant
+       l'émission, la régie pendant le Miller, le lit et le canapé
+       pendant leurs poses) — sinon le joueur verrait à travers
+       l'objet même qu'il utilise. */
+    var furnExempt = e.kind === 'furn' && ((e.act === 'lit' && S.lying) || (e.act === 'canape' && S.sitting === 'canape') || (e.act === 'bureau-maison' && S.deskSit) || (e.act && S.poseAction === e.act));
+    var occluded = indoor && (segHitsBox(cx, cy, cz, px, pyChest, pz, e) || segHitsBox(cx, cy, cz, px, pyHead, pz, e));
+    if (e.forceHide) e.target = 0.12;
+    else if (furnExempt) e.target = 1;
+    else if (occluded) e.target = isCeil ? 0.12 : 0;
+    else e.target = 1;
     if (e.cur !== e.target) {
       e.cur += (e.target - e.cur) * k;
       if (Math.abs(e.target - e.cur) < 0.02) e.cur = e.target;
@@ -4087,6 +4364,31 @@ var CAM_LOOK_H = 1.65;    // hauteur du point de visée au-dessus du sol du pers
 var CAM_INT_DIST = 6.8;   // recul horizontal en intérieur (m)
 var CAM_INT_H = 3.15;     // hauteur caméra en intérieur (m)
 var camBlend = 0;         // 0 = extérieur, 1 = intérieur (transition unique à l'entrée/sortie)
+/* ---------- PASSE ?v=23 — ZOOM MANUEL À LA MOLETTE (demande de Naya,
+   20h06 : « J'aimerais un zoom et dézoom possible avec la molette de
+   la souris ») ----------
+   Amendement EXPLICITE de Naya à la règle « distance strictement
+   constante » ci-dessus : la distance reste constante SAUF réglage
+   manuel à la molette. Facteur multiplicatif appliqué à la distance
+   ET à la hauteur du mode courant (visée 1,65 m inchangée) :
+     - extérieur : base 10,5 m, plage [4 ; 16] m ;
+     - intérieur : base 6,8 m, plage [3,5 ; 10] m.
+   camZoomT (facteur visé) ne bouge QUE sous la molette ; camZoomCur
+   le rejoint en douceur (dampTo λ = 10) puis FIGE EXACTEMENT (seuil
+   0,0015) : aucun retour automatique, aucun pompage. Au changement
+   de mode (entrée/sortie d'intérieur), le facteur repart à 1 = la
+   base du nouveau mode, atteint pendant la transition. Le clamp
+   intérieur (point 3c) s'applique après, à toutes les distances.
+   Molette uniquement : aucun bouton de zoom ne réapparaît dans le
+   HUD. */
+var camZoomT = 1, camZoomCur = 1, camZoomMode = 0;
+function camZoomOnWheel(deltaY) {
+  if (!deltaY) return;
+  var f = Math.exp(deltaY * 0.0012);       // un cran de molette (≈100) ≈ ×1,13 ; molette vers le bas = dézoom
+  var minF = camZoomMode === 1 ? (3.5 / CAM_INT_DIST) : (4 / CAM_DIST);
+  var maxF = camZoomMode === 1 ? (10 / CAM_INT_DIST) : (16 / CAM_DIST);
+  camZoomT = clamp(camZoomT * f, minF, maxF);
+}
 function updateCamera(dt) {
   if (!camera || !player) return;
   camTime += dt;
@@ -4129,8 +4431,17 @@ function updateCamera(dt) {
     if (Math.abs(camBlend - wantBlend) < 0.003) camBlend = wantBlend;   // figement exact : zéro pompage en régime établi (transition complète ~1 s, l'essentiel du trajet en ~0,5 s, adouci par le smoothstep)
   }
   var blendS = camBlend * camBlend * (3 - 2 * camBlend);   // smoothstep : transition douce aux deux bouts
-  var camDistNow = CAM_DIST + (CAM_INT_DIST - CAM_DIST) * blendS;
-  var camHNow = CAM_H + (CAM_INT_H - CAM_H) * blendS;
+  /* ?v=23 point 8 — zoom molette : au changement de mode, le facteur
+     repart à 1 (base du nouveau mode) ; sinon il rejoint sa cible en
+     douceur et FIGE EXACTEMENT (seuil 0,0015) — distance stable tant
+     que la molette n'est pas retouchée. */
+  if (wantBlend !== camZoomMode) { camZoomMode = wantBlend; camZoomT = 1; }
+  if (camZoomCur !== camZoomT) {
+    camZoomCur = dampTo(camZoomCur, camZoomT, 10, dt);
+    if (Math.abs(camZoomCur - camZoomT) < 0.0015) camZoomCur = camZoomT;
+  }
+  var camDistNow = (CAM_DIST + (CAM_INT_DIST - CAM_DIST) * blendS) * camZoomCur;
+  var camHNow = CAM_LOOK_H + (CAM_H + (CAM_INT_H - CAM_H) * blendS - CAM_LOOK_H) * camZoomCur;   // ?v=23 point 8 : la hauteur suit la distance proportionnellement, visée (CAM_LOOK_H) inchangée
   var fx = Math.sin(camYaw), fz = Math.cos(camYaw);
   var lookY = target.y + CAM_LOOK_H;
   var baseAng = Math.atan2(camHNow - CAM_LOOK_H, camDistNow);
@@ -4141,6 +4452,46 @@ function updateCamera(dt) {
   camPos = desired;
   camSnapFresh = false;
   camera.position.copy(camPos);
+  /* PASSE ?v=23 (point 3c) — GARDE-FOU INTÉRIEUR : la caméra ne
+     sort JAMAIS de la pièce où se trouve le joueur. La formule
+     d'orbite (6,8 m en intérieur) peut la pousser hors de la coque
+     dans les petites pièces ou près des cloisons : on la ramène
+     alors DANS le rectangle de la pièce (marge 0,30 m), entre
+     sol + 0,35 et plafond - 0,25. Ce n'est PAS un anti-collision
+     (les distances validées 6,8 / 3,15 et le rayon d'orbite ne
+     changent pas) : c'est un clamp de dernier recours, qui ne se
+     déclenche qu'au contact des limites. La pièce est déduite de
+     la position locale du joueur (mêmes repères que les
+     collisions). Ascenseur en cours : pas de clamp (la cabine
+     voyage entre les deux niveaux). */
+  if (!inCar && !S.ridingElevator && playerZone() !== 'out') {
+    var shPos = S.isInside === 'maison' ? SHELL_HOUSE_POS : SHELL_STUDIO_POS;
+    var plx = player.position.x - shPos.x, plz = player.position.z - shPos.z;
+    var room = null, floorY = 0, ceilH = 3.55;
+    if (S.isInside === 'maison') {
+      floorY = HOUSE_FLOOR_RDC; ceilH = 3.55;
+      if (plx < 5) room = { x0: -13, z0: -8.5, x1: 5, z1: 8.5 };              // espace ouvert salon / salle à manger / cuisine
+      else if (plz < -2) room = { x0: 5, z0: -8.5, x1: 13, z1: -2 };          // salle de bain
+      else room = { x0: 5, z0: -2, x1: 13, z1: 8.5 };                          // chambre + coin studio
+    } else if (playerZone() === 'hall') {
+      floorY = STUDIO_FLOOR_RDC; ceilH = 4.10;
+      room = { x0: 3.35, z0: -18.15, x1: 14.15, z1: 18.15 };                   // hall RDC
+    } else {
+      floorY = STUDIO_FLOOR_ETAGE; ceilH = 3.10;
+      if (plx > 3.35) room = { x0: 3.35, z0: -18.15, x1: 14.15, z1: 18.15 };   // palier
+      else if (plz < -11.15) room = { x0: -14.15, z0: -18.15, x1: 3.35, z1: -11.15 };  // régie Miller
+      else if (plz > 11.15) room = { x0: -14.15, z0: 11.15, x1: 3.35, z1: 18.15 };      // bureau
+      else room = { x0: -14.15, z0: -11.15, x1: 3.35, z1: 11.15 };             // studio d'émission
+    }
+    if (room) {
+      var clx = clamp(camera.position.x - shPos.x, room.x0 + 0.30, room.x1 - 0.30);
+      var clz = clamp(camera.position.z - shPos.z, room.z0 + 0.30, room.z1 - 0.30);
+      camera.position.x = shPos.x + clx;
+      camera.position.z = shPos.z + clz;
+      camera.position.y = clamp(camera.position.y, floorY + 0.35, floorY + ceilH - 0.25);
+      camPos.copy(camera.position);
+    }
+  }
   camera.lookAt(target.x, lookY, target.z);
   if (sunLight) {
     sunLight.position.set(target.x + 45, target.y + 70, target.z + 28);
@@ -4205,8 +4556,26 @@ function defineInteractables() {
       walkTo(HX(8.06), HZ(0.45), 3.2).then(function () {   // devant le bureau, côté pièce (mêmes décalages relatifs à la chaise que l'ancien placement validé)
         return walkTo(HX(8.06), HZ(-0.32), 3.2);            // puis glissement vers la chaise
       }).then(function () {
-        player.position.set(HX(8.06), HOUSE_FLOOR_RDC, HZ(-1.16));
-        playerHeading = Math.PI;   // face à la cloison z = -2 et aux écrans du bureau en L
+        /* PASSE ?v=23 (points 5 + 2, retour réel de Naya : « je
+           m'assois face au mur et non face à l'ordi ») — mesures
+           Blender sur bureau-moderne.glb : la chaise intégrée a son
+           assise à 0,54 (centre GLB (0,43 ; -0,43) -> maison
+           (7,99 ; -1,13)) et le poste de travail regarde vers le
+           SUD : tapis de clavier au centre du plateau et ultrawide
+           incurvé au bord sud (surface à lz GLB ≈ +0,54, hauteur
+           1,02-1,48), dos à la cloison. L'ancien cap π le mettait
+           face à la cloison nord et à un moniteur procédural mal
+           placé (supprimé, voir buildHouseShell). NOUVELLE ANCRE :
+           origine (7,99 ; sol +0,17 ; -1,11), cap 0 (+Z, vers le
+           sud) -> hanches du clip « type » (0,547, dessous des
+           fesses 0,372) sur le centre d'assise, fesses à
+           0,17 + 0,372 = 0,542 ≈ 0,54 ; mains à z ≈ -0,71, juste
+           au-dessus du tapis de clavier (z maison ≈ -0,70) ;
+           orteils à z -0,55, sous le plateau ; regard droit sur
+           l'ultrawide (écran vivant reposé dessus). Preuves :
+           rendus preuve-bureau-dos.png / preuve-bureau-cote.png. */
+        player.position.set(HX(7.99), HOUSE_FLOOR_RDC + 0.17, HZ(-1.11));
+        playerHeading = 0;   // face à l'écran ultrawide du bureau (+Z, sud) — ?v=23 point 5 (avant : π, face à la cloison)
         player.rotation.y = playerHeading;
         snapInteriorCamera(); // recadrage d'action : snap explicite
         playClip('type');
@@ -4330,7 +4699,7 @@ function defineInteractables() {
            devant le canapé (assise haute de 0,60 m, tibia du clip de
            0,34 m : ils ne touchent pas le sol, ce qui est la pose
            cohérente pour ce canapé) au lieu de le traverser. */
-        player.position.set(HX(-9.06), HOUSE_FLOOR_RDC + 0.20, HZ(0.5));
+        player.position.set(HX(-9.06), HOUSE_FLOOR_RDC + 0.23, HZ(0.5));   // ?v=23 point 2 : hauteur recalibrée sur le NOUVEAU clip « sit » (hanches à 0,549 au-dessus de l'origine, dessous des fesses mesuré à 0,372 sur le maillage évalué) -> 0,60 (dessus du coussin) - 0,372 = +0,23 ; les offsets horizontaux de l'ancien diagnostic restent valables (chevilles à +0,40 / orteils à +0,57 devant l'origine, dégagés du bord avant -9,395)
         playerHeading = -Math.PI / 2;   // face à la TV (-x), dos contre le dossier (à l'est)
         player.rotation.y = playerHeading;
         S.sitting = 'canape';
@@ -4362,18 +4731,42 @@ function defineInteractables() {
       }
       S.inputLocked = true;
       walkTo(HX(10.6), HZ(5.35), 3.2).then(function () {
-        /* Lit replacé pivoté (holder, rotation -π/2) : sa longueur
-           (2,52 m) court désormais le long de X, tête de lit à l'EST
-           (x ≈ 11,85). Matelas à +0,53 m du sol (mesuré sur le GLB).
-           Dans le clip couché, la tête repose à l'OPPOSÉ du cap : cap
-           -π/2 (corps pointé vers -x) -> tête à l'est, contre la tête
-           de lit. */
-        player.position.set(HX(10.6), HOUSE_FLOOR_RDC + 0.53, HZ(3.4));
+        /* PASSE ?v=23 (point 1, photo de Naya : couché EN TRAVERS du
+           lit, dos cambré, tête dans le vide) — double cause mesurée
+           dans Blender sur le GLB joueur ACTUEL (audit des clips,
+           squelette + maillage évalués, unités jeu ×2,10) :
+           (1) le clip enchaîné « lie_idle » est en fait « Fallen
+           Idle » (Mixamo) : corps le long de l'axe local X, tête
+           RELEVÉE à 0,43 m — une pose d'effondrement, pas un couché :
+           c'est elle qui mettait le corps en travers, dos cambré.
+           (2) l'ancienne ancre (origine à +0,53) était calibrée sur
+           l'ANCIEN personnage. MESURES du bon clip : « lie_down » se
+           termine À PLAT le long de l'axe local Z (tête à -1,116,
+           hanches à -0,393, orteils à +0,62), TOUT le corps à
+           ≈ +0,70 m au-dessus de l'origine, dessous du corps
+           (maillage évalué) à +0,55. Il se joue donc avec l'origine
+           AU SOL : le corps atterrit à hauteur de matelas tout seul.
+           Lit (holder rotation -π/2, longueur 2,52 le long de X, tête
+           de lit et oreillers à l'EST x ≈ 11,15-11,55 ; dessus du
+           matelas mesuré à +0,50 sur les faces horizontales du GLB
+           Lit_Double, oreillers ≈ 0,60) : origine en (10,28 ; sol
+           -0,05 ; 3,4), cap -π/2 (avant local +Z -> -X monde, donc la
+           tête, à -Z local, part à l'EST) -> tête monde à
+           10,28 + 1,116 = 11,40 (SUR les oreillers, dessous de tête
+           à 0,575 pour un oreiller à 0,60 : léger enfoncement
+           d'oreiller), hanches à 10,67 ≈ centre du lit (10,6),
+           orteils à 9,66 (bord ouest du lit 9,34), dessous du corps à
+           -0,05 + 0,55 = 0,50 = EXACTEMENT le dessus du matelas.
+           Clip joué UNE fois et FIGÉ sur sa dernière image
+           (playClip(..., false) = LoopOnce + clampWhenFinished) :
+           plus AUCUN enchaînement vers lie_idle. Preuves : rendus
+           Blender preuve-lit-profil.png / preuve-lit-dessus.png. */
+        player.position.set(HX(10.28), HOUSE_FLOOR_RDC - 0.05, HZ(3.4));
         playerHeading = -Math.PI / 2;
         player.rotation.y = playerHeading;
         snapInteriorCamera(); // couché : snap de cadrage
         S.lying = true;
-        playClipOnce('lie_down', 'lie_idle');
+        playClip('lie_down', false);
         S.inputLocked = false;
         toast('Bonne nuit… l\'énergie remonte.');
       });
@@ -4387,23 +4780,43 @@ function defineInteractables() {
     sub: function () { return '+20 $ · +30 auditeurs'; },
     disabled: function () { return cdLeft('poste-emission') > 0; },
     action: function () {
-      /* Poste d'antenne VÉRIFIÉ (passe n°2) : l'animateur se tient à
-         l'OUEST du poste (local (-6,7 ; 0)), cap π/2 (+X) — le bras de
-         micro est monté au bord ouest du poste (x ≈ -5,9), donc micro
-         et console bien devant lui : orientation déjà correcte. Même
-         durcissement que la régie : placement EXACT après le walkTo,
-         pour qu'un blocage contre le poste ne le laisse jamais de dos. */
-      S.inputLocked = true; S.busyAction = true;
+      /* PASSE ?v=23 (point 2, photo de Naya : assis DANS LE VIDE à
+         côté de la chaise, chaise vide) — double cause mesurée dans
+         Blender sur les GLB réels : (1) l'ancien placement (-6,7 ; 0)
+         DEBOUT + clip « talk » : or « talk » est un clip ASSIS
+         (hanches constantes à 0,608, chevilles en avant : mesuré sur
+         le squelette) — joué debout au sol, le personnage s'asseyait
+         dans le vide là où il se tenait, à 0,75 m de la chaise.
+         (2) La chaise du poste existe bien, FUSIONNÉE dans le mesh
+         Studio_PosteEmission (aucun mesh séparé) : dossier à l'ouest
+         (x local -5,84..-5,68, jusqu'à 1,18 de haut), surface
+         d'assise mesurée sur les faces horizontales : ≈ 0,55
+         au-dessus du sol de l'étage, centre (-5,59 ; -0,02) — le
+         rendu poste-profil-sud.png la montre de profil, face au
+         bureau. NOUVELLE ANCRE : origine en (-5,58 ; sol étage
+         +0,18 ; -0,02), cap π/2 (face au poste, +X) -> hanches du
+         clip « sit_talk » (hanches 0,549, dessous des fesses 0,372,
+         MÊMES mesures que « sit ») à (-5,595 ; -0,019), posées sur
+         l'assise (0,18 + 0,372 = 0,552 ≈ 0,55) ; chevilles à
+         x -5,18 et orteils à -5,01, SOUS le plateau du poste (bord
+         ouest du plateau -5,41, dessus à 0,95) comme un animateur
+         assis à sa console ; tête à (-5,48 ; +1,43), le SM7B
+         (tête à (-5,52 ; 1,52 ; -0,42)) reste à ~0,45 m de son
+         visage. Clip « sit_talk » : assis qui PARLE (c'est une
+         émission), calibré comme « sit ». S.poseAction pose
+         l'exemption de fondu du poste (point 3b). Preuve : rendu
+         Blender preuve-poste.png. */
+      S.inputLocked = true; S.busyAction = true; S.poseAction = 'poste-emission';
       walkTo(SX(-6.7), SZ(0), 3.4).then(function () {
-        player.position.set(SX(-6.7), STUDIO_FLOOR_ETAGE, SZ(0));
+        player.position.set(SX(-5.58), STUDIO_FLOOR_ETAGE + 0.18, SZ(-0.02));
         playerHeading = Math.PI / 2;   // face au poste d'antenne (+X) : micro et console devant lui
         player.rotation.y = playerHeading;
         snapInteriorCamera();
-        playClip('talk');
+        playClip('sit_talk');
         return wait(4);
       }).then(function () {
         playClip('idle');
-        S.busyAction = false; S.inputLocked = false;
+        S.busyAction = false; S.inputLocked = false; S.poseAction = null;
         SRT2.addMoney(20); SRT2.addListeners(30); setCd('poste-emission', 20);
         if (!S.firstEmit) {
           S.firstEmit = true;
@@ -4432,9 +4845,9 @@ function defineInteractables() {
          studio au-delà. Marche vers le couloir nord, puis placement
          EXACT à l'assise (patron canapé/lit : insensible aux blocages
          du walkTo contre la console). */
-      S.inputLocked = true; S.busyAction = true;
+      S.inputLocked = true; S.busyAction = true; S.poseAction = 'regie-miller';
       walkTo(SX(-5.5), SZ(-15.4), 3.4).then(function () {
-        player.position.set(SX(-5.5), STUDIO_FLOOR_ETAGE, SZ(-14.6));
+        player.position.set(SX(-5.5), STUDIO_FLOOR_ETAGE + 0.08, SZ(-14.6));   // ?v=23 point 2 : hauteur d'assise recalibrée sur le nouveau clip « type » (= « sit » : dessous des fesses à 0,372) -> dessus d'assise de la chaise procédurale 0,45 - 0,372 = +0,08 (avant : origine au sol, fesses 0,08 m DANS l'assise) ; XZ inchangés (déjà justes : hanches sur le centre d'assise, orteils dégagés de la console)
         playerHeading = 0;   // face à la console Miller (+Z), vitre et studio au-delà
         player.rotation.y = playerHeading;
         snapInteriorCamera();
@@ -4450,7 +4863,7 @@ function defineInteractables() {
            retour en douceur (chantier 3). */
         player.position.set(SX(-5.5), STUDIO_FLOOR_ETAGE, SZ(-15.4));
         player.rotation.y = playerHeading;
-        S.busyAction = false; S.inputLocked = false;
+        S.busyAction = false; S.inputLocked = false; S.poseAction = null;
         SRT2.addMoney(15); setCd('regie-miller', 30); toast('Régie : +15 $');
       });
     }
@@ -6016,6 +6429,14 @@ function initUI() {
     }
     window.addEventListener('pointerup', endOrbit);
     window.addEventListener('pointercancel', endOrbit);
+    /* ?v=23 point 8 — zoom à la molette : même garde que l'orbite
+       (cible = le canvas du jeu uniquement, jamais le HUD ni les
+       modales) ; le facteur visé est borné dans camZoomOnWheel et
+       rejoint en douceur dans updateCamera. */
+    window.addEventListener('wheel', function (e) {
+      if (typeof renderer === 'undefined' || !renderer || e.target !== renderer.domElement) return;
+      camZoomOnWheel(e.deltaY);
+    }, { passive: true });
   })();
   $('btn-menu').addEventListener('click', function () { $('modal-menu').classList.remove('hidden'); });
   $('btn-menu-close').addEventListener('click', function () { $('modal-menu').classList.add('hidden'); });
