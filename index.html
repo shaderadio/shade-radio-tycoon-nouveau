@@ -255,7 +255,7 @@
            fond bleu nuit. L'écran titre n'apparaît qu'après la fin de la
            vidéo ou son passage manuel (bouton, clic, Échap/Entrée). -->
       <div id="screen-intro">
-        <video id="intro-video" src="intro.mp4?v=31" autoplay muted playsinline preload="auto"></video>
+        <video id="intro-video" src="intro.mp4?v=32" autoplay muted playsinline preload="auto"></video>
         <button class="intro-btn" id="btn-intro-sound">🔊 Son</button>
         <button class="intro-btn" id="btn-intro-skip">Passer l'intro ▸</button>
       </div>
@@ -712,7 +712,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '31';
+var ASSET_VERSION = '32';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1367,7 +1367,7 @@ function applyAsset(key, gltf) {
   var sc = gltf.scene;
   if (key === 'ville') {
     textureCityExterior(sc);   // ?v=26 : textures réelles sur tout l'extérieur
-    buildMainRoadOverlays(sc); // ?v=30 : texture de route fournie par Naya sur les grandes routes
+    buildAllRoadOverlays(sc); // ?v=32 : texture de route de Naya sur TOUTES les routes (extension ?v=30)
     setShadow(sc, false, true);
     scene.add(sc);
   } else if (key === 'maison') {
@@ -2977,9 +2977,14 @@ function textureHouseExterior(sc) {
       if (!mt) return;
       var nm = mt.name || '';
       if (nm === 'WhitePlaster') {
-        boxProjectUVs(o.geometry, 0.35); ensureUV2(o.geometry);
-        mt.map = T.murDiff; mt.normalMap = T.murNor; mt.normalScale.set(0.4, 0.4);
-        mt.roughnessMap = T.murArm; mt.roughness = 1.0; mt.color.set(0xffffff); mt.needsUpdate = true;
+        // ?v=32 : murs extérieurs en moellons de pierre claire,
+        // texture fournie par Naya (remplace le stucco blanc ?v=26).
+        // Tuile physique 2,6 m : assises ~12 cm, moellons ~20-25 cm.
+        // Toit, allée, clôtures, intérieur : inchangés.
+        boxProjectUVs(o.geometry, 1 / 2.6); ensureUV2(o.geometry);
+        mt.map = T.pierreDiff; mt.normalMap = T.pierreNor; mt.normalScale.set(0.7, 0.7);
+        mt.aoMap = T.pierreArm; mt.aoMapIntensity = 0.7; mt.roughnessMap = T.pierreArm;
+        mt.roughness = 1.0; mt.metalness = 0.0; mt.color.set(0xffffff); mt.needsUpdate = true;
       } else if (nm === 'SlateRoof') {
         boxProjectUVs(o.geometry, 1 / 3.0); ensureUV2(o.geometry);
         mt.map = T.toitDiff; mt.normalMap = T.toitNor; mt.normalScale.set(0.8, 0.8);
@@ -3102,6 +3107,9 @@ function ensureExtTex() {
     routeDiff: houseTex('ext-route-naya-diff.jpg', true, 1, 1, extSolid('#2b2b2b')),
     routeNor: houseTex('ext-route-naya-nor.jpg', false, 1, 1, flatNorImg),
     routeArm: houseTex('ext-route-naya-arm.jpg', false, 1, 1, midArmImg),
+    tourFacadeDiff: houseTex('ext-tour-facade-naya-diff.jpg', true, 1, 1, extSolid('#2e7fb8')), // ?v=32 : façade vitrée fournie par Naya
+    tourFacadeNor: houseTex('ext-tour-facade-naya-nor.jpg', false, 1, 1, flatNorImg),
+    tourFacadeArm: houseTex('ext-tour-facade-naya-arm.jpg', false, 1, 1, midArmImg),
     grain: houseTex('ext-grain-facade.jpg', false, 1, 1, extSolid('#ebebeb')),
     toitDiff: houseTex('ext-toit-diff.jpg', true, 1, 1, extSolid('#33363b')),
     toitNor: houseTex('ext-toit-nor.jpg', false, 1, 1, flatNorImg),
@@ -3111,9 +3119,9 @@ function ensureExtTex() {
     pavesArm: houseTex('ext-paves-arm.jpg', false, 1, 1, midArmImg),
     boisDiff: houseTex('ext-bois-diff.jpg', true, 1, 1, extSolid('#8a6844')),
     boisNor: houseTex('ext-bois-nor.jpg', false, 1, 1, flatNorImg),
-    murDiff: houseTex('maison-mur-diff.jpg', true, 1, 1, extSolid('#f2ede2')),
-    murNor: houseTex('maison-mur-nor.jpg', false, 1, 1, flatNorImg),
-    murArm: houseTex('maison-mur-arm.jpg', false, 1, 1, midArmImg),
+    pierreDiff: houseTex('ext-maison-pierre-naya-diff.jpg', true, 1, 1, extSolid('#d0b89b')), // ?v=32 : moellons fournis par Naya
+    pierreNor: houseTex('ext-maison-pierre-naya-nor.jpg', false, 1, 1, flatNorImg),
+    pierreArm: houseTex('ext-maison-pierre-naya-arm.jpg', false, 1, 1, midArmImg),
     marbreDiff: houseTex('maison-marbre-diff.jpg', true, 1, 1, extSolid('#cfc8ba')),
     marbreNor: houseTex('maison-marbre-nor.jpg', false, 1, 1, flatNorImg),
     marbreArm: houseTex('maison-marbre-arm.jpg', false, 1, 1, midArmImg)
@@ -3199,14 +3207,158 @@ function extPlanarUV(mesh, tile) {
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geo.setAttribute('uv2', new THREE.BufferAttribute(uv.slice(), 2));
 }
+/* UV asphalte sans lignes (sous-zone de la texture de route de Naya,
+   u 0,16..0,40 en miroir tous les 9,45 m) pour les surfaces
+   Asphalt_Dark_Gray : même grain et même noir que les routes. */
+function extAsphaltUV(mesh) {
+  var geo = mesh.geometry;
+  mesh.updateWorldMatrix(true, false);
+  var pos = geo.attributes.position;
+  var uv = new Float32Array(pos.count * 2);
+  var v = new THREE.Vector3();
+  for (var i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+    var ph = Math.abs(((v.x / 9.45) % 2 + 2) % 2 - 1);
+    uv[i * 2] = 0.16 + ph * 0.24;
+    uv[i * 2 + 1] = v.z / 9.45;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setAttribute('uv2', new THREE.BufferAttribute(uv.slice(), 2));
+}
 function ensureUV2(geo) {
   if (geo.attributes.uv && !geo.attributes.uv2) {
     geo.setAttribute('uv2', new THREE.BufferAttribute(geo.attributes.uv.array.slice(), 2));
   }
 }
+/* =====================================================================
+   PASSE ?v=32 — FAÇADE VITRÉE DE LA TOUR, TEXTURE FOURNIE PAR NAYA
+   (« Pour la tour on va tester cette texture qui remplacera le bleu
+   actuel » : façade vitrée bleue réfléchissante, trame de vitres).
+   Préparation technique seule : 1206² -> 1024², raccord invisible
+   par décomposition périodique (couture X 85,6 -> 4,8, Y 42,9 -> 3,3,
+   moyenne RGB conservée), normale + ARM verre générées.
+
+   ISOLATION MESURÉE dans ville-grande.glb (Blender, preuves
+   tycoon-v32-preuves/analyse-selection-tour.txt) : la façade bleue
+   de la TwistedTower est une double coque de 384 triangles Color
+   (intérieure, aire 4 011,7 m²) + 384 triangles Glass (extérieure,
+   4 147,9 m²), centroïdes à r <= 14,92 m du centre (39,8 ; 60),
+   hauteurs centroïdes 0,5..55,5 m, UV dans la zone bleue de la
+   palette (u 0,20..0,34, v 0,18..0,29). Le triangle bleu étranger
+   le plus proche est à r = 34,48 m : le seuil r <= 16,5 m isole
+   donc la tour avec une marge de ~18 m, aucun autre bâtiment touché.
+   Bornes des triangles sélectionnés (three.js) : x [26,72 ; 50,47],
+   z [44,48 ; 73,45], hauteur [0 ; 55,19] — la couronne blanche
+   au-dessus (~55..67 m), l'enseigne logo et l'entrée vitrée (GLB
+   séparés) sont inchangées.
+
+   Partition réelle des index buffers Color/Glass : les 768 triangles
+   sélectionnés sont RETIRÉS des meshes d'origine et réémis en deux
+   meshes TourFacadeNaya-* avec la texture de Naya (remplacement,
+   pas un voile par-dessus le bleu). Projection cylindrique autour
+   de l'axe de la tour, angles dépliés par triangle (aucun triangle
+   ne traverse la coupure d'angle) : 3 répétitions autour (périmètre
+   ~83 m -> tuile ~27,7 m, vitres ~0,62 m) et tuile de 24 m de haut
+   (bandes horizontales de reflets ~3,4 m, soit un étage de bureaux).
+   Matériau verre opaque : envMap ciel conservée (intensité 0,85),
+   rugosité ARM 0,11..0,28, métal 0,10 comme le Glass d'origine.
+   ===================================================================== */
+var TOWER_FACADE = {
+  cx: 39.8, cz: 60.0, radius: 16.5, hMin: 0.5, hMax: 55.5,
+  uMin: 0.20, uMax: 0.34, vMin: 0.18, vMax: 0.29,
+  repeatAround: 3, tileHeight: 24.0
+};
+var towerFacadeStats = null;
+function applyTowerFacadeTexture(sc, T, sky) {
+  if (!sc || sc.getObjectByName('TourFacadeNaya-Glass')) return towerFacadeStats;
+  var F = TOWER_FACADE;
+  var mat = new THREE.MeshStandardMaterial({
+    name: 'TourFacadeNaya',
+    map: T.tourFacadeDiff,
+    normalMap: T.tourFacadeNor,
+    aoMap: T.tourFacadeArm, aoMapIntensity: 0.55,
+    roughnessMap: T.tourFacadeArm, metalnessMap: T.tourFacadeArm,
+    roughness: 1.0, metalness: 1.0,
+    side: THREE.DoubleSide
+  });
+  mat.normalScale.set(0.35, 0.35);
+  if (sky) { mat.envMap = sky; mat.envMapIntensity = 0.85; }
+  var targets = [];
+  sc.traverse(function (o) {
+    if (o.isMesh && o.material && !Array.isArray(o.material) &&
+        (o.material.name === 'Color' || o.material.name === 'Glass') &&
+        o.geometry && o.geometry.index && o.geometry.attributes.position &&
+        o.geometry.attributes.normal && o.geometry.attributes.uv) targets.push(o);
+  });
+  var stats = { total: 0, byMaterial: {}, bounds: null };
+  targets.forEach(function (mesh) {
+    var geo = mesh.geometry;
+    var pos = geo.attributes.position.array;
+    var nor = geo.attributes.normal.array;
+    var uvA = geo.attributes.uv.array;
+    var idx = geo.index.array;
+    mesh.updateWorldMatrix(true, false);
+    var e = mesh.matrixWorld.elements;
+    function wx(x, y, z) { return e[0] * x + e[4] * y + e[8] * z + e[12]; }
+    function wy(x, y, z) { return e[1] * x + e[5] * y + e[9] * z + e[13]; }
+    function wz(x, y, z) { return e[2] * x + e[6] * y + e[10] * z + e[14]; }
+    var remaining = [];
+    var selPos = [], selNor = [], selUv = [];
+    var count = 0;
+    for (var t = 0; t < idx.length; t += 3) {
+      var i0 = idx[t], i1 = idx[t + 1], i2 = idx[t + 2];
+      var lx = (pos[i0 * 3] + pos[i1 * 3] + pos[i2 * 3]) / 3;
+      var ly = (pos[i0 * 3 + 1] + pos[i1 * 3 + 1] + pos[i2 * 3 + 1]) / 3;
+      var lz = (pos[i0 * 3 + 2] + pos[i1 * 3 + 2] + pos[i2 * 3 + 2]) / 3;
+      var cxw = wx(lx, ly, lz), cyw = wy(lx, ly, lz), czw = wz(lx, ly, lz);
+      var cu = (uvA[i0 * 2] + uvA[i1 * 2] + uvA[i2 * 2]) / 3;
+      var cv = (uvA[i0 * 2 + 1] + uvA[i1 * 2 + 1] + uvA[i2 * 2 + 1]) / 3;
+      var dx = cxw - F.cx, dz = czw - F.cz;
+      var selected = (dx * dx + dz * dz <= F.radius * F.radius) &&
+        cyw >= F.hMin && cyw <= F.hMax &&
+        cu >= F.uMin && cu <= F.uMax && cv >= F.vMin && cv <= F.vMax;
+      if (!selected) { remaining.push(i0, i1, i2); continue; }
+      count++;
+      var a0 = Math.atan2(dz, dx);
+      var u0 = (a0 / (Math.PI * 2) + 0.5) * F.repeatAround;
+      [i0, i1, i2].forEach(function (vi) {
+        var px = pos[vi * 3], py = pos[vi * 3 + 1], pz = pos[vi * 3 + 2];
+        selPos.push(px, py, pz);
+        selNor.push(nor[vi * 3], nor[vi * 3 + 1], nor[vi * 3 + 2]);
+        var vx = wx(px, py, pz), vy = wy(px, py, pz), vz = wz(px, py, pz);
+        var da = Math.atan2(vz - F.cz, vx - F.cx) - a0;
+        da = Math.atan2(Math.sin(da), Math.cos(da));   // dépliage par triangle
+        selUv.push(u0 + da / (Math.PI * 2) * F.repeatAround, vy / F.tileHeight);
+        if (!stats.bounds) stats.bounds = { x0: vx, x1: vx, y0: vy, y1: vy, z0: vz, z1: vz };
+        else {
+          stats.bounds.x0 = Math.min(stats.bounds.x0, vx); stats.bounds.x1 = Math.max(stats.bounds.x1, vx);
+          stats.bounds.y0 = Math.min(stats.bounds.y0, vy); stats.bounds.y1 = Math.max(stats.bounds.y1, vy);
+          stats.bounds.z0 = Math.min(stats.bounds.z0, vz); stats.bounds.z1 = Math.max(stats.bounds.z1, vz);
+        }
+      });
+    }
+    if (!count) return;
+    geo.setIndex(remaining);
+    var selGeo = new THREE.BufferGeometry();
+    selGeo.setAttribute('position', new THREE.Float32BufferAttribute(selPos, 3));
+    selGeo.setAttribute('normal', new THREE.Float32BufferAttribute(selNor, 3));
+    selGeo.setAttribute('uv', new THREE.Float32BufferAttribute(selUv, 2));
+    selGeo.setAttribute('uv2', new THREE.Float32BufferAttribute(selUv.slice(), 2));
+    selGeo.computeBoundingSphere();
+    var selMesh = new THREE.Mesh(selGeo, mat);
+    selMesh.name = 'TourFacadeNaya-' + mesh.material.name;
+    selMesh.castShadow = false; selMesh.receiveShadow = true;
+    (mesh.parent || sc).add(selMesh);
+    stats.total += count;
+    stats.byMaterial[mesh.material.name] = count;
+  });
+  towerFacadeStats = stats;
+  return stats;
+}
 function textureCityExterior(sc) {
   var T = ensureExtTex();
   var sky = ensureSkyEnv();
+  applyTowerFacadeTexture(sc, T, sky);   // ?v=32 : façade de la tour isolée avant les traitements ville
   sc.traverse(function (o) {
     if (!o.isMesh || !o.material) return;
     var ms = Array.isArray(o.material) ? o.material : [o.material];
@@ -3222,12 +3374,15 @@ function textureCityExterior(sc) {
         extDetail(mt, { mode: 1, map: T.herbeDiff, scaleFine: 1 / 4.0, scaleCoarse: nm === 'Grass' ? 1 / 17 : 1 / 47, strength: nm === 'Grass' ? 0.85 : 0.9, roughVar: 0.2 });
         mt.needsUpdate = true;
       } else if (nm === 'Asphalt_Dark_Gray') {
-        extPlanarUV(o, 4.2);
-        mt.map = T.asphDiff; mt.normalMap = T.asphNor; mt.normalScale.set(0.7, 0.7);
-        mt.aoMap = T.asphArm; mt.aoMapIntensity = 0.8; mt.roughnessMap = T.asphArm;
+        // ?v=32 : parkings / accès / aprons dans le même asphalte que
+        // la texture de route de Naya (sous-zone u 0,16..0,40, sans
+        // lignes), pour ne pas laisser de plaques grises claires.
+        extAsphaltUV(o);
+        mt.map = T.routeDiff; mt.normalMap = T.routeNor; mt.normalScale.set(0.35, 0.35);
+        mt.aoMap = T.routeArm; mt.aoMapIntensity = 0.75; mt.roughnessMap = T.routeArm;
         mt.roughness = 1.0; mt.metalness = 0.0;
-        mt.color.setRGB(1.09, 1.09, 1.09);
-        extDetail(mt, { mode: 1, map: T.asphDiff, scaleFine: 1 / 4.2, scaleCoarse: 1 / 15, strength: 0.55, roughVar: 0.3 });
+        mt.color.set(0xffffff);
+        extDetail(mt, { mode: 1, map: T.routeDiff, scaleFine: 1 / 9.45, scaleCoarse: 1 / 15, strength: 0.35, roughVar: 0.3 });
         mt.needsUpdate = true;
       } else if (nm === 'Roads') {
         // Atlas des marquages intouchable : grain d'asphalte par-dessus.
@@ -3241,7 +3396,8 @@ function textureCityExterior(sc) {
         extDetail(mt, { mode: 0, map: T.grain, scaleFine: 1 / 0.8, scaleCoarse: 1 / 5, strength: 0.35, roughVar: 0.4 });
         if (sky) { mt.envMap = sky; mt.envMapIntensity = 0.6; mt.needsUpdate = true; }
       } else if (nm === 'Glass' || nm === 'Glass.001') {
-        // Façade bleue de la tour : identité gardée, reflets du ciel.
+        // Verres restants de la ville : reflets du ciel. La façade de
+        // la tour a été isolée plus haut (?v=32) et n'est plus ici.
         if (sky) { mt.envMap = sky; mt.envMapIntensity = 0.75; }
         mt.roughness = 0.08; mt.needsUpdate = true;
       } else if (nm === 'Car_Color') {
@@ -3253,77 +3409,175 @@ function textureCityExterior(sc) {
   });
 }
 /* =====================================================================
-   PASSE ?v=30 — TEXTURE DE ROUTE FOURNIE PAR NAYA (« Essaie cette
-   texture pour les grandes routes » : asphalte sombre, double ligne
-   jaune centrale, lignes blanches de bord).
+   PASSE ?v=30 + EXTENSION ?v=32 — TEXTURE DE ROUTE FOURNIE PAR NAYA
+   (« Essaie cette texture pour les grandes routes », puis « toutes
+   les routes avec ma texture à moi » : asphalte sombre, double
+   ligne jaune centrale, lignes blanches de bord).
    Préparation technique seule : 1206² -> 1024², raccord vertical
-   fondu sans déplacer les lignes (couture haut/bas mesurée à 0),
-   normale + ARM générées depuis l'image.
-   Géométrie MESURÉE dans ville-grande.glb (Blender, matériau Roads) :
-   - boulevard central : chaussée x [80,32 ; 89,77] (9,45 m, axe
-     85,05), tuiles droites plan y [-245,70 ; -94,50], [-75,60 ;
-     -37,81], [-18,91 ; 75,61], [132,30 ; 283,50] ;
-   - avenue centrale : chaussée plan y [99,21 ; 108,66] (9,45 m, axe
-     103,94 -> three z [-108,66 ; -99,21]), tuiles droites plan
-     x [-189,00 ; -151,21], [-113,38 ; -75,59], [-56,69 ; -18,90],
-     [18,89 ; 56,69], [113,41 ; 151,20], [189,00 ; 226,79].
-   On pose un voile fusionné de 10 quads à y = 0,022 (route du pack
-   à y ≈ 0,012) UNIQUEMENT sur ces tronçons droits : les tuiles de
-   carrefour (18,9 × 18,9 m, passages piétons et raccords aux rues
-   secondaires) restent dans l'état ?v=29, donc aucune ligne jaune
-   ne traverse un carrefour et aucun marquage d'origine n'est écrasé.
-   UV monde : u = travers de la chaussée (0..1 sur 9,45 m, lignes
-   blanches aux bords, double jaune au centre), v = coordonnée le
-   long de la route / 9,45 (répétition carrée, aucune déformation,
-   phase continue d'un tronçon à l'autre). Collisions, guide cyan
-   (y +0,06, depthTest off), trottoirs et caméra : intouchés.
+   fondu sans déplacer les lignes, normale + ARM générées.
+
+   RÉSEAU MESURÉ dans ville-grande.glb (Blender, matériau Roads,
+   preuves tycoon-v32-preuves/routes-geometrie.json) : 754 triangles
+   = 376 rectangles axis-alignés (1 tuile de carrefour dupliquée dans
+   le pack, dédupliquée ici) :
+   - 137 tronçons verticaux 9,45 x 18,9 m (boulevard + chaussées
+     latérales des corridors) ;
+   - 72 tronçons horizontaux 18,9 x 9,45 m (avenue + latérales) ;
+   - 90 tuiles carrées 18,9 x 18,9 m traversées tout droit (65 NS,
+     25 EW : rues secondaires larges de 18,9 m) ;
+   - 70 carrefours (3 ou 4 branches), 4 virages, 3 impasses.
+   Aucune courbe dans le pack : tout le réseau est en grille.
+
+   Traitement ?v=32, généré depuis la géométrie réelle du matériau
+   Roads (aucune coordonnée codée en dur) :
+   - tronçons droits (rectangles + carrées NS/EW) : texture pleine
+     largeur, double jaune au centre, blanches aux bords, répétition
+     carrée le long de l'axe (tuile = largeur de la chaussée, phase
+     continue en coordonnées monde, aucune déformation) ;
+   - carrefours / virages / impasses : asphalte seul, échantillonné
+     dans la sous-zone sans lignes de la même texture (u 0,16..0,40
+     en miroir), donc aucune ligne jaune ne traverse un carrefour.
+     (Passages piétons zébrés régénérés testés en simulation puis
+     écartés : aux grands carrefours composés de plusieurs tuiles,
+     ils se recouvraient en bandes blanches sales.)
+   Voiles fusionnés à y = 0,022 (routes du pack à y ≈ 0,012).
+   Collisions, guide cyan (y +0,06,
+   depthTest off), trottoirs Tile_1 et caméra : intouchés.
+   Les surfaces Asphalt_Dark_Gray (parkings/accès) utilisent la
+   même sous-zone asphalte (voir textureCityExterior).
    ===================================================================== */
-var MAIN_ROAD_WIDTH = 9.45;
-var MAIN_ROAD_BOULEVARD_X = [80.32, 89.77];
-var MAIN_ROAD_BOULEVARD_Z = [[94.50, 245.70], [37.81, 75.60], [-75.61, 18.91], [-283.50, -132.30]];
-var MAIN_ROAD_AVENUE_Z = [-108.66, -99.21];
-var MAIN_ROAD_AVENUE_X = [[-189.00, -151.21], [-113.38, -75.59], [-56.69, -18.90], [18.89, 56.69], [113.41, 151.20], [189.00, 226.79]];
-function buildMainRoadOverlays(cityScene) {
-  if (!cityScene || cityScene.getObjectByName('GrandesRoutesNaya')) return null;
+var roadOverlayStats = null;
+function buildAllRoadOverlays(cityScene) {
+  if (!cityScene || cityScene.getObjectByName('RoutesNaya')) return null;
   var T = ensureExtTex();
-  var pos = [], nor = [], uv = [], idx = [];
-  function quad(x0, z0, x1, z1, vertical) {
-    var base = pos.length / 3;
-    var corners = [[x0, z0], [x0, z1], [x1, z1], [x1, z0]];
-    corners.forEach(function (c) {
-      pos.push(c[0], 0.022, c[1]);
-      nor.push(0, 1, 0);
-      if (vertical) uv.push((c[0] - x0) / MAIN_ROAD_WIDTH, c[1] / MAIN_ROAD_WIDTH);
-      else uv.push((c[1] - z0) / MAIN_ROAD_WIDTH, c[0] / MAIN_ROAD_WIDTH);
-    });
-    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  // 1. Rectangles réels du matériau Roads (paires de triangles).
+  var rectMap = {};
+  cityScene.traverse(function (o) {
+    if (!o.isMesh || !o.material || Array.isArray(o.material) || o.material.name !== 'Roads' ||
+        !o.geometry || !o.geometry.index || !o.geometry.attributes.position) return;
+    o.updateWorldMatrix(true, false);
+    var pos = o.geometry.attributes.position.array;
+    var idx = o.geometry.index.array;
+    var e = o.matrixWorld.elements;
+    function wx(x, y, z) { return e[0] * x + e[4] * y + e[8] * z + e[12]; }
+    function wz(x, y, z) { return e[2] * x + e[6] * y + e[10] * z + e[14]; }
+    for (var t = 0; t < idx.length; t += 3) {
+      var xs = [], zs = [];
+      for (var k = 0; k < 3; k++) {
+        var vi = idx[t + k];
+        xs.push(wx(pos[vi * 3], pos[vi * 3 + 1], pos[vi * 3 + 2]));
+        zs.push(wz(pos[vi * 3], pos[vi * 3 + 1], pos[vi * 3 + 2]));
+      }
+      var x0 = Math.min(xs[0], xs[1], xs[2]), x1 = Math.max(xs[0], xs[1], xs[2]);
+      var z0 = Math.min(zs[0], zs[1], zs[2]), z1 = Math.max(zs[0], zs[1], zs[2]);
+      var key = [x0, z0, x1, z1].map(function (v) { return Math.round(v * 100) / 100; }).join(',');
+      if (!rectMap[key]) rectMap[key] = { x0: x0, z0: z0, x1: x1, z1: z1, tris: 0 };
+      rectMap[key].tris++;
+    }
+  });
+  var rects = Object.keys(rectMap).map(function (k) { return rectMap[k]; });
+  if (!rects.length) return null;
+  // 2. Voisinage (branches) de chaque rectangle.
+  function overlap(a0, a1, b0, b1) { return Math.max(0, Math.min(a1, b1) - Math.max(a0, b0)); }
+  rects.forEach(function (r) { r.branches = []; });
+  for (var i = 0; i < rects.length; i++) {
+    for (var j = 0; j < rects.length; j++) {
+      if (i === j) continue;
+      var a = rects[i], b = rects[j];
+      if (Math.abs(a.x1 - b.x0) < 0.05 && overlap(a.z0, a.z1, b.z0, b.z1) > 1)
+        a.branches.push({ dir: 'E', lo: Math.max(a.z0, b.z0), hi: Math.min(a.z1, b.z1) });
+      if (Math.abs(a.x0 - b.x1) < 0.05 && overlap(a.z0, a.z1, b.z0, b.z1) > 1)
+        a.branches.push({ dir: 'W', lo: Math.max(a.z0, b.z0), hi: Math.min(a.z1, b.z1) });
+      if (Math.abs(a.z1 - b.z0) < 0.05 && overlap(a.x0, a.x1, b.x0, b.x1) > 1)
+        a.branches.push({ dir: 'S', lo: Math.max(a.x0, b.x0), hi: Math.min(a.x1, b.x1) });
+      if (Math.abs(a.z0 - b.z1) < 0.05 && overlap(a.x0, a.x1, b.x0, b.x1) > 1)
+        a.branches.push({ dir: 'N', lo: Math.max(a.x0, b.x0), hi: Math.min(a.x1, b.x1) });
+    }
   }
-  MAIN_ROAD_BOULEVARD_Z.forEach(function (seg) {
-    quad(MAIN_ROAD_BOULEVARD_X[0], seg[0], MAIN_ROAD_BOULEVARD_X[1], seg[1], true);
+  // 3. Géométries fusionnées : marquées / carrefours / passages.
+  function makeBuilder() {
+    return { pos: [], nor: [], uv: [], idx: [],
+      quad: function (corners, y) {   // corners: [[x,z,u,v] x4] ordre (x0,z0)(x0,z1)(x1,z1)(x1,z0)
+        var base = this.pos.length / 3;
+        for (var c = 0; c < 4; c++) {
+          this.pos.push(corners[c][0], y, corners[c][1]);
+          this.nor.push(0, 1, 0);
+          this.uv.push(corners[c][2], corners[c][3]);
+        }
+        this.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      },
+      mesh: function (mat, name) {
+        var geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+        geo.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+        geo.setAttribute('uv2', new THREE.Float32BufferAttribute(this.uv.slice(), 2));
+        geo.setIndex(this.idx);
+        geo.computeBoundingSphere();
+        var m = new THREE.Mesh(geo, mat);
+        m.name = name; m.receiveShadow = true; m.castShadow = false; m.matrixAutoUpdate = false;
+        return m;
+      } };
+  }
+  var marked = makeBuilder(), junctions = makeBuilder();
+  var stats = { rectangles: rects.length, vertical: 0, horizontal: 0, junctions: 0,
+                areaMarked: 0, areaJunctions: 0 };
+  function asphaltU(x) {
+    var ph = Math.abs(((x / 9.45) % 2 + 2) % 2 - 1);
+    return 0.16 + ph * 0.24;
+  }
+  rects.forEach(function (r) {
+    var w = r.x1 - r.x0, d = r.z1 - r.z0;
+    var dirs = {};
+    r.branches.forEach(function (b) { dirs[b.dir] = true; });
+    var nDirs = Object.keys(dirs).length;
+    var vertical = null;
+    if (w < 13 && d > 13) vertical = true;
+    else if (d < 13 && w > 13) vertical = false;
+    else if (nDirs === 2 && dirs.N && dirs.S) vertical = true;
+    else if (nDirs === 2 && dirs.E && dirs.W) vertical = false;
+    if (vertical !== null) {
+      if (vertical) {
+        marked.quad([[r.x0, r.z0, 0, r.z0 / w], [r.x0, r.z1, 0, r.z1 / w],
+                     [r.x1, r.z1, 1, r.z1 / w], [r.x1, r.z0, 1, r.z0 / w]], 0.022);
+        stats.vertical++;
+      } else {
+        marked.quad([[r.x0, r.z0, 0, r.x0 / d], [r.x0, r.z1, 1, r.x0 / d],
+                     [r.x1, r.z1, 1, r.x1 / d], [r.x1, r.z0, 0, r.x1 / d]], 0.022);
+        stats.horizontal++;
+      }
+      stats.areaMarked += w * d;
+    } else {
+      // Carrefour / virage / impasse : asphalte seul, subdivisé 2x2
+      // pour le miroir de la sous-zone sans lignes.
+      var mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2;
+      var gx = [r.x0, mx, r.x1], gz = [r.z0, mz, r.z1];
+      for (var a = 0; a < 2; a++) for (var b = 0; b < 2; b++) {
+        junctions.quad([
+          [gx[a], gz[b], asphaltU(gx[a]), gz[b] / 9.45],
+          [gx[a], gz[b + 1], asphaltU(gx[a]), gz[b + 1] / 9.45],
+          [gx[a + 1], gz[b + 1], asphaltU(gx[a + 1]), gz[b + 1] / 9.45],
+          [gx[a + 1], gz[b], asphaltU(gx[a + 1]), gz[b] / 9.45]], 0.022);
+      }
+      stats.junctions++;
+      stats.areaJunctions += w * d;
+    }
   });
-  MAIN_ROAD_AVENUE_X.forEach(function (seg) {
-    quad(seg[0], MAIN_ROAD_AVENUE_Z[0], seg[1], MAIN_ROAD_AVENUE_Z[1], false);
-  });
-  var geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  geo.setAttribute('uv2', new THREE.Float32BufferAttribute(uv.slice(), 2));
-  geo.setIndex(idx);
-  var mat = new THREE.MeshStandardMaterial({
+  var roadMat = new THREE.MeshStandardMaterial({
     map: T.routeDiff, normalMap: T.routeNor,
     aoMap: T.routeArm, aoMapIntensity: 0.75, roughnessMap: T.routeArm,
     roughness: 1.0, metalness: 0.0,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
   });
-  mat.normalScale.set(0.35, 0.35);
-  var mesh = new THREE.Mesh(geo, mat);
-  mesh.name = 'GrandesRoutesNaya';
-  mesh.receiveShadow = true;
-  mesh.castShadow = false;
-  mesh.matrixAutoUpdate = false;
-  cityScene.add(mesh);
-  return mesh;
+  roadMat.normalScale.set(0.35, 0.35);
+  var group = new THREE.Group();
+  group.name = 'RoutesNaya';
+  group.add(marked.mesh(roadMat, 'RoutesMarqueesNaya'));
+  group.add(junctions.mesh(roadMat, 'CarrefoursNaya'));
+  group.matrixAutoUpdate = false;
+  cityScene.add(group);
+  roadOverlayStats = stats;
+  return group;
 }
 function buildHouseExterior() {
   if (!scene || !houseGroup) return;
