@@ -425,19 +425,17 @@ var INTERIORS = [
     door: { x0: TOWER.x + 14.8, z0: TOWER.z - 1.4, x1: TOWER.x + 17.8, z1: TOWER.z + 1.4 },
     anchor: { x: TOWER.x + 19.8, z: TOWER.z, h: -Math.PI / 2 },
     shell: SHELL_STUDIO_POS,
-    /* PASSE CORRECTIVE (2026-12-20, décision de Naya + rendus Blender
-       diag9/diag10 sur le GLB réel) — arrivée hall CÔTÉ ENTRÉE : le logo
-       du hall est un plan en x local = 10,36, z de -5,8 à -1,4, dans une
-       niche ; il est fait pour être vu depuis l'ENTRÉE (est, portes en
-       x = 14). L'arrivée précédente (8,2 ; -1,1) était à l'OUEST du
-       logo, un pilier le masquait. Spawn d'entrée conservé en
-       (12,3 ; 0) — côté entrée — mais cap TOURNÉ VERS LE CENTRE DU LOGO
-       (10,36 ; -3,6) : h = atan2(-1,94 ; -3,6) ≈ -2,65 rad ; le snap
-       place la caméra derrière lui, côté est. Les fronts d'ascenseur
-       sont ~4 m à l'ouest, DERRIÈRE le mur du logo : ils ne peuvent
-       PAS tenir dans le même cadre que le logo entier — priorité au
-       logo entier (décision assumée, voir le rapport de la passe). */
-    spawn: { lx: 12.3, lz: 0, y: STUDIO_FLOOR_RDC, h: -2.65 },
+    /* Arrivée hall CÔTÉ ENTRÉE, SUR L'AXE DU LOGO (passe post-?v=15,
+       mesures sur le GLB et la grille réels) : le logo du hall est un
+       plan en x local = 10,36, z de -5,8 à -1,4 (centre -3,6), fait
+       pour être vu depuis l'ENTRÉE (est, portes en x = 14). Spawn en
+       (11,4 ; -3,6), cap -π/2 = face au logo ; la caméra d'arrivée est
+       posée explicitement sur le même axe par frameHallArrival (point
+       libre le plus éloigné vers l'entrée, x ≈ 13,49). Historique :
+       (8,2 ; -1,1) était à l'ouest du logo, masqué par un pilier ;
+       (12,3 ; 0) cap -2,65 + snap générique plaçait la caméra en
+       diagonale, puis le suivi la rabattait de profil — logo croppé. */
+    spawn: { lx: 11.4, lz: -3.6, y: STUDIO_FLOOR_RDC, h: -Math.PI / 2 },
     exit: { lx0: 13.1, lz0: -1.7, lx1: 14.7, lz1: 1.7 },
     camDist: 2.9
   }
@@ -2176,6 +2174,12 @@ function clampCameraToGrid(gi, tx, tz, desired, wantDist) {
   if (!wantDist) wantDist = 2.35;
   var g = IGRIDS[gi]; if (!g) return desired;
   desired.y = clamp(desired.y, g.floorY + 0.4, IGRID_CEIL[gi] - 0.3);
+  /* PASSE POST-?v=15 : direction d'axe BRUTE (avant le recalage nf) —
+     nearestErodedFree cherche en anneaux carrés et peut rendre un point
+     DIAGONAL (mesuré dans le hall : (13,28 ; -4,03) pour une visée
+     (13,9 ; -3,6)) ; la conservation d'axe du hall doit partir de l'axe
+     réel du suivi, pas de ce point recadré. */
+  var rawAxX = desired.x - tx, rawAxZ = desired.z - tz;
   var nf = nearestErodedFree(gi, desired.x, desired.z);
   if (nf) { desired.x = nf.x; desired.z = nf.z; }
   /* Point libre le plus éloigné sur le rayon personnage -> visée. Le
@@ -2204,6 +2208,49 @@ function clampCameraToGrid(gi, tx, tz, desired, wantDist) {
   }
   if (!best && homePt) best = { x: homePt.x, z: homePt.z };
   var bd = best ? Math.hypot(best.x - tx, best.z - tz) : 0;
+  /* PASSE POST-?v=15 (2026-12-21) — CONSERVATION D'AXE : l'éventail
+     ci-dessous ne doit PAS déporter la caméra sur un flanc quand l'axe
+     derrière le personnage est en réalité valable. Deux échecs réels
+     ?v=15 venaient exactement de là (reproduits en simulation sur ce
+     code) : (1) lever du canapé — le rayon grille est coupé par le
+     canapé, mais la visée 3D passe PAR-DESSUS le dossier : l'éventail
+     plaçait la caméra au sud, en PROFIL stabilisé ; (2) hall — l'axe du
+     logo ne donne que ~2,1 m avant la façade d'entrée, l'éventail
+     partait en diagonale puis le suivi finissait de profil, logo croppé
+     à tous les formats après quelques secondes. Deux cas de
+     conservation, testés AVANT l'éventail :
+     (a) HALL UNIQUEMENT (grille 2 — l'axe y est un axe de présentation,
+         celui du logo) : rayon d'axe PLAIN ≥ 2,0 m, vue 2D dégagée et
+         visée 3D dégagée -> on garde le point d'axe plain (plafonné à
+         wantDist le long du rayon). Limité au hall : ailleurs, un point
+         d'axe court peut être un jour de porte (spawn maison) où
+         l'éventail reste le bon choix.
+     (b) POINT VISÉ à pleine distance de zoom (±0,35 m), cellule libre
+         et visée 3D dégagée -> on garde le point visé : cas du canapé,
+         où seul le rayon grille est coupé par un meuble bas survolé.
+         Les vrais murs (rects hauts) bloquent la visée 3D : la régie
+         et les poches étroites gardent l'éventail historique. */
+  var keepFraming = false;
+  if (bd < wantDist - 0.35) {
+    if (gi === 2) {
+      var axAng = Math.atan2(rawAxX, rawAxZ);
+      var farAx = farthestFreeOnSegment(gi, ox, oz, ox + Math.sin(axAng) * (wantDist + 0.8), oz + Math.cos(axAng) * (wantDist + 0.8), false);
+      var axD = Math.hypot(farAx.x - tx, farAx.z - tz);
+      if (axD >= 2.0 && !camViewBlocked(gi, farAx.x, farAx.z, tx, tz) && sightClear3D(gi, farAx.x, desired.y, farAx.z, tx, tz)) {
+        var axPt = { x: farAx.x, z: farAx.z };
+        if (axD > wantDist) { // plafonner à la distance visée, le long du rayon (libre par construction)
+          var segL = Math.hypot(axPt.x - ox, axPt.z - oz);
+          if (segL > 0.01) { var bk = Math.max(0, segL - (axD - wantDist)); axPt = { x: ox + (axPt.x - ox) * bk / segL, z: oz + (axPt.z - oz) * bk / segL }; axD = Math.hypot(axPt.x - tx, axPt.z - tz); }
+        }
+        best = axPt; bd = axD; keepFraming = true;
+      }
+    }
+    if (!keepFraming && Math.hypot(desired.x - tx, desired.z - tz) >= wantDist - 0.35 && igridFreeAt(gi, desired.x, desired.z) && sightClear3D(gi, desired.x, desired.y, desired.z, tx, tz)) {
+      best = { x: desired.x, z: desired.z };
+      bd = Math.hypot(desired.x - tx, desired.z - tz);
+      keepFraming = true;
+    }
+  }
   /* CADRAGE GARANTI : si le rayon derrière le personnage est bloqué à
      moins de 2,0 m (cloison de la régie à 0,82 m du spawn, canapé et mur
      sud de la maison…), reculer dans l'axe est impossible — on cherche
@@ -2212,7 +2259,7 @@ function clampCameraToGrid(gi, tx, tz, desired, wantDist) {
      distance intérieure visée (wantDist, selon le zoom). La caméra ne reste donc
      jamais collée dans la tête faute de place dans l'axe, à AUCUN spawn
      intérieur (portes, ?goto, ascenseur, retours d'action). */
-  if (bd < wantDist - 0.35) {
+  if (bd < wantDist - 0.35 && !keepFraming) {
     var baseAng = Math.atan2(desired.x - ox, desired.z - oz);
     if (bd > 0.01 && best) baseAng = Math.atan2(best.x - ox, best.z - oz);
     var OFFS = [0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.0, -2.0, 2.5, -2.5, Math.PI];
@@ -2303,6 +2350,7 @@ var CAM_IN_SNAP_MIN = 3.4;  // VERSION CONSOLIDÉE (B3, cadrage LARGE) : distanc
 var CAM_IN_MIN_SEP = 3.4;   // séparation minimale permanente en intérieur (même relèvement ; le plancher effectif est min(3,4, distance du zoom courant) pour ne pas combattre un zoom avant délibéré, et « jusqu'au mur » dans les poches trop étroites)
 var camSnapFresh = false;   // vrai pendant la frame qui suit un snap (lissage suspendu)
 var camLastZone = 'out';    // filet de sécurité : snap sur toute transition extérieur -> intérieur
+var hallAnchor = null;      // PASSE POST-?v=15 : point d'arrivée dans le hall (révélation FOV du logo, voir updateCamera)
 /* ---------- PASSE CORRECTIVE N°3 (2026-12-20) : anti-occlusion du snap ----------
    Constat réel n°3 : un point caméra « libre » sur la grille ne garantit
    PAS une vue dégagée — à ?goto=maison, la caméra retenue voyait le
@@ -2349,6 +2397,42 @@ function camViewBlocked(gi, x0, z0, x1, z1) {
     if (m[cz * g.nx + cx]) return true;
   }
   return false;
+}
+/* PASSE POST-?v=15 (2026-12-21) — visée 3D tenant compte des HAUTEURS :
+   camViewBlocked est un test 2D (XZ) : il déclare « bloquée » toute
+   visée traversant un meuble du masque haut, même un canapé de 1,08 m
+   que la caméra (à +1,50 m, visée buste à +1,35 m) survole en réalité.
+   Ce test-ci échantillonne le segment caméra -> buste et ne bloque que
+   si un RECT « haut » de la grille (même filtre que le masque haut)
+   dépasse la ligne de visée à cet endroit — ou si une cellule de grille
+   bloquée n'est expliquée par AUCUN rect (géométrie de GLB sans rect :
+   prudent, on bloque). Pour la couverture, les rects sont élargis de
+   0,45 m : les grilles dilatent le mobilier de 0,20 m ET l'arrondi des
+   cellules (floor aux deux bouts du fill) peut ajouter une cellule de
+   0,25 m — mesuré sur la grille maison : le canapé rasterisé court
+   jusqu'à x = -5,25 pour un rect finissant à -5,7. */
+function sightClear3D(gi, cx, cy, cz, tx, tz) {
+  var g = IGRIDS[gi]; if (!g) return false;
+  var bustY = g.floorY + 1.35;
+  var d = Math.hypot(tx - cx, tz - cz);
+  if (d < 0.8) return true;
+  var n = Math.max(1, Math.ceil((d - 0.85) / 0.12));
+  for (var i = 0; i <= n; i++) {
+    var s = 0.3 + (d - 0.85) * (i / n);
+    var t = s / d;
+    var px = cx + (tx - cx) * t, pz = cz + (tz - cz) * t;
+    var sightY = cy + (bustY - cy) * t;
+    var covered = false;
+    for (var r = 0; r < RECTS.length; r++) {
+      var rc = RECTS[r];
+      if (rc.y1 - g.floorY < 0.85 || rc.y0 > g.floorY + 0.55) continue;
+      if (px < rc.x0 - 0.45 || px > rc.x1 + 0.45 || pz < rc.z0 - 0.45 || pz > rc.z1 + 0.45) continue;
+      covered = true;
+      if (rc.y1 > sightY - 0.04) return false;   // un obstacle haut coupe la visée
+    }
+    if (!covered && igridBlocked(gi, px, pz)) return false;   // cellule bloquée sans rect : géométrie GLB, on bloque
+  }
+  return true;
 }
 /* Meilleur point caméra autour du personnage dans la grille intérieure :
    éventail complet (pas de 15°) en partant de la direction préférée
@@ -2416,6 +2500,38 @@ function snapInteriorCamera(preferOverride) {
   camPos = new THREE.Vector3(spot.x, y, spot.z);
   camYaw = Math.atan2(player.position.x - spot.x, player.position.z - spot.z);
   camSnapFresh = true; // la frame suivante conserve ce placement, sans lissage
+}
+/* PASSE POST-?v=15 — cadrage d'arrivée du HALL, explicite et SUR L'AXE :
+   le snap générique plaçait la caméra en diagonale (éventail de
+   directions), puis le suivi la rabattait de profil : logo croppé à
+   l'arrivée dans les fenêtres étroites, et à TOUS les formats après
+   quelques secondes de suivi (reproduit en simulation). Ici, le
+   personnage arrive sur l'axe du logo (z local -3,6 ; spawn du registre
+   et ?goto alignés en (11,4 ; -3,6), cap -π/2 = face au logo) et la
+   caméra est posée EXPLICITEMENT sur le même axe, au point libre le
+   plus éloigné vers l'entrée (mesuré sur la grille réelle : x ≈ 13,49,
+   la façade d'entrée rasterisée bloque au-delà) — soit ~3,13 m devant
+   le plan du logo (x = 10,36), la plus grande distance utile que la
+   pièce permette, à +1,70 m de haut. Le suivi conserve ensuite ce point
+   (conservation d'axe de clampCameraToGrid, branche hall) et la
+   révélation FOV fait tenir le logo entier même en fenêtre carrée. */
+function frameHallArrival() {
+  if (!player) return;
+  var pz = player.position.z;
+  var far = farthestFreeOnSegment(2, player.position.x, pz, SX(13.9), pz, false);
+  var cx = far.dist >= 1.2 ? far.x : player.position.x + 2.0;
+  camPos = new THREE.Vector3(cx, STUDIO_FLOOR_RDC + 1.7, pz);
+  camYaw = -Math.PI / 2;
+  camSnapFresh = true;
+  /* Sans ceci, le filet de sécurité d'updateCamera (« snap sur toute
+     transition extérieur -> intérieur ») refait un snap GÉNÉRIQUE dès
+     la première frame suivant l'entrée — camLastZone vaut encore
+     'out' — et écrase ce cadrage d'axe par sa diagonale d'éventail.
+     L'arrivée est déjà cadrée : on déclare la zone comme vue. On pose
+     aussi l'ancre de révélation FOV ici : la détection de transition
+     d'updateCamera ne la verrait pas (la zone est déjà « hall »). */
+  camLastZone = 'hall';
+  hallAnchor = { x: player.position.x, z: player.position.z };
 }
 function playerZone() {
   if (!player) return 'out';
@@ -2574,6 +2690,23 @@ function updateCamera(dt) {
   /* Filet structurel : toute transition extérieur -> intérieur non
      couverte par un hook d'arrivée déclenche quand même le snap. */
   if (indoor && camLastZone === 'out' && S.started) snapInteriorCamera();
+  /* PASSE POST-?v=15 — RÉVÉLATION DU LOGO DU HALL : à l'arrivée dans le
+     hall (porte, ?goto, descente d'ascenseur), tant que le personnage
+     n'a pas bougé de son point d'arrivée, le champ passe de 58° à 68°
+     pour ce seul cadrage. Mesure (grille réelle) : la caméra d'axe est
+     à ~13,5 en local, soit 3,13 m devant le plan du logo — demi-angle
+     requis ~32°, alors qu'une fenêtre carrée n'offre que 29° de
+     demi-champ horizontal à fov 58 : le logo y est croppé QUEL QUE SOIT
+     le placement. À fov 68, le demi-champ carré vaut 34° : le logo
+     entier tient à tous les formats. Dès le premier pas (> 0,4 m) ou
+     la sortie du hall, le champ revient à 58° en fondu (~10°/s). */
+  if (zone === 'hall' && camLastZone !== 'hall') hallAnchor = { x: target.x, z: target.z };
+  if (zone !== 'hall') hallAnchor = null;
+  var wantFov = (zone === 'hall' && hallAnchor && Math.hypot(target.x - hallAnchor.x, target.z - hallAnchor.z) < 0.4) ? 68 : 58;
+  if (typeof camera.fov === 'number') {
+    var fovStep = clamp(wantFov - camera.fov, -dt * 45, dt * 45);
+    if (Math.abs(fovStep) > 0.001) { camera.fov += fovStep; camera.updateProjectionMatrix(); }
+  }
   camLastZone = zone;
   if (!camPos) camPos = desired.clone();
   else if (camSnapFresh) camSnapFresh = false; // frame du snap : placement conservé tel quel, aucun lissage
@@ -2748,20 +2881,26 @@ function defineInteractables() {
         player.position.set(HX(-7.5), HOUSE_FLOOR_RDC, HZ(0.5));   // on se lève DEVANT le canapé (côté assise, à l'ouest)
         playerHeading = -Math.PI / 2;
         player.rotation.y = playerHeading;
-        /* PASSE CANAPÉ (2026-12-20, chantier 3 — vidéo de Naya : au
-           lever, la caméra « dérive lentement de côté, personnage en
-           profil, la pièce pivote ») : CAUSE — l'ancien
-           snapInteriorCamera() cherchait un point « derrière » le
-           personnage, mais ce rayon (vers l'est) traverse le canapé
-           (masque haut) : le snap retenait un point LATÉRAL (nord ou
-           sud), puis le suivi normal, qui veut la caméra derrière à
-           l'est, luttait frame par frame contre le clamp de grille —
-           d'où la dérive lente. CORRECTION : AUCUN snap au lever. La
-           caméra d'assise est DÉJÀ derrière lui à l'est (voir plus
-           bas, chantier 2), exactement là où le suivi normal la veut
-           pour un cap -π/2 : on conserve camPos et camYaw tels quels,
-           le retour au suivi se fait sans rotation ni à-coup, en
-           douceur. Même principe appliqué au retour du bureau. */
+        /* PASSE POST-?v=15 (2026-12-21) — lever du canapé, ÉCHEC RÉEL
+           ?v=15 (vu 2 fois, caméra STABILISÉE en profil) : la passe
+           précédente (« aucun snap, on conserve camPos/camYaw ») était
+           juste sur le snap mais fausse sur le suivi : dès la frame
+           suivante, clampCameraToGrid recalculait le point visé — le
+           rayon grille derrière le personnage est coupé par le canapé,
+           son « cadrage garanti » partait donc en éventail et retenait
+           un point LATÉRAL (sud), et le lissage y stabilisait la
+           caméra. Reproduit en simulation sur le code : caméra à 110°
+           du cap (profil) en 0,5 s. DOUBLE CORRECTION : (1) la
+           conservation d'axe de clampCameraToGrid (branche « point
+           visé » : la visée 3D passe PAR-DESSUS le dossier de 1,08 m,
+           le point visé à l'est est donc conservé, l'éventail ne
+           s'applique plus) ; (2) ici, placement EXPLICITE de la caméra
+           derrière lui dès le lever — même point que la visée du suivi
+           (à l'est, +1,50 m) : l'état final est garanti dès la première
+           frame, sans dépendre de l'état antérieur. */
+        camPos = new THREE.Vector3(HX(-3.9), HOUSE_FLOOR_RDC + 1.5, HZ(0.5));
+        camYaw = -Math.PI / 2;
+        camSnapFresh = true;
         playClip('idle');
         return;
       }
@@ -3001,6 +3140,7 @@ function enterBuilding(entry) {
     player.rotation.y = playerHeading;
     camYaw = playerHeading;
     snapInteriorCamera(); // SNAP d'arrivée : placement explicite ≥ 2,6 m dans la coque (voir passe n°2)
+    if (entry.id === 'studio') frameHallArrival(); // PASSE POST-?v=15 : arrivée hall recadrée sur l'axe du logo (le snap générique partait en diagonale)
     S.doorCooldownUntil = Date.now() + 1000;
   }).then(function () { buildGuidePath(); saveGame(); });
 }
@@ -4116,7 +4256,7 @@ function startGame() {
   if (gotoName && player) {
     var GP = {
       maison: { x: HX(0), y: HOUSE_FLOOR_RDC, z: HZ(4.9), h: Math.PI, elev: null, inside: 'maison' },   // VERSION CONSOLIDÉE : spawn de la NOUVELLE maison (= spawn du registre)
-      hall:   { x: SX(12.2), y: STUDIO_FLOOR_RDC,   z: SZ(-3.6),  h: -Math.PI / 2, elev: 0, inside: 'studio' },   // PASSE CORRECTIVE (2026-12-20) : arrivée CÔTÉ ENTRÉE, en (12,2 ; -3,6), cap -π/2 = face au logo (direction -x locale, logo en x = 10,36, z -5,8..-1,4) ; le snap place la caméra derrière lui (côté est) : le logo entier tient dans le champ VERTICAL du jeu (FOV 58°), personnage cadré avec marge. Les fronts d'ascenseur (~4 m à l'ouest, derrière le mur du logo) ne peuvent PAS tenir dans le même cadre — priorité au logo. Historique : (8,2 ; -1,1) cap 1,81 était à l'ouest du logo, masqué par un pilier ; les « preuves » antérieures utilisaient une FOV horizontale alors que le jeu rend en FOV verticale.
+      hall:   { x: SX(11.4), y: STUDIO_FLOOR_RDC,   z: SZ(-3.6),  h: -Math.PI / 2, elev: 0, inside: 'studio' },   // PASSE POST-?v=15 : arrivée SUR L'AXE DU LOGO en (11,4 ; -3,6), cap -π/2 = face au logo (plan x = 10,36, z -5,8..-1,4) ; caméra d'arrivée explicite sur le même axe via frameHallArrival (x ≈ 13,49, le plus loin que la pièce permette) + révélation FOV 68° tant que le personnage ne bouge pas : le logo entier tient en 16:9, 4:3 ET carré. Historique : (8,2 ; -1,1) était masqué par un pilier ; (12,2 ; -3,6) + snap générique plaçait la caméra en diagonale puis le suivi la rabattait de profil (logo croppé à tous les formats après quelques secondes, reproduit en simulation).
       studio: { x: SX(-5.2), y: STUDIO_FLOOR_ETAGE, z: SZ(2.6),   h: Math.PI, elev: 1, inside: 'studio' },
       regie:  { x: SX(-5.5), y: STUDIO_FLOOR_ETAGE, z: SZ(-12.15), h: Math.PI, elev: 1, inside: 'studio' }
     }[gotoName];
@@ -4128,6 +4268,7 @@ function startGame() {
       S.doorCooldownUntil = Date.now() + 1000;
       S.guideAsked = true; S.guideOn = false;
       snapInteriorCamera(); // arrivée par hook de test : même snap que les portes (le hook ne réinitialisait pas camPos avant la passe n°2)
+      if (gotoName === 'hall') frameHallArrival(); // PASSE POST-?v=15 : même cadrage d'axe que l'arrivée par la porte
     }
   }
   if (wasFreshBoot) suppressSave = false; // partie neuve lancée : sauvegardes réactivées
