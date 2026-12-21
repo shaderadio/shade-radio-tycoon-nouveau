@@ -253,7 +253,7 @@
         <div id="joystick"><div id="joy-knob"></div></div>
         <button class="btn btn-gold hidden" id="btn-action"><span id="action-label">Action</span><small id="action-sub"></small></button>
         <div id="elevator-panel" class="hidden">
-          <button class="btn btn-gold" id="btn-elev-up">⬆ Monter au studio</button>
+          <button class="btn btn-gold" id="btn-elev-up">⬆ Monter à l'étage</button>
           <button class="btn btn-ghost" id="btn-elev-down">⬇ Descendre à l'accueil</button>
         </div>
         <div id="toast"></div>
@@ -461,23 +461,19 @@ var INTERIORS = [
     door: { x0: TOWER.x + 9.45, z0: TOWER.z - 1.4, x1: TOWER.x + 12.45, z1: TOWER.z + 1.4 },   // ?v=23 point 7 : couloir du sas translaté de -5,35 en x avec le sas (dos contre la façade réelle)
     anchor: { x: TOWER.x + 14.45, z: TOWER.z, h: -Math.PI / 2 },   // ?v=23 point 7 : 1,2 m devant la face avant du sas (x 52,97), même translation -5,35
     shell: SHELL_STUDIO_POS,
-    /* Arrivée hall CÔTÉ ENTRÉE, DÉCALÉE AU SUD DU LOGO (micro-passe
-       « HALL DÉCALÉ », mesures sur le GLB et la grille réels) : le
-       logo du hall est un plan en x local = 10,36, z de -5,8 à -1,4
-       (centre -3,6 ; 4,40 m de large), fait pour être vu depuis
-       l'ENTRÉE (est, portes en x = 14). Spawn en (11,15 ; -0,81) :
-       juste au sud du bord du logo, hors du rectangle de sortie
-       (lx < 13,1), à 0,86 m du pilastre doré sud, chemin grille libre
-       vers l'ascenseur (20 cellules) ; cap -2,8657 = face au centre
-       du logo. La caméra d'arrivée reste SUR L'AXE (z = -3,6), posée
-       par frameHallArrival (point libre le plus éloigné vers
-       l'entrée, x ≈ 13,54) avec cadrage gelé (hallFrame) : le logo
-       entier et le slogan entier sont visibles dès la première
-       image, le personnage debout À CÔTÉ du logo. Historique :
-       (8,2 ; -1,1) masqué par un pilier ; (11,4 ; -3,6) sur l'axe
-       (passe post-?v=15) : logo entier mais centre masqué par le
-       personnage — vérification réelle ?v=16. */
-    spawn: { lx: 11.15, lz: -0.81, y: STUDIO_FLOOR_RDC, h: -2.8657 },
+    /* Arrivée hall CÔTÉ ENTRÉE, DÉCALÉE AU SUD DU LOGO.
+       ?v=24 : le logo du hall (plan détouré, réduit à 30 %) est
+       REPOSÉ sur la face intérieure du Mur_Est (x local 13,83,
+       z de -5,8 à -1,4, centre -3,6, hauteur 1,55) — son ancien
+       support (le mur est de la bande ascenseur, x = 10,36) est
+       supprimé du GLB avec le reste de la bande. Spawn en
+       (11,15 ; -0,81) INCHANGÉ : juste au sud du bord du logo,
+       hors du rectangle de sortie (lx < 13,1), chemin grille libre
+       vers l'ascenseur et vers la porte du studio ; cap 2,376 =
+       face au centre du logo (recalculé, voir frameHallArrival).
+       Historique : (8,2 ; -1,1) masqué par un pilier ; (11,4 ; -3,6)
+       sur l'axe de l'ancien plan (passe post-?v=15). */
+    spawn: { lx: 11.15, lz: -0.81, y: STUDIO_FLOOR_RDC, h: 2.376 },   // ?v=24 : cap recalculé pour le logo REPOSÉ sur le Mur_Est (centre (13,83 ; -3,6)) — atan2(2,68 ; -2,79) ≈ 2,376 depuis le spawn (était -2,8657 pour l'ancien plan x = 10,36)
     exit: { lx0: 13.1, lz0: -1.7, lx1: 14.7, lz1: 1.7 },
     camDist: 2.9
   }
@@ -544,8 +540,8 @@ function decodeGrid() {
 var IGRIDS = [
   { ox: -406.4, oz: -3.4, cell: 0.25, nx: 52, nz: 28, floorY: -59.9, b64: "////////5////////n////98F+YAAGBnwQ5gAAYGfBDmAAAAZ8EOYAAAAHwQ5gAAAAfBDmAAAAB8EOYAAAAHwQ5gAAAGAADmAAAAYAAOY//AB///5n/8AH///mf/wAf//+AB/+AAAAAAH/4AAAAAAf/gAAAAAB9+AAAAAAH24AAAAAAf/gAAAAAB/+AAAABgAAAAAADmAAAAAAAOf//4A///5///gD///g+AAAAAPgD8AAAAA+A=" },
   { ox: -412.1, oz: -3.4, cell: 0.25, nx: 83, nz: 28, floorY: -56.71, b64: "AAAAAAAAAAAAAB/////////////5/////////////6AAAOf8YADAAMA0AAAc/4wAGAAYBoAAAB/xgAMAAADQAAAD/jAAYAAAGgAAAH/GAAwAAANAAAAMGMABgAAAaAAAAf8YADAAAA0AAAA/4AAAAAABoAAAB/wAAAAAADQAAAD/gAAAAAAGgAAAf/wAAH/8ANAAAAAAAAAAAAAaAAAAAAAAAAAAA0AAAAAAAAAAAABoAAAAAB/H8AAADQAAAAAD+P4AAAGgAAAAAAAAwAAANAAAAAAAABgAAAaAAAAAAYADAAAA0AAAcAAwAGAAYBoAAA4ABgAMAAwDQAAB///////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAA" },
-  { ox: 385.6, oz: -18.4, cell: 0.25, nx: 116, nz: 148, floorY: -59.91, b64: "f//////////////////P//////////////////7//////////////////+4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA////+AA7gAAAAAAAAAAP////wAO4AAAAAAAAAADwDAAAADuAAAAAAAAAAA4AwAAAA7gAAAAAAAAAAOAMAAQAO4AAAAAAAAAADgDAAEADuAAAAAAAAAAA4AwABAA7gAAAAAAAAAAPAMAAQAO4AAAAAAAAAAD//AAcADuAAAAAAAAAAA4AQAHAA7gAAAAAAAAAAP/8ABwAO4AAAAAAAAAADwDAAcADuAAAAAAAAAAA8AwAHAA7gAAAAAAAAAAPAMABwAO4AAAAAAAAAADwAAAcADuAAAAAAAAAAA8AAAHAA7gAAAAAAAAAAPAAABwAO4AAAAAAAAAADwAAAcADuAAAAAAAAAAA8AwAHAA7gAAAAAAAAAAPAMABwAO4AAAAAAAAAADwDAAcADuAAAAAAAAAAA//wAHAA7gAAAAAAAAAAP/8ABwAO4AAAAAAAAAAD//AAAADuAAAAAAAAAAA+AwAAAADgAAAAAAAAAAPgMAAAAA4AAAAAAAAAAD4AAAAAAOAAAAAAAAAAA+AAAAAADgAAAAAAAAAAPgAAAAAA4AAAAAAAAAAD4AAAAAAOAAAAAAAAAAA+AwAAAADgAAAAAAAAAAP/8AAAAG4AAAAAAAAAAD//AAcADuAAAAAAAAAAA//wAHAA7gAAAAAAAAAAPAMABwAO4AAAAAAAAAADwDAAcADuAAAAAAAAAAA8AwAHAA7gAAAAAAAAAAPAAABwAO4AAAAAAAAAADwAAAcADuAAAAAAAAAAA8AAAHAA7gAAAAAAAAAAPAAABwAO4AAAAAAAAAADwD//4ADuAAAAAAAAAAA8AgAGAA7gAAAAAAAAAAPAIABgAO4AAAAAAAAAAD/+AAYADuAAAAAAAAAAA////+AA7gAAAAAAAAAAP////wAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO///////////////////v//////////////////5//////////////////+AAAAAAAAAAAAAAAAAAAA==" },
-  { ox: 385.6, oz: -18.4, cell: 0.25, nx: 116, nz: 148, floorY: -55.85, b64: "f//////////////////P//////////////////7//////////////////+4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAAAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAOAAAAAAO4AAAB//AAAADgAAAAADuAAAAaSwAAAA4AAAAAA7gAAAGgsAAAAOAAAAAAO4AAABv7AAAADgAAAAADuAAAAf/wAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADv///////////4AAAAAA7///////////+AAAAAAO4QIAAAAAAAADgAAAAADuAAAAAAAAAAAYAAAAAA7gAAAAAAAAAAAAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAGAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA////+AA7gAAAAAAAAAAP////wAO4AAAAAAAAAADwBAAAADuAAAAAAAAAAA4AQAAAA7gAAAAAAAAAAOAEAAAAO4AAAAAAAAAADgBAAAADuAAAAAAAAAAA4AwAAAA7gAAAAAAAAAAPAMAAAAO4AAAAAAAAAAD//AAcADuAAAAAAAAAAA4AQAHAA7gAAAAAAAAAAP//ABwAO4AAAAAAAAAADwDwAcADuAAAAAAAAAAA8A8AHAA7gAAAAAAAAAAPAMABwAO4AAAAAAAAAADwBAAcADuAAAAAAAAAAA8AQAHAA7gAAAAAAAAAAPAEABwAO4AAAAAAAAAADwBAAcADuAAAAAAAAAAA8AwAHAA7gAAAAAAAAAAPAPABwAO4AAAAB8AAAADwDwAcADuAAAAAfAAAAA//8AHAA7gAAAAPwAAAAP/8ABwAO4AAAAH0AAAADwDAAAADuAAAABfgAAAA8AwAAAA7gAAAAXwAAAAPAMAAAAO4AAAAD8AAAADwAAAAADuAAAAB/AADwA8AAAAAA7gAAAAPwAAAAPAAAAAAO4AAAAB8AAAADwAAAAADuAAAAAfAAAAA8AwAAAA7gAAAAHwAAAAPAMAAAAO4AAAAB8AAAADwDAAcADuAAAAAfAAAAA//8AHAA7gAAAAHwAAAAPAPABwAO4AAAAAQAAAADwDwAcADuAAAAAAAAAAA8AwAHAA7gAAAAAAAAAAPAEABwAO4AAAAAAAAAADwBAAcADuAAAAAAAAAAA8AQAHAA7gAAAAAAAAAAPAEABwAO4AAAAAAAAAADwDAAYADuAAAAAAAAAAA8AwAGAA7gAAAAAAAAAAPAMABgAO4AAAAAAAAAAD//AAYADuAAAAAAAAAAA////+AA7gAAAAAAAAAAP////wAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO/////+f/////gAAAAADv////+H/////4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAA/gAAAA4AAAAAA7gAAAAMcAAAAOAAAAAAO4AAAAHGAAAADgAAAAADuAAAAA/gAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAABgAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAAAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAYAAAAAA7hAAAAAAAAAAOAAAAAAO///////////////////v//////////////////5//////////////////+AAAAAAAAAAAAAAAAAAAA==" }
+  { ox: 385.6, oz: -18.4, cell: 0.25, nx: 116, nz: 148, floorY: -59.91, b64: "f//////////////////P//////////////////7//////////////////+4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAB8AAAAAAAAAAAA7gAAAAfAAAAAAAAAAAAO4AAAAHwAAAAAAAAAAADuAAAAB8AAAAAAAAAAAA7gAAAH/8AAAAAAAAAAAO4AAAB//AAAAAAAAAAADuAAAAf/wAAAA4AAAAAA7gAAAH/8AAAAOAAAAAAO4AAAB//AAAADgAAAAADuAAAAf/wAAAA4AAAAAA7gAAAH/8AAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO////////////gAAAAADv///////////4AAAAAA7///////////+AAAAAAO////////////gAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAAH/AAAAA7gAAAAAAAAAAB/wAAAAO4AAAAAAAAAAAQAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAAAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAAD/8AAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAP/wAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAf4AAAAPAAAAAAO4AAAAH+AAAADwAAAAADuAAAAB/gAAAA//AAAAA7gAAAAf4AAAAP/wAAAAO4AAAAH+AAAAD/8AAAADuAAAAB/gAAAA+AAAAAADgAAAAf4AAAAPgMAAAAA4AAAAH+AAAAD4AAAAAAOAAAAB/gAAAA+AAAAAADgAAAAf4AAAAPgAAAAAA4AAAAH+AAAAD4AAAAAAOAAAAB/gAAAA+AAAAAADgAAAAf4AAAAP/wAAAAG4AAAAH+AAAAD/8AAAADuAAAAB/gAAAA//AAAAA7gAAAAf4AAAAPAAAAAAO4AAAAH+AAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAAD/+AAAADuAAAAAAAAAAA////4AA7gAAAAAAAAAAP///+AAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO////////////gAAAAADv///////////4AAAAAA7///////////+AAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO///////////////////v//////////////////5//////////////////+AAAAAAAAAAAAAAAAAAAA==" },
+  { ox: 385.6, oz: -18.4, cell: 0.25, nx: 116, nz: 148, floorY: -55.85, b64: "f//////////////////P//////////////////7//////////////////+4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAAAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADv///////////4AAAAAA7///////////+AAAAAAO4QIAAAAAAAADgAAAAADuAAAAAAAAAAAYAAAAAA7gAAAAAAAAAAAAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAGAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA//AAAAA7gAAAAAAAAAAP/wAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAAD/8AAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAP/xAAAAO4AAAAAAAAAADwAQAAADuAAAAAAAAAAA8AEAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPABAAAAO4AAAAAAAAAADwAQAAADuAAAAAAAAAAA//EAAAA7gAAAAAAAAAAP/wAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAMAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAADwA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA//EAAAA7gAAAAAAAAAAPABAAAAO4AAAAAAAAAADwAQAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAAD//AAAADuAAAAAAAAAAA////4AA7gAAAAAAAAAAP///+AAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO/////+f/////gAAAAADv////+H/////4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAA/gAAAA4AAAAAA7gAAAAMcAAAAOAAAAAAO4AAAAHGAAAADgAAAAADuAAAAA/gAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAABgAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAAAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAYAAAAAA7hAAAAAAAAAAOAAAAAAO///////////////////v//////////////////5//////////////////+AAAAAAAAAAAAAAAAAAAA==" }
 ];
 var igridData = [];
 function decodeIGrids() {
@@ -704,7 +700,7 @@ var SRT2 = {
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
-  { key: 'studio',    label: 'Studio de la tour',  path: 'studio-interieur.glb',      size: 7995348 },
+  { key: 'studio',    label: 'Studio de la tour',  path: 'studio-interieur.glb',      size: 7993948 },
   { key: 'bureau',    label: 'Bureau moderne',     path: 'bureau-moderne.glb',        size: 911340 },
   { key: 'entree',    label: 'Entrée vitrée de la tour', path: 'entree-verre.glb',    size: 153164 },
   { key: 'perso',     label: 'Personnage',         path: 'personnage-naya-jeu.glb',   size: 7039604 },
@@ -954,42 +950,47 @@ function buildCollidersAndSurfaces() {
   sRect(13.85, -18.15, 14.15, 18.15, YE[0], YE[1]);               // Mur_Est_Etage (vitre fermée au centre)
   sRect(-14.15, -18.15, 14.15, -17.85, SY, SY + 7.6);             // Mur_Nord (2 niveaux)
   sRect(-14.15, 17.85, 14.15, 18.15, SY, SY + 7.6);               // Mur_Sud (2 niveaux)
-  /* Cloison_Hall au RDC : FERMÉE dans le modèle v2 (bouchons) — aucun
-     passage vers les pièces ouest au RDC, on ne circule que dans le hall. */
-  sRect(3.35, -18.15, 3.65, 18.15, YR[0], YR[1]);                 // Cloison_Hall (RDC)
+  /* Cloison_Hall au RDC — PASSE ?v=24 (migration du studio décidée
+     par Naya le 2026-12-21 21h17) : les bouchons du modèle sont
+     RETIRÉS du GLB, les portes studio (three.z [-6,55 ; -5,40],
+     mesurée dans le modèle) et régie ([-15,15 ; -14,00]) s'ouvrent
+     sur les pièces ouest ; la porte sud ([16,15 ; 17,30]) reste
+     BOUCHÉE par un panneau procédural (réserve scellée, voir
+     buildRdcStudio) : le segment sud reste donc plein. */
+  sRect(3.35, -18.15, 3.65, -15.15, YR[0], YR[1]);                // Cloison_Hall (RDC) — nord de la porte régie
+  sRect(3.35, -14.00, 3.65, -6.55, YR[0], YR[1]);                 // Cloison_Hall (RDC) — entre régie et studio
+  sRect(3.35, -5.40, 3.65, 18.15, YR[0], YR[1]);                  // Cloison_Hall (RDC) — sud de la porte studio (porte réserve scellée incluse)
   /* Cloison_Hall_Etage : portes (three.z) studio [-10,58 ; -9,42],
      régie [-15,18 ; -14,02], bureau [16,12 ; 17,28]. */
   sRect(3.35, -18.15, 3.65, -15.18, YE[0], YE[1]);                // Cloison_Hall_Etage
   sRect(3.35, -14.02, 3.65, -10.58, YE[0], YE[1]);
   sRect(3.35, -9.42, 3.65, 16.12, YE[0], YE[1]);
   sRect(3.35, 17.28, 3.65, 18.15, YE[0], YE[1]);
-  /* Bande ascenseur : mur est de la bande (x ≈ 10,37), ouverture
-     (three.z) [-1,12 ; 0,93] aux deux niveaux. */
-  sRect(10.22, -6.67, 10.52, -1.12, SY, SY + 7.6);
-  sRect(10.22, 0.93, 10.52, 4.68, SY, SY + 7.6);
-  /* Front central de l'ascenseur (x ≈ 6,45) : encadrement des portes de
-     la cabine, ouverture (three.z) [-0,65 ; 0,65] aux deux niveaux. Les
-     deux autres fronts du modèle sont décoratifs et fermés (grille). */
-  sRect(6.30, -6.65, 6.60, -0.65, SY, SY + 7.6);
-  sRect(6.30, 0.65, 6.60, 3.59, SY, SY + 7.6);
-  /* PASSE N°3 — murs d'extrémité du modèle de hall (boîte fermée mesurée
-     sur le GLB : paroi nord à z ≈ 3,58, paroi sud à z ≈ -6,66, x 6,30 à
-     10,37). La grille intérieure les bloque déjà pour le DÉPLACEMENT ;
-     ces RECTS (bande RDC uniquement) les rendent aussi visibles du
-     MASQUE HAUT anti-occlusion de la caméra (passe n°3). */
-  sRect(6.30, 3.42, 10.37, 3.74, YR[0], YR[1]);                 // Mur_Nord du hall (modèle)
-  sRect(6.30, -6.82, 10.37, -6.50, YR[0], YR[1]);               // Mur_Sud du hall (modèle)
-  /* Cloisons régie / bureau : à l'ÉTAGE uniquement dans le modèle v2. */
-  sRect(-14.15, -11.33, 3.5, -10.97, YE[0], YE[1]);               // Cloison_Regie (+ vitre)
+  /* PASSE ?v=24 (décisions de Naya du 2026-12-21, 21h07 + 21h15) —
+     les murs de la bande ascenseur sont SUPPRIMÉS DU GLB aux deux
+     niveaux (Palier_Mats_8 + front complet à l'étage ; HallRDC_Mats_8/
+     9/10/11 au RDC) : palier et hall deviennent des espaces OUVERTS.
+     Leurs RECTS partent avec eux (mur est de la bande, front central,
+     murs d'extrémité du modèle) — ne restent que la cabine, ses
+     portes (maillages dynamiques) et le panneau d'appel. La grille de
+     marchabilité a été recousue en conséquence (chirurgie IGRIDS
+     2 et 3, cellules des murs effacées, plan des portes préservé). */
+  /* Cloisons régie / bureau : à l'ÉTAGE dans le modèle v2 ; la
+     cloison régie (+ vitre) et le mur sud du studio sont RECRÉÉS en
+     procédural au RDC par buildRdcStudio (migration ?v=24). */
+  sRect(-14.15, -11.33, 3.5, -10.97, YE[0], YE[1]);               // Cloison_Regie étage (+ vitre)
   sRect(-14.15, 11.0, -6.18, 11.3, YE[0], YE[1]);                 // Cloison_Bureau (porte Salon)
   sRect(-5.02, 11.0, 3.5, 11.3, YE[0], YE[1]);
-  /* Mobilier de l'ÉTAGE (centres v2 : poste (-5,20 ; 0), Miller
-     (-5,50 ; 13,30), bureau PC (-5,00 ; -14,60) en repère Blender). */
-  sRect(-5.9, -1.88, -4.5, 1.88, SY + 4.0, SY + 6.3);              // Studio_PosteEmission
-  sRect(-6.96, -13.85, -4.04, -12.75, SY + 4.0, SY + 5.1);        // Studio_BureauMiller
-  sRect(-5.82, -14.95, -5.18, -14.30, SY + 4.0, SY + 4.9);        // PASSE CANAPÉ (chantier 4) : chaise de régie procédurale au poste Miller (voir buildStudioDeco) — bande volontairement ≤ 0,75 m au-dessus du sol de l'étage pour rester HORS du masque haut caméra ; le joueur y est posé EXACTEMENT par l'action (placement direct, pas de collideMove) et en ressort par le recul au nord
-  sRect(-5.84, 14.18, -4.16, 15.02, SY + 4.0, SY + 5.1);          // Bureau_BureauPC
-  sRect(-13.95, -2.6, -13.7, 2.6, SY + 4.0, SY + 7.0);            // Logo_Studio (contre le mur ouest en v2)
+  sRect(-14.15, -11.33, 3.5, -10.97, YR[0], YR[1]);               // Cloison_Regie RDC procédurale (+ vitre, voir buildRdcStudio)
+  sRect(-14.15, 11.0, 3.5, 11.3, YR[0], YR[1]);                   // Mur sud du studio RDC procédural (plein : la réserve sud est scellée)
+  /* Mobilier : poste, Miller, chaise de régie et logo studio MIGRÉS
+     au RDC (?v=24) — bandes de hauteur recollées sur le RDC, mêmes
+     hauteurs relatives qu'à l'étage ; le bureau PC reste à l'étage. */
+  sRect(-5.9, -1.88, -4.5, 1.88, SY, SY + 2.3);                   // Studio_PosteEmission (RDC)
+  sRect(-6.96, -13.85, -4.04, -12.75, SY, SY + 1.1);              // Studio_BureauMiller (RDC)
+  sRect(-5.82, -14.95, -5.18, -14.30, SY, SY + 0.9);              // chaise de régie procédurale au poste Miller (RDC) — bande volontairement ≤ 0,9 m au-dessus du sol pour rester HORS du masque haut caméra ; le joueur y est posé EXACTEMENT par l'action (placement direct, pas de collideMove) et en ressort par le recul au nord
+  sRect(-5.84, 14.18, -4.16, 15.02, SY + 4.0, SY + 5.1);          // Bureau_BureauPC (étage, inchangé)
+  sRect(-13.95, -2.6, -13.7, 2.6, SY, SY + 3.0);                  // Logo_Studio (RDC, contre le mur ouest)
   /* Sols studio v2. Marche de 4 cm : le sol de la bande ascenseur est à
      0,00 local, celui du hall et des pièces à 0,04 — gérée par zone via
      groundHeightAt (montée/descente de 4 cm, aucun saut visible). */
@@ -1335,6 +1336,31 @@ function applyAsset(key, gltf) {
      'Ascenseur_Portes_Etage', 'Ascenseur_Boutons', 'Ascenseur_Boutons_Etage', 'Porte_Entree_Gauche', 'Porte_Entree_Droite', 'Porte_Studio',
      'Porte_Regie', 'Porte_Bureau', 'Porte_Salon', 'Plafond_Studio', 'Plafond_Regie', 'Plafond_Bureau', 'Sol_Palier',
      'Studio_DisqueOr_01'].forEach(function (n) { studioNodes[n] = findNode(sc, n); });
+    /* PASSE ?v=24 — MIGRATION DU STUDIO AU REZ-DE-CHAUSSÉE (décision
+       de Naya du 2026-12-21 21h17 : « le studio qui est à l'étage sera
+       l'un des grands studios ; migre le matériel au rez-de-chaussée,
+       bureau contre mur et tous les éléments à leur place »).
+       Le matériel du studio et de la régie DESCEND d'un niveau
+       (-4,06 m en Y local GLB = l'écart entre le sol de l'étage,
+       4,10, et le sol du RDC, 0,04) : poste d'émission (bureau rouge
+       contre le mur ouest, comme en haut), console Miller, disques
+       d'or + leur panneau, logo du studio, casque, Stream Deck et
+       props de régie retrouvent EXACTEMENT les mêmes x/z, un étage
+       plus bas — les pièces ouest du RDC existent déjà dans le
+       modèle (sol, murs, plafond = dalles Sol_*), les cloisons
+       régie / sud sont recréées en procédural (buildRdcStudio) et
+       les bouchons de la Cloison_Hall sont retirés du GLB.
+       La pièce de l'étage est VIDÉE (sols/murs/plafonds propres,
+       portes conservées) : réservée au futur grand studio.
+       Les panneaux acoustiques et le bras micro du GLB, masqués par
+       applyStudioMaterials, ne sont pas déplacés (invisibles) ; le
+       bureau PC de l'étage ne bouge pas. */
+    ['Studio_PosteEmission', 'Studio_BureauMiller', 'Studio_MurDisquesOr',
+     'Studio_DisqueOr_01', 'Studio_DisqueOr_02', 'Studio_DisqueOr_03', 'Studio_DisqueOr_04', 'Studio_DisqueOr_05', 'Studio_DisqueOr_06',
+     'Logo_Studio', 'Studio_Casque', 'Studio_StreamDeck', 'Regie_Props'].forEach(function (n) {
+      var nd = findNode(sc, n);
+      if (nd) nd.position.y -= 4.06;
+    });
     /* DISQUES D'OR (mur ouest du studio, x local -13,80, z 4,14..7,86) :
        présents et dégagés dans le modèle, mais leur matériau « record »
        (n°48, réservé aux 6 plaques) n'a pas de metallicFactor dans le
@@ -1397,6 +1423,30 @@ function applyAsset(key, gltf) {
       lg.position.y += c0.y - c1.y;
       lg.position.z += c0.z - c1.z;
     })();
+    /* PASSE ?v=24 (extension murs d'ascenseur au RDC, Naya 21h15) :
+       le mur support du logo du hall — la face est de la bande
+       ascenseur (plan x local 10,36) — fait partie des murs
+       SUPPRIMÉS du GLB. Le logo (taille réduite −70 % ci-dessus,
+       INCHANGÉE) est donc REPOSÉ sur le mur restant de la même zone
+       d'entrée : la face intérieure du Mur_Est (x local 13,85),
+       au sud des portes d'entrée, même centre en z (−3,6) et même
+       hauteur (1,55 m). Rotation de π autour de Y pour faire face
+       au hall (l'ouest), puis translation mesurée sur la boîte
+       monde pour poser le centre EXACTEMENT sur la cible — même
+       technique que les réductions ci-dessus. Les pilastres dorés
+       qui l'encadrent suivent dans buildStudioDeco, et le cadrage
+       d'arrivée (frameHallArrival) est recalé sur ce centre. */
+    (function () {
+      var lg = findNode(sc, 'Logo_Hall');
+      if (!lg) return;
+      lg.rotation.y += Math.PI;
+      sc.updateMatrixWorld(true);
+      var c1 = new THREE.Box3().setFromObject(lg).getCenter(new THREE.Vector3());
+      var target = new THREE.Vector3(SX(13.83), STUDIO_FLOOR_RDC + 1.55, SZ(-3.6));
+      lg.position.x += target.x - c1.x;
+      lg.position.y += target.y - c1.y;
+      lg.position.z += target.z - c1.z;
+    })();
     // Portes coulissantes automatiques (proximité)
     function sDoor(name, axis, delta, cx, cz, radius) {
       var nd = studioNodes[name];
@@ -1420,6 +1470,7 @@ function applyAsset(key, gltf) {
     applyStudioMaterials(sc);
     buildStudioDeco();
     registerStudioWalls(sc);   // PASSE CORRECTIVE : murs du bloc studio enregistrés pour la transparence d'occlusion intérieure
+    buildRdcStudio();          // PASSE ?v=24 : cloisons procédurales du studio migré au RDC (régie + vitre, mur sud, porte réserve scellée)
   } else if (key === 'bureau') {
     // BUREAU MODERNE de la coque maison : DÉPLACÉ (passe 2026-12-21)
     // dans le COIN STUDIO DE LA CHAMBRE, contre la cloison z = -2.
@@ -1436,6 +1487,15 @@ function applyAsset(key, gltf) {
       if (!o.isMesh) return;
       var ms = Array.isArray(o.material) ? o.material : [o.material];
       ms.forEach(function (mt) { if (mt && typeof mt.metalness === 'number') mt.metalness = 0.3; });
+    });
+    /* ?v=24 RÉALISME : le bureau reçoit l'environnement PMREM de la
+       maison (envMap, intensité 0,5) — avec un métal à 0,3, c'est
+       l'environnement qui le fait vivre au lieu du noir mat. */
+    var envB = ensureHouseEnv();
+    if (envB) sc.traverse(function (o) {
+      if (!o.isMesh) return;
+      var ms = Array.isArray(o.material) ? o.material : [o.material];
+      ms.forEach(function (mt) { if (mt && 'envMap' in mt) { mt.envMap = envB; mt.envMapIntensity = 0.5; } });
     });
     setShadow(sc, true, true);
     sc.position.set(HX(7.56), HOUSE_FLOOR_RDC, HZ(-0.70));
@@ -1539,6 +1599,107 @@ function pfloor(w, d, mat, x, z, parent, y) {
   ms.receiveShadow = true;
   if (parent) parent.add(ms);
   return ms;
+}
+/* ?v=24 : sol PBR — même chose que pfloor mais avec le canal uv2
+   (= uv) requis par aoMap (la carte ARM des textures maison). */
+function pfloorUV2(w, d, mat, x, z, parent, y) {
+  var geo = new THREE.PlaneGeometry(w, d);
+  geo.setAttribute('uv2', geo.attributes.uv);
+  var ms = new THREE.Mesh(geo, mat);
+  ms.rotation.x = -Math.PI / 2;
+  ms.position.set(x, y || 0.012, z);
+  ms.receiveShadow = true;
+  if (parent) parent.add(ms);
+  return ms;
+}
+/* =====================================================================
+   PASSE RÉALISME ?v=24 — PILOTE MAISON (textures PBR + environnement)
+   Textures CC0 Poly Haven (voir le détail des licences dans le
+   rapport de passe) : parquet « wood_floor », enduit « white_stucco »,
+   pierre « marble_01 » — albédo + normale + ARM (R = occlusion
+   ambiante, G = rugosité, B = métal, inutilisé : metalness 0),
+   recompressées (1024-2048). Chargement asynchrone par ImageLoader,
+   double chemin comme le logo du sas ('textures/…' en déployé,
+   'assets/textures/…' dans l'arborescence source) ; en cas d'échec
+   total, l'image est remplacée par le canvas procédural historique :
+   la maison ne casse JAMAIS. Répétitions à l'échelle réelle (tuile
+   parquet 1,7 m, stucco 2,0 m, marbre 1,5 m — tailles physiques
+   publiées par Poly Haven).
+   Éclairage d'environnement : PMREM sur une petite scène « pièce »
+   construite en code (plafond chaud, mur chaud, contre-jour froid,
+   rebond bois au sol — équivalent code-only de RoomEnvironment,
+   aucun asset ajouté), appliqué PAR MATÉRIAU (envMap) aux seuls
+   matériaux de la maison : pas de scene.environment global, le
+   reste du jeu est inchangé. Pas de SSAO ni de bloom : la chaîne
+   CDN (three 0.147 UMD) ne les fournit pas proprement en single
+   file ; l'équivalent retenu = aoMap des cartes ARM + envMap +
+   ombres PCFSoft 2048 (documenté dans le rapport).
+   ===================================================================== */
+var houseEnvMap = null;
+function ensureHouseEnv() {
+  if (houseEnvMap || !renderer) return houseEnvMap;
+  try {
+    var pmrem = new THREE.PMREMGenerator(renderer);
+    var es = new THREE.Scene();
+    var room = new THREE.Mesh(new THREE.BoxGeometry(12, 7, 12), new THREE.MeshBasicMaterial({ side: THREE.BackSide, color: 0x3a3f45 }));
+    room.position.y = 3.0;
+    es.add(room);
+    function panel(w, h, color, mult, x, y, z, rx, ry) {
+      var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(mult) }));
+      m.position.set(x, y, z);
+      if (rx) m.rotation.x = rx;
+      if (ry) m.rotation.y = ry;
+      es.add(m);
+    }
+    panel(6, 6, 0xfff2dd, 11, 0, 6.4, 0, Math.PI / 2, 0);          // plafond lumineux chaud (face vers le bas)
+    panel(5, 3.4, 0xffd9a0, 5, -5.9, 3.0, 0, 0, Math.PI / 2);      // mur chaud latéral (face vers +x)
+    panel(5, 3.4, 0xdfeaf5, 2.5, 0, 3.0, 5.9, 0, Math.PI);         // contre-jour froid (face vers -z)
+    panel(8, 8, 0x8a6f4d, 1.1, 0, -0.4, 0, -Math.PI / 2, 0);       // rebond « bois » au sol (face vers le haut)
+    houseEnvMap = pmrem.fromScene(es, 0.04).texture;
+    pmrem.dispose();
+  } catch (e) { houseEnvMap = null; }
+  return houseEnvMap;
+}
+function flatNorImg() {   // image de repli : normale plate
+  var cv = document.createElement('canvas'); cv.width = cv.height = 4;
+  var ctx = cv.getContext('2d'); ctx.fillStyle = 'rgb(128,128,255)'; ctx.fillRect(0, 0, 4, 4);
+  return cv;
+}
+function midArmImg() {   // image de repli : AO blanche, rugosité ~0,78, métal 0
+  var cv = document.createElement('canvas'); cv.width = cv.height = 4;
+  var ctx = cv.getContext('2d'); ctx.fillStyle = 'rgb(255,200,0)'; ctx.fillRect(0, 0, 4, 4);
+  return cv;
+}
+function weaveNormalImg() {   // normale de tissage procédurale (tapis) — zéro octet d'asset
+  var cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  var ctx = cv.getContext('2d');
+  var img = ctx.createImageData(128, 128);
+  for (var y = 0; y < 128; y++) for (var x = 0; x < 128; x++) {
+    var i = (y * 128 + x) * 4;
+    img.data[i] = 128 + Math.sin(x * Math.PI / 4) * 45;
+    img.data[i + 1] = 128 + Math.sin(y * Math.PI / 4) * 45;
+    img.data[i + 2] = 255; img.data[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  return cv;
+}
+function houseTex(file, srgb, rx, ry, makeFallback) {
+  var tex = new THREE.Texture();
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(rx, ry);
+  if (srgb) tex.encoding = THREE.sRGBEncoding;
+  tex.anisotropy = 8;
+  var il = houseTex.il || (houseTex.il = new THREE.ImageLoader());
+  il.load('textures/' + file,
+    function (img) { tex.image = img; tex.needsUpdate = true; },
+    undefined,
+    function () {
+      il.load('assets/textures/' + file,
+        function (img) { tex.image = img; tex.needsUpdate = true; },
+        undefined,
+        function () { if (makeFallback) { tex.image = makeFallback(); tex.needsUpdate = true; } });
+    });
+  return tex;
 }
 function canvasTexture(w, h, draw, rx, ry) {
   var cv = document.createElement('canvas');
@@ -1999,12 +2160,51 @@ function buildHouseShell(sofaNode, bedNode) {
      ingrédients des captures GTA de Naya. */
   var WH = 3.55;
   var plaster = plasterTexture();
-  function wallMat(color) { return new THREE.MeshLambertMaterial({ color: color, map: plaster }); }
+  /* PASSE RÉALISME ?v=24 — la palette de la maison passe en
+     MeshStandardMaterial LOCALE à cette coque (le lam() global et
+     les autres bâtiments ne changent pas) : enduit stucco CC0 teinté
+     pour les murs (micro-relief + rugosité), bois / métal / or /
+     tissu en PBR simple avec envMap PMREM (maison uniquement).
+     Tous les murs restent en bleu soutenu 0x49688f (photo games
+     room de Naya). Le stucco est partagé avec une répétition
+     unique (2 ; 1,775) : son grain fin supporte l'étirement
+     variable selon la longueur des segments (compromis assumé,
+     documenté dans le rapport de passe). */
+  var envH = ensureHouseEnv();
+  function std(o, envI) {
+    var m = new THREE.MeshStandardMaterial(o);
+    if (envH) { m.envMap = envH; m.envMapIntensity = (envI === undefined ? 0.45 : envI); }
+    return m;
+  }
+  var stuccoDiff = houseTex('maison-mur-diff.jpg', true, 2, 1.775, function () { return plaster.image; });
+  var stuccoNor = houseTex('maison-mur-nor.jpg', false, 2, 1.775, flatNorImg);
+  var stuccoArm = houseTex('maison-mur-arm.jpg', false, 2, 1.775, midArmImg);
+  function wallMat(color) {
+    return std({ color: color, map: stuccoDiff, normalMap: stuccoNor, normalScale: new THREE.Vector2(0.35, 0.35), roughnessMap: stuccoArm, roughness: 1.0, metalness: 0.0 }, 0.35);
+  }
   var wallSalon = wallMat(0x49688f), wallWarm = wallMat(0x49688f), wallCuisine = wallMat(0x49688f),
-      wallChambre = wallMat(0x49688f), wallBain = wallMat(0x49688f), wallBlue = lam(0x16283f),   // PASSE REPEINTURE 2026-12-21 : TOUS les murs de la maison en bleu soutenu 0x49688f (photo games room), texture enduit conservée
-      trimGold = lam(0xc9a227, { emissive: 0x4a3200 }), woodDark = lam(0x6e4f2e),
-      woodMid = lam(0x8a6844), white = lam(0xf4f1ea), fabricBlue = lam(0x2e4a6b),
-      metal = lam(0xb9c0c7), black = lam(0x14161a), counterMat = lam(0xdcd2bd);
+      wallChambre = wallMat(0x49688f), wallBain = wallMat(0x49688f),
+      wallBlue = std({ color: 0x16283f, roughness: 0.9, metalness: 0.0 }, 0.3),
+      trimGold = std({ color: 0xc9a227, emissive: 0x4a3200, metalness: 0.9, roughness: 0.32 }, 0.9),
+      woodDark = std({ color: 0x6e4f2e, roughness: 0.78, metalness: 0.0 }),
+      woodMid = std({ color: 0x8a6844, roughness: 0.74, metalness: 0.0 }),
+      white = std({ color: 0xf4f1ea, roughness: 0.55, metalness: 0.0 }),
+      fabricBlue = std({ color: 0x2e4a6b, roughness: 0.96, metalness: 0.0 }, 0.25),
+      metal = std({ color: 0xb9c0c7, metalness: 0.85, roughness: 0.35 }, 1.0),
+      black = std({ color: 0x14161a, roughness: 0.5, metalness: 0.2 }),
+      counterMat = std({ color: 0xdcd2bd, roughnessMap: houseTex('maison-marbre-arm.jpg', false, 1, 1, midArmImg), roughness: 1.0, metalness: 0.0 }, 0.6);
+  /* ?v=24 : tapis en PBR — l'albédo canvas historique (rugTexture)
+     est conservé, on ajoute une normale de TISSAGE procédurale
+     (canvas généré, zéro octet d'asset) et une rugosité de tissu. */
+  var weaveNor = null;
+  function rugMat() {
+    if (!weaveNor) {
+      weaveNor = new THREE.CanvasTexture(weaveNormalImg());
+      weaveNor.wrapS = weaveNor.wrapT = THREE.RepeatWrapping;
+      weaveNor.repeat.set(6, 6);
+    }
+    return std({ map: rugTexture(), normalMap: weaveNor, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.96, metalness: 0.0 }, 0.25);
+  }
   /* Bandeaux bas (générateurs de texture paramétrés par la longueur) —
      PASSE REPEINTURE 2026-12-21 : espace ouvert et chambre en panneaux
      BLEU PROFOND, salon en LATTES DE BOIS verticales, bain inchangé
@@ -2019,9 +2219,26 @@ function buildHouseShell(sofaNode, bedNode) {
 
   /* ----- Sols par pièce : parquets et carrelages (règle déco de Naya) ----- */
   pfloor(26.4, 17.4, lam(0x8a7a5c), 0, 0, G, 0.004);                                                            // sous-couche (jours de porte)
-  pfloor(18.0, 17.0, new THREE.MeshLambertMaterial({ map: parquetTexture(false, 6, 6) }), -4, 0, G);           // ESPACE OUVERT : UN seul parquet clair continu sur x[-13 ; 5], z[-8,5 ; 8,5] (remplace les anciens sols salon/bureau/cuisine)
-  pfloor(7.73, 6.23, new THREE.MeshLambertMaterial({ map: tileTexture('#a8d4d8', '#eef6f4', 5, 4) }), 8.99, -5.24, G); // BAIN : carreaux aqua/blanc (conservés)
-  pfloor(7.73, 10.23, new THREE.MeshLambertMaterial({ map: parquetTexture(true, 3, 4) }), 8.99, 3.24, G);      // CHAMBRE : parquet bois CHAUD (chantier 7.7 ?v=21, référence chambre gamer de Naya — bruns chauds ; les murs restent bleu 0x49688f)
+  /* ?v=24 RÉALISME : sols PBR CC0 (Poly Haven) — parquet « wood_floor »
+     (tuile physique 1,7 m) pour l'espace ouvert (variante claire
+     étalonnée) et la chambre (variante chaude), pierre « marble_01 »
+     (tuile 1,5 m, carreaux de pierre beige en pose décalée — affectée
+     au sol de bain teinté froid, PAS aux plans de travail qui
+     n'héritent que de sa carte de rugosité) ; albédo + normale + ARM
+     (aoMap + roughnessMap, uv2 posé par pfloorUV2), répétitions à
+     l'échelle réelle. Repli : les canvas procéduraux historiques. */
+  var pqMat = std({ map: houseTex('maison-parquet-diff.jpg', true, 10.6, 10.0, function () { return parquetTexture(false, 6, 6).image; }),
+                    normalMap: houseTex('maison-parquet-nor.jpg', false, 10.6, 10.0, flatNorImg), normalScale: new THREE.Vector2(0.5, 0.5),
+                    aoMap: houseTex('maison-parquet-arm.jpg', false, 10.6, 10.0, midArmImg), roughnessMap: houseTex('maison-parquet-arm.jpg', false, 10.6, 10.0, midArmImg), roughness: 1.0, metalness: 0.0 }, 0.5);
+  pfloorUV2(18.0, 17.0, pqMat, -4, 0, G);           // ESPACE OUVERT : UN seul parquet clair continu sur x[-13 ; 5], z[-8,5 ; 8,5]
+  var mbMat = std({ color: 0xdfe9e8, map: houseTex('maison-marbre-diff.jpg', true, 5.2, 4.2, function () { return tileTexture('#a8d4d8', '#eef6f4', 5, 4).image; }),
+                    normalMap: houseTex('maison-marbre-nor.jpg', false, 5.2, 4.2, flatNorImg), normalScale: new THREE.Vector2(0.4, 0.4),
+                    aoMap: houseTex('maison-marbre-arm.jpg', false, 5.2, 4.2, midArmImg), roughnessMap: houseTex('maison-marbre-arm.jpg', false, 5.2, 4.2, midArmImg), roughness: 1.0, metalness: 0.0 }, 0.55);
+  pfloorUV2(7.73, 6.23, mbMat, 8.99, -5.24, G); // BAIN : pierre claire teintée froid (remplace les carreaux aqua procéduraux au sol ; le bandeau bas aqua des murs est conservé)
+  var pcMat = std({ map: houseTex('maison-parquet-chambre-diff.jpg', true, 4.5, 6.0, function () { return parquetTexture(true, 3, 4).image; }),
+                    normalMap: houseTex('maison-parquet-nor.jpg', false, 4.5, 6.0, flatNorImg), normalScale: new THREE.Vector2(0.5, 0.5),
+                    aoMap: houseTex('maison-parquet-arm.jpg', false, 4.5, 6.0, midArmImg), roughnessMap: houseTex('maison-parquet-arm.jpg', false, 4.5, 6.0, midArmImg), roughness: 1.0, metalness: 0.0 }, 0.5);
+  pfloorUV2(7.73, 10.23, pcMat, 8.99, 3.24, G);      // CHAMBRE : parquet bois CHAUD (référence chambre gamer de Naya — bruns chauds ; les murs restent bleu 0x49688f)
 
   /* ----- Murs (segments alignés sur les colliders) ----- */
   function wall(x0, z0, x1, z1, mat) {
@@ -2094,7 +2311,7 @@ function buildHouseShell(sofaNode, bedNode) {
      dedans (voir updateWallFade), transparence 3D en plus. Les
      disques lumineux et halos, eux, restent visibles (déco du
      plafond, jamais enregistrés). */
-  var houseCeilMesh = pbox(26.5, 0.15, 17.5, lam(0xf5efe2), 0, 3.67, 0, G);
+  var houseCeilMesh = pbox(26.5, 0.15, 17.5, std({ color: 0xf5efe2, map: stuccoDiff, normalMap: stuccoNor, normalScale: new THREE.Vector2(0.25, 0.25), roughness: 0.95, metalness: 0.0 }, 0.3), 0, 3.67, 0, G);   // ?v=24 : plafond en stucco PBR comme les murs (teinte crème conservée)
   registerFadeWall(houseCeilMesh, HX(-13.25), HZ(-8.75), HX(13.25), HZ(8.75), 'maison', HOUSE_FLOOR_RDC + 3.55, HOUSE_FLOOR_RDC + 3.80, 'ceil-house');
   function addHalo(x, y, z, s) { var sp = haloSprite(s); sp.position.set(x, y, z); G.add(sp); }
   [[-8.2, 0.5, 2.3], [0.75, -5.25, 2.0], [0.75, 3.25, 2.1], [9, -5.25, 1.8], [9, 3.25, 2.2]].forEach(function (dp) {
@@ -2222,7 +2439,7 @@ function buildHouseShell(sofaNode, bedNode) {
   miniPot.position.set(-12.6, 0.63, 1.5); G.add(miniPot);
   var miniFol = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), lam(0x4c8a3e));
   miniFol.position.set(-12.6, 0.82, 1.5); G.add(miniFol);
-  pfloor(4.8, 5.4, new THREE.MeshLambertMaterial({ map: rugTexture() }), -10.05, 0.5, G, 0.02); // tapis
+  pfloor(4.8, 5.4, rugMat(), -10.05, 0.5, G, 0.02); // tapis (?v=24 : PBR — albédo canvas conservé + normale de tissage procédurale, voir rugMat)
   pbox(1.1, 0.4, 1.3, woodDark, -11.2, 0.2, 0.5, G);                                      // table basse (pied)
   pbox(1.3, 0.07, 1.4, woodMid, -11.2, 0.44, 0.5, G);                                     // table basse (plateau)
   pbox(0.32, 0.035, 0.24, lam(0xa33), -11.35, 0.495, 0.28, G);                             // livres sur la table basse
@@ -2261,6 +2478,17 @@ function buildHouseShell(sofaNode, bedNode) {
           holder.position.set(cx, 0, cz);
           holder.rotation.y = ry;
           setShadow(holder, true, true);
+          /* ?v=24 RÉALISME : les matériaux du canapé / du lit (GLB,
+             déjà PBR) reçoivent l'environnement PMREM de la maison
+             (envMap, intensité 0,5) — pas de normale ajoutée (leurs
+             UV sont un atlas non uniforme). Les matériaux sont
+             partagés avec la copie « maison en ville » : l'envMap y
+             est invisible (intérieur du modèle), aucun effet de bord. */
+          if (envH) holder.traverse(function (o) {
+            if (!o.isMesh || !o.material) return;
+            var ms = Array.isArray(o.material) ? o.material : [o.material];
+            ms.forEach(function (mt) { if (mt && 'envMap' in mt) { mt.envMap = envH; mt.envMapIntensity = 0.5; mt.needsUpdate = true; } });
+          });
           G.add(holder);
           return;
         }
@@ -2331,7 +2559,7 @@ function buildHouseShell(sofaNode, bedNode) {
 
   /* ----- SALLE À MANGER (centre-nord de l'espace ouvert, à la place
      de l'ancien bureau) : table procédurale, tapis, suspension ----- */
-  pfloor(3.2, 2.4, new THREE.MeshLambertMaterial({ map: rugTexture() }), 0.75, -5.25, G, 0.018);   // tapis sous la table
+  pfloor(3.2, 2.4, rugMat(), 0.75, -5.25, G, 0.018);   // tapis sous la table (?v=24 : PBR, voir rugMat)
   pbox(2.0, 0.06, 1.0, woodMid, 0.75, 0.74, -5.25, G);                                              // plateau 2,0 x 1,0 m
   [[-0.15, -5.65], [1.65, -5.65], [-0.15, -4.85], [1.65, -4.85]].forEach(function (lp) { pbox(0.08, 0.72, 0.08, woodDark, lp[0], 0.36, lp[1], G); });   // 4 pieds
   [[0.05, -6.0, 0], [1.45, -6.0, 0], [0.05, -4.5, 1], [1.45, -4.5, 1]].forEach(function (cp) {        // 4 chaises autour (2 au nord face au sud, 2 au sud face au nord)
@@ -2848,10 +3076,10 @@ function buildStudioDeco() {
      SANS cadre flottant. Plus aucun plan libre au poste. */
   var posteTex = makeLiveScreen('poste'); posteTex.userData.screen.space = 'studio';
   var posteScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 0.75), new THREE.MeshBasicMaterial({ map: posteTex }));
-  posteScreen.position.set(SX(-4.734), SHELL_STUDIO_POS.y + 5.776, SZ(-0.025));
+  posteScreen.position.set(SX(-4.734), STUDIO_FLOOR_RDC + 1.626, SZ(-0.025));   // ?v=24 : le poste est au RDC — même face mesurée, 1,626 m au-dessus du sol du RDC (était +5,776 coque à l'étage)
   posteScreen.rotation.y = -Math.PI / 2;
   G.add(posteScreen);
-  screen(1.6, 0.55, 'regie', SX(-5.5), SHELL_STUDIO_POS.y + 5.15, SZ(-13.94), Math.PI);       // régie : mixage face à l'ingénieur
+  screen(1.6, 0.55, 'regie', SX(-5.5), STUDIO_FLOOR_RDC + 1.0, SZ(-13.94), Math.PI);       // régie : mixage face à l'ingénieur (?v=24 : au RDC, 1,0 m au-dessus du sol — même hauteur relative qu'à l'étage)
   /* PASSE CANAPÉ (2026-12-20, chantier 4 — capture ?v=14 de Naya :
      en régie, le personnage est « assis dans le VIDE devant l'écran
      Miller, aucune chaise au poste »). VÉRIFICATION sur le GLB
@@ -2885,7 +3113,7 @@ function buildStudioDeco() {
     stem.position.set(0, 0.18, 0); chair.add(stem);
     var base = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.32, 0.04, 18), darkMetal);
     base.position.set(0, 0.02, 0); chair.add(base);
-    chair.position.set(SX(-5.5), STUDIO_FLOOR_ETAGE, SZ(-14.62));
+    chair.position.set(SX(-5.5), STUDIO_FLOOR_RDC, SZ(-14.62));   // ?v=24 : chaise de régie migrée au RDC avec le poste Miller
     G.add(chair);
   })();
   screen(1.3, 0.7, 'bureau', SX(-5.0), SHELL_STUDIO_POS.y + 5.2, SZ(15.10), Math.PI);         // bureau de l'étage
@@ -2905,11 +3133,11 @@ function buildStudioDeco() {
   var gold = new THREE.MeshLambertMaterial({ color: 0xc9a227, emissive: 0x5a3d00 });
   [-6.02, -1.18].forEach(function (lz) {
     var p = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.6, 0.2), gold);
-    p.position.set(SX(10.28), STUDIO_FLOOR_RDC + 1.55, SZ(lz));
+    p.position.set(SX(13.80), STUDIO_FLOOR_RDC + 1.55, SZ(lz));   // ?v=24 : pilastres recalés sur le Mur_Est, de part et d'autre du logo reposé (voir applyAsset 'studio')
     G.add(p);
   });
   var strip = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 4.9), new THREE.MeshBasicMaterial({ color: 0xffdf9e }));
-  strip.position.set(SX(8.4), STUDIO_FLOOR_RDC + 3.32, SZ(-3.6));
+  strip.position.set(SX(13.55), STUDIO_FLOOR_RDC + 3.32, SZ(-3.6));   // ?v=24 : bandeau lumineux au-dessus du logo reposé sur le Mur_Est
   G.add(strip);
 
   /* ===== PASSE ROUGE/ANTHRACITE + SIGNALÉTIQUE + SM7B (2026-12-21) =====
@@ -2921,6 +3149,7 @@ function buildStudioDeco() {
      plafond à 3,10) ; Mur_Nord_Etage face régie z = -17,85. Boîtes de
      0,05 d'épaisseur, MeshLambert, teinte variée de ±5 % par panneau. */
   var FE = STUDIO_FLOOR_ETAGE;
+  var FR = STUDIO_FLOOR_RDC;   // ?v=24 : base des éléments du studio et de la régie, MIGRÉS au RDC (les cotes relatives sont celles mesurées à l'étage ; les murs du RDC sont les miroirs procéduraux de buildRdcStudio, mêmes faces)
   var panRed = 0x9e1420, panAnt = 0x24262b;
   /* CHANTIER 5.2 ?v=21 — FUSION DES PANNEAUX ACOUSTIQUES : avant,
      chaque panneau était un mesh avec SON matériau (95 panneaux =
@@ -2946,10 +3175,10 @@ function buildStudioDeco() {
     (hex === panRed ? panGeos.red : panGeos.ant).push(geo);
   }
   function panX(xC, yRel, zLoc, size, hex) {   // panneau plaqué sur un mur d'abscisse constante
-    panGeo(0.05, size, size, SX(xC), FE + yRel, SZ(zLoc), hex);
+    panGeo(0.05, size, size, SX(xC), FR + yRel, SZ(zLoc), hex);
   }
   function panZ(zC, yRel, xLoc, size, hex) {   // panneau plaqué sur un mur de cote constante
-    panGeo(size, size, 0.05, SX(xLoc), FE + yRel, SZ(zC), hex);
+    panGeo(size, size, 0.05, SX(xLoc), FR + yRel, SZ(zC), hex);
   }
   function mergePanGeos(list) {
     var nVerts = 0, nIdx = 0, i, g;
@@ -3017,13 +3246,13 @@ function buildStudioDeco() {
     var m = signMesh(text, w, h, bg, gold);
     m.position.set(x, y, z); m.rotation.y = ry; G.add(m); return m;
   }
-  sign('ON AIR', 1.30, 0.34, '#a5121d', false, SX(-5.5), FE + 2.80, SZ(-10.89), 0);          // côté studio, au-dessus de la vitre (devant le damier de panneaux)
-  sign('ON AIR', 1.30, 0.34, '#a5121d', false, SX(-5.5), FE + 2.62, SZ(-17.80), 0);          // côté régie, mur nord — visible à travers la vitre depuis le studio
+  sign('ON AIR', 1.30, 0.34, '#a5121d', false, SX(-5.5), FR + 2.80, SZ(-10.89), 0);          // ?v=24 : côté studio RDC, au-dessus de la vitre (devant le damier de panneaux)
+  sign('ON AIR', 1.30, 0.34, '#a5121d', false, SX(-5.5), FR + 2.62, SZ(-17.80), 0);          // ?v=24 : côté régie RDC, mur nord — visible à travers la vitre depuis le studio
   sign('SORTIE', 1.50, 0.38, '#1c1e22', true, SX(13.80), STUDIO_FLOOR_RDC + 2.80, SZ(0), -Math.PI / 2);   // hall RDC, au-dessus des portes d'entrée, côté intérieur
-  sign('STUDIO', 1.30, 0.32, '#1c1e22', true, SX(3.74), FE + 2.80, SZ(-10.0), Math.PI / 2);   // palier étage, plaques des portes
-  sign('RÉGIE', 1.30, 0.32, '#1c1e22', true, SX(3.74), FE + 2.80, SZ(-14.6), Math.PI / 2);
-  sign('BUREAU', 1.30, 0.32, '#1c1e22', true, SX(3.74), FE + 2.80, SZ(16.7), Math.PI / 2);
-  sign('SORTIE', 1.50, 0.38, '#1c1e22', true, SX(6.64), FE + 2.80, SZ(0), Math.PI / 2);       // palier étage, au-dessus des portes de l'ascenseur
+  sign('STUDIO', 1.30, 0.32, '#1c1e22', true, SX(3.74), FR + 2.80, SZ(-5.98), Math.PI / 2);   // ?v=24 : plaque de la porte du studio AU RDC (porte mesurée z [-6,55 ; -5,40] dans la Cloison_Hall)
+  sign('RÉGIE', 1.30, 0.32, '#1c1e22', true, SX(3.74), FR + 2.80, SZ(-14.6), Math.PI / 2);   // ?v=24 : plaque de la porte de la régie AU RDC
+  sign('BUREAU', 1.30, 0.32, '#1c1e22', true, SX(3.74), FE + 2.80, SZ(16.7), Math.PI / 2);   // le bureau reste à l'étage : sa plaque reste au palier
+  sign('SORTIE', 1.50, 0.38, '#1c1e22', true, SX(6.64), FE + 2.16, SZ(0), Math.PI / 2);       // palier étage, au-dessus des portes de l'ascenseur — ?v=24 : le front qui le portait est supprimé, il est suspendu sous la dalle du palier (panneau 1,97..2,35 m, dalle dès 2,35 m au-dessus du sol de l'étage)
 
   /* MICRO SHURE SM7B sur bras articulé (procédural) au poste
      d'émission — remplace le MicroBras du GLB, masqué. Le joueur se
@@ -3033,7 +3262,7 @@ function buildStudioDeco() {
   (function () {
     var blackM = new THREE.MeshLambertMaterial({ color: 0x101114 });
     var anthM = new THREE.MeshLambertMaterial({ color: 0x232428 });
-    function P(x, y, z) { return new THREE.Vector3(SX(x), FE + y, SZ(z)); }
+    function P(x, y, z) { return new THREE.Vector3(SX(x), FR + y, SZ(z)); }   // ?v=24 : SM7B au poste du RDC
     function tube(a, b, r) {
       var d = new THREE.Vector3().subVectors(b, a);
       var len = d.length();
@@ -3057,11 +3286,71 @@ function buildStudioDeco() {
     var foam = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.10, 14), new THREE.MeshLambertMaterial({ color: 0x1e1f22 }));
     foam.rotation.x = Math.PI / 2; foam.position.z = 0.13; mic.add(foam);                        // bonnette mousse, côté joueur
     G.add(mic);
-    mic.lookAt(SX(-6.55), FE + 1.52, SZ(0));   // orienté vers la bouche du joueur debout au poste (-6,7 ; 0)
+    mic.lookAt(SX(-6.55), FR + 1.52, SZ(0));   // orienté vers la bouche du joueur debout au poste (-6,7 ; 0) — au RDC depuis la ?v=24
   })();
   /* Chantier 5.4 ?v=21 : la déco du studio est entièrement statique —
      matrices figées après un updateMatrixWorld initial : three.js ne
      recalcule plus ces matrices à chaque frame. */
+  G.updateMatrixWorld(true);
+  G.traverse(function (o) { o.matrixAutoUpdate = false; });
+}
+
+/* ---------- PASSE ?v=24 — STUDIO AU RDC : cloisons procédurales ----------
+   Le modèle GLB ne contient AUCUNE cloison intérieure au RDC (les
+   pièces ouest y sont un seul volume vide sous les dalles Sol_*).
+   La migration du studio recrée donc en procédural, aux cotes
+   EXACTES de l'étage (mêmes faces, mêmes ouvertures) :
+     - la cloison régie (z = -11,15) avec sa vitre x[-8,5 ; -2,5],
+       h 1,05..2,45 (miroir de Cloison_Regie / Regie_Vitre) ;
+     - le mur sud du studio (z = 11,15, PLEIN : pas de porte Salon,
+       la pièce sud du RDC est une réserve scellée) ;
+     - le panneau qui SCELLE la porte sud de la Cloison_Hall
+       (ouverture z [16,15 ; 17,30] laissée par le retrait des
+       bouchons du GLB — la réserve reste inaccessible et invisible).
+   Plafond des deux pièces = face inférieure des dalles Sol_*
+   (3,88 m au-dessus du sol RDC). Toutes les cloisons sont
+   enregistrées dans le Wall Fade System (gabarit caméra intérieure
+   ?v=24) ; leurs colliders sont dans buildColliders (bandes RDC). */
+var rdcStudioBuilt = false;
+function buildRdcStudio() {
+  if (!scene || rdcStudioBuilt) return;
+  rdcStudioBuilt = true;
+  var G = new THREE.Group();
+  scene.add(G);
+  var FR = STUDIO_FLOOR_RDC;
+  var wallGrey = new THREE.MeshLambertMaterial({ color: 0x8f9296, map: plasterTexture() });
+  var anth = new THREE.MeshLambertMaterial({ color: 0x24262b });
+  function bx(w, h, d, mat, lx, yRel, lz, fade) {
+    var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(SX(lx), FR + yRel, SZ(lz));
+    m.castShadow = false; m.receiveShadow = true;
+    G.add(m);
+    if (fade) registerFadeWall(m, SX(lx - w / 2), SZ(lz - d / 2), SX(lx + w / 2), SZ(lz + d / 2), 'studio', FR + yRel - h / 2, FR + yRel + h / 2, 'wall');
+    return m;
+  }
+  /* Cloison régie RDC : pans + linteau + seuil autour de la vitre */
+  bx(5.65, 3.88, 0.36, wallGrey, -11.325, 1.94, -11.15, true);   // pan ouest x[-14,15 ; -8,5]
+  bx(5.85, 3.88, 0.36, wallGrey, 0.425, 1.94, -11.15, true);     // pan est x[-2,5 ; 3,35]
+  bx(6.0, 1.43, 0.36, wallGrey, -5.5, 3.165, -11.15, true);      // linteau (2,45 -> 3,88)
+  bx(6.0, 1.05, 0.36, wallGrey, -5.5, 0.525, -11.15, true);      // seuil (0 -> 1,05)
+  /* Vitre de régie : cadre anthracite + verre teinté */
+  bx(6.06, 0.07, 0.42, anth, -5.5, 2.465, -11.15, true);
+  bx(6.06, 0.07, 0.42, anth, -5.5, 1.035, -11.15, true);
+  bx(0.07, 1.50, 0.42, anth, -8.53, 1.75, -11.15, true);
+  bx(0.07, 1.50, 0.42, anth, -2.47, 1.75, -11.15, true);
+  var glass = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 1.40), new THREE.MeshLambertMaterial({ color: 0xbfd8e2, transparent: true, opacity: 0.28, side: THREE.DoubleSide }));
+  glass.position.set(SX(-5.5), FR + 1.75, SZ(-11.15));
+  G.add(glass);
+  registerFadeWall(glass, SX(-8.5), SZ(-11.21), SX(-2.5), SZ(-11.09), 'studio', FR + 1.05, FR + 2.45, 'wall');
+  /* Mur sud du studio RDC (plein) */
+  bx(17.5, 3.88, 0.30, wallGrey, -5.4, 1.94, 11.15, true);
+  /* Panneau scellé de la porte de la réserve sud (Cloison_Hall, z [16,15 ; 17,30]) */
+  bx(0.34, 2.68, 1.24, anth, 3.5, 1.36, 16.72, true);
+  /* Bandes lumineuses chaudes au plafond (écho aux dalles lumineuses de l'étage) */
+  var stripMat = new THREE.MeshBasicMaterial({ color: 0xfff3d6 });
+  var s1 = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.05, 0.5), stripMat); s1.position.set(SX(-5.0), FR + 3.85, SZ(0)); G.add(s1);
+  var s2 = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.05, 0.5), stripMat); s2.position.set(SX(-5.5), FR + 3.85, SZ(-14.6)); G.add(s2);
+  /* Déco statique : matrices figées (même traitement que buildStudioDeco). */
   G.updateMatrixWorld(true);
   G.traverse(function (o) { o.matrixAutoUpdate = false; });
 }
@@ -3571,6 +3860,7 @@ var IGRID_CEIL = [-56.45, -53.40, -56.10, -52.80]; // monde : local 3,55 (maison
 function interiorGridFor(zone, py) {
   if (zone === 'maison') return py < SHELL_HOUSE_POS.y + 2 ? 0 : 1;
   if (zone === 'hall') return 2;
+  if (zone === 'studio') return 2;   // ?v=24 : pièces ouest du RDC = même grille physique que le hall (grille 2)
   if (zone === 'etage') return 3;
   return -1;
 }
@@ -3986,12 +4276,18 @@ function snapInteriorCamera(preferOverride) {
 function frameHallArrival() {
   if (!player) return;
   /* CHANTIER 6.4 ?v=21 : arrivée hall — on conserve le spawn du hall
-     (11,15 ; -0,81, registre INTERIORS) et le cap -2,8657 rad face au
-     centre du logo, et RIEN d'autre : orientation initiale + snap du
-     rig à distance fixe. L'ancien cadrage gelé (hallFrame) et la
-     révélation FOV 68° sont SUPPRIMÉS : le FOV vaut 58 partout et
-     pour toujours, et la distance ne varie plus. */
-  playerHeading = -2.8657;
+     (11,15 ; -0,81, registre INTERIORS) et le cap face au centre du
+     logo, et RIEN d'autre : orientation initiale + snap du rig à
+     distance fixe. L'ancien cadrage gelé (hallFrame) et la révélation
+     FOV 68° sont SUPPRIMÉS : le FOV vaut 58 partout et pour toujours,
+     et la distance ne varie plus.
+     ?v=24 : le logo est REPOSÉ sur le Mur_Est (centre (13,83 ; -3,6),
+     voir applyAsset 'studio') — cap recalculé : 2,376 rad (était
+     -2,8657 pour l'ancien plan de la bande, supprimé du GLB). La
+     caméra d'arrivée se place derrière le joueur, dans le hall
+     désormais OUVERT (plus de mur de bande) : le logo entier et le
+     slogan restent le premier plan de l'arrivée. */
+  playerHeading = 2.376;
   player.rotation.y = playerHeading;
   camYaw = playerHeading;
   camLastZone = 'hall';
@@ -4000,7 +4296,16 @@ function frameHallArrival() {
 function playerZone() {
   if (!player) return 'out';
   if (S.isInside === 'maison') return 'maison';
-  if (S.isInside === 'studio') return player.position.y > SHELL_STUDIO_POS.y + 2.6 ? 'etage' : 'hall';
+  if (S.isInside === 'studio') {
+    if (player.position.y > SHELL_STUDIO_POS.y + 2.6) return 'etage';
+    /* ?v=24 : les pièces ouest du RDC (studio + régie migrés) forment
+       leur propre zone 'studio' — leurs dalles de plafond (Sol_*,
+       'ceil-mid') restent alors OPAQUES quand le joueur est dessous
+       (le repli 'ceil-mid' ne vise que la zone 'hall'), comme les
+       plafonds de l'étage dans leur zone. */
+    if (player.position.x - SHELL_STUDIO_POS.x < 3.35) return 'studio';
+    return 'hall';
+  }
   return 'out';
 }
 /* ---------- PASSE CORRECTIVE (2026-12-20) : MURS TRANSPARENTS EN INTÉRIEUR ----------
@@ -4148,34 +4453,25 @@ function registerStudioWalls(sc) {
       registerFadeWall(o, bb.min.x, bb.min.z, bb.max.x, bb.max.z, 'studio', bb.min.y, bb.max.y, kind, opts);
     });
   }
-  /* Chunks fusionnés du bloc ascenseur (identifiés par rendus
-     Blender isolés, dossier tycoon-v23-preuves) : HallRDC_Mats_8 =
-     le bloc central du hall (parois des gaines + front ascenseur,
-     local x [3,65 ; 10,37], z [-6,67 ; 4,68], haut [0 ; 4,1]) ;
-     HallRDC_Mats_9 = joints/panneaux fins du même bloc ;
-     HallRDC_Mats_10 = panneaux du bloc ; Palier_Mats_8 = le pendant
-     à l'étage (haut [4,1 ; 7,0]). Leur boîte englobante couvre
-     presque tout le hall : un fondu « chirurgical » par sous-boîtes
-     n'est pas fiable sur des meshes fusionnés par matériau. CHOIX
-     ASSUMÉ pour la zone ascenseur (priorité de Naya, point 6 :
-     « tous les murs et plafond me gênent ») : enregistrement en
-     'wall' avec leur boîte réelle — quand le segment caméra ->
-     personnage traverse le bloc, le bloc entier devient
-     transparent et la vue se dégage complètement. Les SOLS
-     praticables ne sont PAS dans ces chunks (Sol_Hall / Sol_Palier
-     sont des meshes séparés, traités en plafonds) : aucun risque
-     de sol qui disparaît sous les pieds. */
-  regNamed('HallRDC_Mats_8', 'wall');
-  regNamed('HallRDC_Mats_9', 'wall');
-  regNamed('HallRDC_Mats_10', 'wall');
-  regNamed('Palier_Mats_8', 'wall');
+  /* ?v=24 : les chunks fusionnés du bloc ascenseur (HallRDC_Mats_8/
+     9/10/11, Palier_Mats_8, le front Palier_Mats_12/14/26 et les
+     panneaux Palier_Mats_19..24) sont SUPPRIMÉS DU GLB (décisions
+     de Naya des 21h07 et 21h15 : hall et palier ouverts) — leurs
+     anciens regNamed sont retirés. C'est Palier_Mats_8 qui portait
+     l'écran blanc du palier : sa boîte englobante (x [3,65 ; 10,37],
+     z [-6,67 ; 4,68], haut [4,1 ; 7,0]) contenait la caméra
+     d'arrivée en orbite, et l'ancien segHitsBox exemptait ce cas.
+     Double correction ?v=24 : suppression du maillage ET règle
+     « caméra dans la boîte = occlusion » dans segHitsBox (gabarit
+     caméra intérieure). Restent enregistrés ici : la cabine et les
+     portes (dynamiques), la dalle et les feuilles du plafond du
+     palier ('ceil-up', plancher 0,12). */
   regNamed('Ascenseur_Cabine', 'wall', { dynamic: true });
   regNamed('Ascenseur_Porte_Gauche', 'wall', { dynamic: true });
   regNamed('Ascenseur_Porte_Droite', 'wall', { dynamic: true });
   regNamed('Ascenseur_Portes_Etage', 'wall', { dynamic: true });
   regNamed('Palier_Mats_11', 'ceil-up');
   ['Palier_Mats_1', 'Palier_Mats_2', 'Palier_Mats_3', 'Palier_Mats_4', 'Palier_Mats_5', 'Palier_Mats_6', 'Palier_Mats_7', 'Palier_Material_2'].forEach(function (n) { regNamed(n, 'ceil-up'); });
-  ['Palier_Mats_19', 'Palier_Mats_20', 'Palier_Mats_21', 'Palier_Mats_22', 'Palier_Mats_24'].forEach(function (n) { regNamed(n, 'wall'); });
   /* PASSE ?v=23 (point 3b) — MOBILIER DU STUDIO dans le fondu
      d'occlusion : le poste d'émission, le bureau Miller et le
      bureau PC de l'étage sont de gros volumes (1,4-2 m de haut)
@@ -4200,8 +4496,19 @@ function registerStudioWalls(sc) {
    caméra déjà sous la dalle), pas d'occlusion. */
 function segHitsBox(cx, cy, cz, px, py, pz, e) {
   var x0 = e.x0 - 0.04, x1 = e.x1 + 0.04, z0 = e.z0 - 0.04, z1 = e.z1 + 0.04, y0 = e.y0 - 0.04, y1 = e.y1 + 0.04;
+  /* ?v=24 — CAMÉRA DANS LA BOÎTE (cause racine de l'écran blanc du
+     palier, photos de Naya sur ?v=22 ET ?v=23) : l'ancien code
+     EXEMPTAIT ce cas (return false = pas d'occlusion) — une caméra
+     qui démarre À L'INTÉRIEUR de l'emprise d'un maillage enregistré
+     (chunk fusionné de la bande ascenseur, dalle, bloc front) ne
+     déclenchait donc JAMAIS son fondu, et le maillage vu de
+     l'intérieur remplissait l'écran d'un gris-blanc uniforme.
+     Désormais : caméra contenue dans l'emprise (marges incluses) =
+     occlusion PLEINE — le maillage passe à sa cible (0 pour un mur,
+     plancher 0,12 pour un plafond). Ce test passe AVANT l'exemption
+     « joueur dans la boîte », qui ne vaut plus que caméra dehors. */
+  if (cx > x0 && cx < x1 && cz > z0 && cz < z1 && cy > y0 && cy < y1) return true;
   if (px > x0 - 0.25 && px < x1 + 0.25 && pz > z0 - 0.25 && pz < z1 + 0.25 && py > y0 - 0.25 && py < y1 + 0.25) return false;
-  if (cx > x0 && cx < x1 && cz > z0 && cz < z1 && cy > y0 && cy < y1) return false;
   var tmin = 0.02, tmax = 0.98;
   function slab(c, p, lo, hi) {
     var d = p - c, ta, tb, tt;
@@ -4214,6 +4521,29 @@ function segHitsBox(cx, cy, cz, px, py, pz, e) {
   }
   return slab(cx, px, x0, x1) && slab(cz, pz, z0, z1) && slab(cy, py, y0, y1);
 }
+/* =====================================================================
+   GABARIT « CAMÉRA INTÉRIEURE » (?v=24) — règle posée par Naya le
+   2026-12-21 21h33 (référence : sa capture GTA V en couloir), STANDARD
+   du jeu et gabarit réutilisable tel quel pour les futures passes :
+     - EXTÉRIEUR : caméra extérieure validée SEULE (10,5 m / 4,6 m,
+       FOV 58) — aucun des deux systèmes ci-dessous n'est actif ;
+     - INTÉRIEUR (et UNIQUEMENT quand le personnage est dans une
+       pièce) : caméra 3e personne rapprochée (6,8 m / 3,15 m, mode
+       camBlend) + le couple de systèmes de CE module :
+         1. Camera Occlusion System = segHitsBox() — détection 3D de
+            ce qui coupe le segment caméra -> torse / caméra -> tête,
+            y compris le cas « caméra DANS un maillage » (?v=24) ;
+         2. Wall Fade System = updateWallFade() — fondu d'opacité des
+            murs / plafonds / meubles occlusants (plancher 0,12 pour
+            les plafonds, jamais d'invisible), repli par pièce pour
+            les dalles (forceHide), exemption du meuble de l'action
+            en cours (kind 'furn').
+       Les emprises viennent de registerFadeWall() (espaces 'maison',
+       'studio', 'bureau') ; le clamp de pièce d'updateCamera garde
+       la caméra dans la pièce du joueur. Activation STRICTEMENT
+       intérieure : indoor = mode 'foot' ET playerZone() !== 'out' —
+       dès la sortie, toutes les cibles reviennent à 1 (opaque).
+   ===================================================================== */
 function updateWallFade(dt) {
   if (!fadeWalls.length || !player || !camera) return;
   var indoor = S.mode === 'foot' && playerZone() !== 'out';   // jamais de transparence en extérieur
@@ -4473,15 +4803,18 @@ function updateCamera(dt) {
       if (plx < 5) room = { x0: -13, z0: -8.5, x1: 5, z1: 8.5 };              // espace ouvert salon / salle à manger / cuisine
       else if (plz < -2) room = { x0: 5, z0: -8.5, x1: 13, z1: -2 };          // salle de bain
       else room = { x0: 5, z0: -2, x1: 13, z1: 8.5 };                          // chambre + coin studio
-    } else if (playerZone() === 'hall') {
-      floorY = STUDIO_FLOOR_RDC; ceilH = 4.10;
-      room = { x0: 3.35, z0: -18.15, x1: 14.15, z1: 18.15 };                   // hall RDC
+    } else if (playerZone() === 'hall' || playerZone() === 'studio') {   // ?v=24 : 'studio' = pièces ouest du RDC (studio + régie migrés), même étage physique que le hall
+      floorY = STUDIO_FLOOR_RDC;
+      if (plx > 3.35) { ceilH = 4.10; room = { x0: 3.35, z0: -18.15, x1: 14.15, z1: 18.15 }; }            // hall RDC (ouvert ?v=24)
+      else if (plz < -11.15) { ceilH = 3.90; room = { x0: -14.15, z0: -18.15, x1: 3.35, z1: -11.15 }; }   // régie RDC (?v=24, migrée en bas)
+      else if (plz > 11.15) { ceilH = 3.90; room = { x0: -14.15, z0: 11.15, x1: 3.35, z1: 18.15 }; }      // réserve sud RDC (scellée — repli de clamp)
+      else { ceilH = 3.90; room = { x0: -14.15, z0: -11.15, x1: 3.35, z1: 11.15 }; }                      // studio RDC (?v=24, migré en bas)
     } else {
       floorY = STUDIO_FLOOR_ETAGE; ceilH = 3.10;
       if (plx > 3.35) room = { x0: 3.35, z0: -18.15, x1: 14.15, z1: 18.15 };   // palier
       else if (plz < -11.15) room = { x0: -14.15, z0: -18.15, x1: 3.35, z1: -11.15 };  // régie Miller
       else if (plz > 11.15) room = { x0: -14.15, z0: 11.15, x1: 3.35, z1: 18.15 };      // bureau
-      else room = { x0: -14.15, z0: -11.15, x1: 3.35, z1: 11.15 };             // studio d'émission
+      else room = { x0: -14.15, z0: -11.15, x1: 3.35, z1: 11.15 };             // salle de l'étage (réservée au futur grand studio depuis la ?v=24)
     }
     if (room) {
       var clx = clamp(camera.position.x - shPos.x, room.x0 + 0.30, room.x1 - 0.30);
@@ -4775,7 +5108,7 @@ function defineInteractables() {
   SRT2.registerInteractable({
     id: 'poste-emission', radius: 3.2,   // DIAGNOSTIC 2026-12-21 : rayon élargi 2,3 → 3,2 m — prouvé par harnais sur le code réel : le bloc de collision de la console arrête les approches nord et sud à 2,35–2,37 m du centre, donc HORS de l'ancien rayon de 2,3 m : la zone était impossible à atteindre depuis le sud (spawn ?goto=studio, d = 2,6 m) et depuis le nord. 3,2 m couvre ces arrêts avec ~0,85 m de marge, sans chevaucher la régie (centres à 13,3 m) ni la zone ascenseur (12,25 m).
     pos: function () { return { x: SX(-5.2), z: SZ(0) }; },   // centre v2 du poste d'antenne
-    available: function () { return S.mode === 'foot' && !S.lying && !S.sitting && player.position.y > SHELL_STUDIO_POS.y + 2.6; },
+    available: function () { return S.mode === 'foot' && !S.lying && !S.sitting && player.position.y < SHELL_STUDIO_POS.y + 2.6; },   // ?v=24 : le poste est au RDC (migration) — disponibilité testée au RDC, plus à l'étage
     label: function () { return cdLeft('poste-emission') ? 'Micro — repos ' + cdLeft('poste-emission') + ' s' : 'Émettre au micro'; },
     sub: function () { return '+20 $ · +30 auditeurs'; },
     disabled: function () { return cdLeft('poste-emission') > 0; },
@@ -4808,7 +5141,7 @@ function defineInteractables() {
          Blender preuve-poste.png. */
       S.inputLocked = true; S.busyAction = true; S.poseAction = 'poste-emission';
       walkTo(SX(-6.7), SZ(0), 3.4).then(function () {
-        player.position.set(SX(-5.58), STUDIO_FLOOR_ETAGE + 0.18, SZ(-0.02));
+        player.position.set(SX(-5.58), STUDIO_FLOOR_RDC + 0.18, SZ(-0.02));   // ?v=24 : ancre recollée au RDC (le poste a migré en bas) — mêmes XZ et même hauteur relative qu'à l'étage
         playerHeading = Math.PI / 2;   // face au poste d'antenne (+X) : micro et console devant lui
         player.rotation.y = playerHeading;
         snapInteriorCamera();
@@ -4816,6 +5149,24 @@ function defineInteractables() {
         return wait(4);
       }).then(function () {
         playClip('idle');
+        /* PASSE ?v=24 — SORTIE ANTI-BLOCAGE (bug bloquant signalé par
+           Naya sur la ?v=23 : « coincé dans la chaise après
+           l'émission »). CAUSE EXACTE : l'ancre d'assise ?v=23
+           (-5,58 ; -0,02) est À L'INTÉRIEUR du RECT de collision du
+           poste (x [-5,9 ; -4,5], z [-1,88 ; 1,88]) et la fin
+           d'action ne replaçait JAMAIS le joueur : depuis l'intérieur
+           du RECT dilaté du rayon 0,45, collideMove annule tous les
+           pas (les deux axes) — soft-lock définitif. Le patron des
+           autres actions (canapé, bureau, régie) impose un recul
+           explicite : on l'applique ici — sortie au point
+           d'approche (-6,7 ; 0), DERRIÈRE la chaise (à l'ouest, à
+           l'opposé du bureau) : cercle à 0,8 m du bord du RECT
+           (> 0,45) et cellule LIBRE dans la grille du RDC (prouvé
+           par le harnais aller-retour ?v=24). Le .catch ci-dessous
+           garantit la même sortie si la chaîne casse en route :
+           aucun chemin ne laisse le joueur assis / verrouillé. */
+        player.position.set(SX(-6.7), STUDIO_FLOOR_RDC, SZ(0));
+        player.rotation.y = playerHeading;
         S.busyAction = false; S.inputLocked = false; S.poseAction = null;
         SRT2.addMoney(20); SRT2.addListeners(30); setCd('poste-emission', 20);
         if (!S.firstEmit) {
@@ -4824,13 +5175,20 @@ function defineInteractables() {
           toast('Première émission ! Shade Radio est lancée 🎙');
         } else toast('Émission terminée : +20 $, +30 auditeurs');
         SRT2.emit('emission', {});
+      }).catch(function () {
+        /* Sortie de secours (même point libre que la sortie normale,
+           SANS les récompenses : elles ne passent qu'une fois, dans
+           le handler de fin ci-dessus). */
+        try { playClip('idle'); } catch (e) {}
+        player.position.set(SX(-6.7), STUDIO_FLOOR_RDC, SZ(0));
+        S.busyAction = false; S.inputLocked = false; S.poseAction = null;
       });
     }
   });
   SRT2.registerInteractable({
     id: 'regie-miller', radius: 2.3,
     pos: function () { return { x: SX(-5.5), z: SZ(-13.3) }; },   // centre v2 du bureau Miller
-    available: function () { return S.mode === 'foot' && !S.lying && !S.sitting && player.position.y > SHELL_STUDIO_POS.y + 2.6; },
+    available: function () { return S.mode === 'foot' && !S.lying && !S.sitting && player.position.y < SHELL_STUDIO_POS.y + 2.6; },   // ?v=24 : la régie est au RDC (migration)
     label: function () { return cdLeft('regie-miller') ? 'Régie — repos ' + cdLeft('regie-miller') + ' s' : 'Travailler en régie (Miller)'; },
     sub: function () { return '+15 $'; },
     disabled: function () { return cdLeft('regie-miller') > 0; },
@@ -4847,7 +5205,7 @@ function defineInteractables() {
          du walkTo contre la console). */
       S.inputLocked = true; S.busyAction = true; S.poseAction = 'regie-miller';
       walkTo(SX(-5.5), SZ(-15.4), 3.4).then(function () {
-        player.position.set(SX(-5.5), STUDIO_FLOOR_ETAGE + 0.08, SZ(-14.6));   // ?v=23 point 2 : hauteur d'assise recalibrée sur le nouveau clip « type » (= « sit » : dessous des fesses à 0,372) -> dessus d'assise de la chaise procédurale 0,45 - 0,372 = +0,08 (avant : origine au sol, fesses 0,08 m DANS l'assise) ; XZ inchangés (déjà justes : hanches sur le centre d'assise, orteils dégagés de la console)
+        player.position.set(SX(-5.5), STUDIO_FLOOR_RDC + 0.08, SZ(-14.6));   // ?v=24 : ancre recollée au RDC (régie migrée en bas) — ?v=23 point 2 : hauteur d'assise recalibrée sur le clip « type » (= « sit » : dessous des fesses à 0,372) -> dessus d'assise de la chaise procédurale 0,45 - 0,372 = +0,08 ; XZ inchangés (hanches sur le centre d'assise, orteils dégagés de la console)
         playerHeading = 0;   // face à la console Miller (+Z), vitre et studio au-delà
         player.rotation.y = playerHeading;
         snapInteriorCamera();
@@ -4860,11 +5218,18 @@ function defineInteractables() {
            fin de l'action — recul EXACT au point d'approche nord
            (-5,5 ; -15,4), hors du collider de la chaise, même patron
            que le retour du bureau de la maison. Pas de snap caméra :
-           retour en douceur (chantier 3). */
-        player.position.set(SX(-5.5), STUDIO_FLOOR_ETAGE, SZ(-15.4));
+           retour en douceur (chantier 3). ?v=24 : point recollé au
+           RDC (cellule libre prouvée par le harnais aller-retour). */
+        player.position.set(SX(-5.5), STUDIO_FLOOR_RDC, SZ(-15.4));
         player.rotation.y = playerHeading;
         S.busyAction = false; S.inputLocked = false; S.poseAction = null;
         SRT2.addMoney(15); setCd('regie-miller', 30); toast('Régie : +15 $');
+      }).catch(function () {
+        /* ?v=24 : sortie de secours au même point libre, sans
+           récompense — aucun chemin ne laisse le joueur coincé. */
+        try { playClip('idle'); } catch (e) {}
+        player.position.set(SX(-5.5), STUDIO_FLOOR_RDC, SZ(-15.4));
+        S.busyAction = false; S.inputLocked = false; S.poseAction = null;
       });
     }
   });
@@ -5042,7 +5407,7 @@ function rideElevator(toLevel) {
         return slideEtageDoors(true);
       })
       .then(function () { return walkTo(front.x, front.z, 2.8); })
-      .then(function () { playerHeading = -2.80; player.rotation.y = playerHeading; })   // VERSION CONSOLIDÉE (B1) : face à la PORTE DU STUDIO (locale (3,5 ; -10)) dès la sortie — avant, le cap π le laissait face au palier, visuellement IDENTIQUE au hall : d'où le « il reste dans le hall » constaté en réel alors que la course avait bien eu lieu. Le snap place la caméra derrière lui, hors de la cabine.
+      .then(function () { playerHeading = -2.80; player.rotation.y = playerHeading; })   // VERSION CONSOLIDÉE (B1) : face à la porte de la salle de l'étage (locale (3,5 ; -10)) dès la sortie — avant, le cap π le laissait face au palier, visuellement IDENTIQUE au hall : d'où le « il reste dans le hall » constaté en réel alors que la course avait bien eu lieu. Le snap place la caméra derrière lui, hors de la cabine. (?v=24 : cette porte mène désormais à la salle RÉSERVÉE au futur grand studio ; le studio actif est au RDC.)
       .then(function () { return slideEtageDoors(false); });
   } else {
     seq = slideEtageDoors(true)
@@ -5056,7 +5421,7 @@ function rideElevator(toLevel) {
       .then(function () { return rideCabine(fromY, toY); })
       .then(function () { S.elevLevel = 0; return slideCabDoors(true); })
       .then(function () { return walkTo(front.x, front.z, 2.8); })
-      .then(function () { playerHeading = 2.40; player.rotation.y = playerHeading; })   // VERSION CONSOLIDÉE (B1/B2) : face au LOGO du hall (plan (10,36 ; -3,6)) dès la sortie — le snap place la caméra derrière lui, hors de la cabine, et le logo entier entre dans le champ
+      .then(function () { playerHeading = 2.06; player.rotation.y = playerHeading; })   // ?v=24 : face au LOGO du hall REPOSÉ sur le Mur_Est (centre (13,83 ; -3,6)) dès la sortie — cap recalculé depuis le devant des portes (7,05 ; 0) : atan2(6,78 ; -3,6) ≈ 2,06 (était 2,40 pour l'ancien plan x = 10,36, supprimé avec la bande)
       .then(function () { return slideCabDoors(false); });
   }
   /* Chantier 1.4 — GARDE-FOU TEMPOREL : si le trajet n'est pas
@@ -5073,7 +5438,7 @@ function rideElevator(toLevel) {
     S.inputLocked = false;
     /* B1 : le palier de l'étage et le hall se ressemblent (même modèle)
        — un toast lève toute ambiguïté sur l'étage atteint. */
-    toast(toLevel === 1 ? 'Te voilà à l\'étage ! La porte du studio est devant toi.' : 'Rez-de-chaussée : te revoilà dans le hall de la tour.');
+    toast(toLevel === 1 ? 'Te voilà à l\'étage ! Devant toi : la salle réservée au futur grand studio ; le bureau est au sud.' : 'Rez-de-chaussée : te revoilà dans le hall de la tour.');
     saveGame();
   }).catch(function () {
     /* Chantier 1.4 — la chaîne n'avait AUCUN .catch : une seule étape
@@ -5264,13 +5629,13 @@ function updateActionUI() {
 var GUIDE_STEPS = [
   { label: 'Entre dans ta maison', text: 'Entre dans ta maison : suis la ligne cyan jusqu\'à la porte vitrée et franchis le seuil — un court fondu au noir, et te voilà dedans.' },
   { label: 'Va à la tour Shade Radio', text: 'Va à la tour Shade Radio : c\'est la grande tour tordue au bord du boulevard. La ligne cyan te mène jusqu\'à son entrée ; franchis le seuil, un court fondu, et tu es dans le hall.' },
-  { label: 'Prends l\'ascenseur jusqu\'au studio', text: 'Prends l\'ascenseur jusqu\'au studio : avance jusqu\'aux portes dorées au fond du hall, puis choisis « Monter au studio ».' },
-  { label: 'Installe-toi au poste d\'antenne', text: 'Installe-toi au poste d\'antenne : traverse la porte du studio, approche-toi du micro et appuie sur le bouton doré « Émettre au micro ».' }
+  { label: 'Entre dans le studio (rez-de-chaussée)', text: 'Entre dans le studio : il est au rez-de-chaussée de la tour — depuis le hall, franchis la porte « STUDIO », à gauche de l\'ascenseur.' },
+  { label: 'Installe-toi au poste d\'antenne', text: 'Installe-toi au poste d\'antenne : approche-toi du micro et appuie sur le bouton doré « Émettre au micro ».' }
 ];
 var GUIDE_DONE_TEXTS = [
   'Te voilà chez toi ! Le bureau rapporte de l\'argent, le canapé détend, et le lit recharge ton énergie.',
-  'Bienvenue dans le hall de Shade Radio ! L\'ascenseur est au fond du hall, face à toi.',
-  'Te voilà au studio, à l\'étage ! Le poste d\'antenne est dans la grande pièce, derrière la porte.',
+  'Bienvenue dans le hall de Shade Radio ! Le studio est au rez-de-chaussée, à gauche de l\'ascenseur ; le bureau est à l\'étage.',
+  'Te voilà dans le studio ! Le poste d\'antenne est au fond de la pièce, contre le mur ouest, avec les disques d\'or.',
   'Parfait, tu es au poste d\'antenne ! Émet régulièrement pour gagner de l\'argent et des auditeurs.'
 ];
 var guideLine = null, guideDot = null, guidePath = [], guideCum = [0], guideTimer = 0, guideBuildPos = null, guideDist = 0, guidePulse = 0;
@@ -5777,8 +6142,7 @@ function buildGuidePathCompute() {
       else doorLeg(maisonE);                                             // en ville : rues -> portail -> porte de la maison
     } else {
       if (S.isInside === 'studio') {
-        if (P.y < SHELL_STUDIO_POS.y + 2.6) studioLeg(SX(7.05), SZ(0), 3);   // hall -> devant d'ascenseur ; l'étage après la montée
-        else { ileg(3, SX(3.5), SZ(-10.0)); ileg(3, SX(-6.7), SZ(0)); }      // étage -> porte du studio -> poste d'antenne (chantier 7c : cible = le point d'APPROCHE du poste (-6,7 ; 0), pas son centre (-5,2 ; 0) qui est DANS l'emprise du meuble)
+        studioLeg(SX(-6.7), SZ(0), 2);   // ?v=24 : le poste est au RDC (grille 2) — depuis le hall, A* par la porte du studio ; depuis l'étage, studioLeg s'arrête au devant d'ascenseur et le tracé se reconstruit après la descente (cible = le point d'APPROCHE du poste (-6,7 ; 0), pas son centre (-5,2 ; 0) qui est DANS l'emprise du meuble)
       }
       else if (S.isInside === 'maison') maisonLeg(HX(0), HZ(6.9));       // sortir de la maison d'abord
       else doorLeg(studioE);                                             // en ville : rues -> entrée de la tour
@@ -5799,13 +6163,12 @@ function buildGuidePathCompute() {
     else if (S.isInside === 'studio') { studioLeg(SX(7.05), SZ(0), -1); }
     else { doorLeg(studioE); }
   } else if (step === 2) {
-    if (S.isInside === 'studio') { studioLeg(SX(7.05), SZ(0), -1); }
+    if (S.isInside === 'studio') { studioLeg(SX(2.0), SZ(-6.0), 2); }   // ?v=24 : cible = juste derrière la porte du studio AU RDC (grille 2) ; depuis l'étage, arrêt au devant d'ascenseur puis reconstruction après la descente
     else if (S.isInside === 'maison') { maisonLeg(HX(0), HZ(6.9)); }
     else { doorLeg(studioE); }
   } else if (step === 3) {
     if (S.isInside === 'studio') {
-      if (P.y < SHELL_STUDIO_POS.y + 2.6) studioLeg(SX(7.05), SZ(0), 3);
-      else { ileg(3, SX(3.5), SZ(-10.0)); ileg(3, SX(-6.7), SZ(0)); }   // chantier 7c : cible = point d'APPROCHE du poste (-6,7 ; 0), pas son centre (dans le meuble)
+      studioLeg(SX(-6.7), SZ(0), 2);   // ?v=24 : poste au RDC (grille 2) — cible = point d'APPROCHE du poste (-6,7 ; 0), pas son centre (dans le meuble)
     }
     else if (S.isInside === 'maison') { maisonLeg(HX(0), HZ(6.9)); }
     else { doorLeg(studioE); }
@@ -5893,11 +6256,12 @@ function updateGuide(dt) {
   if (S.navTarget) {
     /* Guidage libre (boutons Maison / Studio) : arrêt à l'arrivée sur le
        point demandé — l'entrée de la maison (franchissement du seuil ou
-       proximité immédiate de la porte) ou le poste du studio à l'étage
-       (fin de l'enchaînement hall -> ascenseur -> étage). */
+       proximité immédiate de la porte) ou le poste du studio au
+       rez-de-chaussée (?v=24 : fin de l'enchaînement hall -> porte du
+       studio, l'ascenseur n'est plus sur le trajet). */
     var nP = player.position, nDone = false;
     if (S.navTarget === 'maison') nDone = S.isInside === 'maison' || (!S.isInside && Math.hypot(nP.x - HOUSE_POS.x, nP.z - (HOUSE_POS.z + 5.4)) < 1.6);   // chantier 7c : arrivée mesurée à l'EntryAnchor (le point d'approche où le trait se termine), plus au centre de la porte derrière le mur
-    else nDone = S.isInside === 'studio' && nP.y > SHELL_STUDIO_POS.y + 2.6 && Math.hypot(nP.x - SX(-5.2), nP.z - SZ(0)) < 2.4;
+    else nDone = S.isInside === 'studio' && nP.y < SHELL_STUDIO_POS.y + 2.6 && Math.hypot(nP.x - SX(-5.2), nP.z - SZ(0)) < 2.4;   // ?v=24 : poste au RDC
     if (nDone) {
       var nWas = S.navTarget;
       stopNavGuide();
@@ -5927,8 +6291,8 @@ function updateGuide(dt) {
   var step = S.guideStep, done = false;
   if (step === 0 && S.isInside === 'maison') done = true;
   else if (step === 1 && S.isInside === 'studio') done = true;
-  else if (step === 2 && S.isInside === 'studio' && S.elevLevel === 1) done = true;
-  else if (step === 3 && S.isInside === 'studio' && Math.hypot(player.position.x - SX(-5.2), player.position.z - SZ(0)) < 2.4) done = true;
+  else if (step === 2 && S.isInside === 'studio' && player.position.y < SHELL_STUDIO_POS.y + 2.6 && (player.position.x - SHELL_STUDIO_POS.x) < 3.35 && (player.position.z - SHELL_STUDIO_POS.z) > -11.15 && (player.position.z - SHELL_STUDIO_POS.z) < 11.15) done = true;   // ?v=24 : étape 2 validée DANS la pièce du studio au RDC (à l'ouest de la cloison, entre les cloisons régie et sud)
+  else if (step === 3 && S.isInside === 'studio' && player.position.y < SHELL_STUDIO_POS.y + 2.6 && Math.hypot(player.position.x - SX(-5.2), player.position.z - SZ(0)) < 2.4) done = true;   // ?v=24 : poste au RDC (le test de hauteur évite une validation fantôme dans la salle vide de l'étage, aux mêmes XZ)
   if (done) {
     toast(GUIDE_DONE_TEXTS[step], 5600);
     S.guideStep++;
@@ -6134,37 +6498,44 @@ function initScene() {
   scene.add(hemi);
   sunLight = new THREE.DirectionalLight(0xfff1d6, 1.25);  // lumière chaude
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(1024, 1024);   // passe performance : 2048 -> 1024 (voir initScene)
+  sunLight.shadow.mapSize.set(2048, 2048);   // ?v=24 (passe réalisme) : retour à 2048 pour des ombres de contact nettes — la baisse à 1024 de la passe performance rendait les ombres molles ; le coût reste contenu (une seule lumière directionnelle, PCFSoft déjà actif)
   sunLight.shadow.camera.left = -55; sunLight.shadow.camera.right = 55;
   sunLight.shadow.camera.top = 55; sunLight.shadow.camera.bottom = -55;
   sunLight.shadow.camera.near = 5; sunLight.shadow.camera.far = 220;
   sunLight.shadow.bias = -0.0006;
+  sunLight.shadow.normalBias = 0.03;   // ?v=24 : anti-acné sur les surfaces PBR de la maison (parquet / stucco) sans peter-panning visible à cette échelle
   scene.add(sunLight);
   scene.add(sunLight.target);
 
   /* Éclairage propre aux coques intérieures SOUS la ville : chaque coque a ses
      lumières chaudes pour des pièces bien lisibles (le ciel de la scène
      reste visible par les fenêtres). */
-  function shellLight(x, y, z, intensity, dist) {
-    var pl = new THREE.PointLight(0xffe2b0, intensity, dist, 1.6);
+  function shellLight(x, y, z, intensity, dist, decay) {
+    var pl = new THREE.PointLight(0xffe2b0, intensity, dist, decay === undefined ? 1.6 : decay);
     pl.position.set(x, y, z);
     scene.add(pl);
   }
   /* PASSE DÉCO + AGRANDISSEMENT : une lumière chaude PAR PIÈCE de la
      maison agrandie (26 x 17 m, plafond 3,55 m), recentrée sur les
-     nouvelles pièces et relevée sous les nouveaux plafonniers. */
-  shellLight(HX(-8.2), HOUSE_FLOOR_RDC + 3.15, HZ(0.5), 0.95, 21);       // salon maison
-  shellLight(HX(0.75), HOUSE_FLOOR_RDC + 3.15, HZ(-5.25), 0.6, 13);      // bureau maison
-  shellLight(HX(0.75), HOUSE_FLOOR_RDC + 3.15, HZ(3.25), 0.7, 14);       // cuisine maison
-  shellLight(HX(9), HOUSE_FLOOR_RDC + 3.15, HZ(3.25), 0.8, 15);          // chambre maison
-  shellLight(HX(9), HOUSE_FLOOR_RDC + 3.15, HZ(-5.25), 0.5, 11);         // salle de bain maison
+     nouvelles pièces et relevée sous les nouveaux plafonniers.
+     ?v=24 (passe réalisme) : les lumières de la MAISON passent en
+     atténuation physique (decay 2) avec intensités relevées ×~1,5 —
+     chute de lumière cohérente avec les matériaux PBR, coins qui ne
+     flottent plus. Les lumières de la tour gardent le decay 1,6. */
+  shellLight(HX(-8.2), HOUSE_FLOOR_RDC + 3.15, HZ(0.5), 1.4, 21, 2);       // salon maison
+  shellLight(HX(0.75), HOUSE_FLOOR_RDC + 3.15, HZ(-5.25), 0.9, 13, 2);     // bureau maison
+  shellLight(HX(0.75), HOUSE_FLOOR_RDC + 3.15, HZ(3.25), 1.05, 14, 2);     // cuisine maison
+  shellLight(HX(9), HOUSE_FLOOR_RDC + 3.15, HZ(3.25), 1.2, 15, 2);         // chambre maison
+  shellLight(HX(9), HOUSE_FLOOR_RDC + 3.15, HZ(-5.25), 0.75, 11, 2);       // salle de bain maison
   shellLight(SHELL_STUDIO_POS.x + 7.5, SHELL_STUDIO_POS.y + 2.9, SHELL_STUDIO_POS.z - 1, 0.8, 20);   // hall RDC (bande ascenseur)
-  shellLight(SX(9.6), STUDIO_FLOOR_RDC + 3.0, SZ(-3.6), 0.55, 12);      // VERSION CONSOLIDÉE : halo chaud devant le logo du hall (touches dorées)
+  shellLight(SX(12.6), STUDIO_FLOOR_RDC + 3.0, SZ(-3.6), 0.55, 12);      // halo chaud devant le logo du hall (?v=24 : logo reposé sur le Mur_Est, lumière suivie à 1,2 m devant)
   shellLight(SHELL_STUDIO_POS.x + 7.5, SHELL_STUDIO_POS.y + 6.9, SHELL_STUDIO_POS.z - 1, 0.7, 18);   // palier (étage)
-  shellLight(SHELL_STUDIO_POS.x - 5, SHELL_STUDIO_POS.y + 7.0, SHELL_STUDIO_POS.z, 0.85, 22);      // studio (étage)
-  shellLight(SHELL_STUDIO_POS.x - 6, SHELL_STUDIO_POS.y + 7.0, SHELL_STUDIO_POS.z - 14, 0.7, 16);  // régie
+  shellLight(SHELL_STUDIO_POS.x - 5, SHELL_STUDIO_POS.y + 7.0, SHELL_STUDIO_POS.z, 0.85, 22);      // salle de l'étage (réservée au futur grand studio, ?v=24)
+  shellLight(SHELL_STUDIO_POS.x - 6, SHELL_STUDIO_POS.y + 7.0, SHELL_STUDIO_POS.z - 14, 0.7, 16);  // régie de l'étage (vidée, ?v=24)
   shellLight(SHELL_STUDIO_POS.x - 5, SHELL_STUDIO_POS.y + 7.0, SHELL_STUDIO_POS.z + 14, 0.6, 16);  // bureau étage
-  shellLight(SHELL_STUDIO_POS.x - 11.2, SHELL_STUDIO_POS.y + 6.2, SHELL_STUDIO_POS.z + 6.0, 0.85, 13); // mur des disques d'or (mur ouest du studio, côté sud)
+  shellLight(SX(-5), STUDIO_FLOOR_RDC + 3.0, SZ(0), 0.9, 22);            // ?v=24 : studio au RDC (nouvelle pièce)
+  shellLight(SX(-6), STUDIO_FLOOR_RDC + 3.0, SZ(-14), 0.7, 16);          // ?v=24 : régie au RDC (nouvelle pièce)
+  shellLight(SHELL_STUDIO_POS.x - 11.2, STUDIO_FLOOR_RDC + 2.2, SHELL_STUDIO_POS.z + 6.0, 0.85, 13); // mur des disques d'or (?v=24 : disques migrés au RDC, lumière suivie)
 
   window.addEventListener('resize', function () {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -6256,9 +6627,9 @@ function startGame() {
   if (gotoName && player) {
     var GP = {
       maison: { x: HX(0), y: HOUSE_FLOOR_RDC, z: HZ(6.6), h: Math.PI, elev: null, inside: 'maison' },   // PASSE DÉCO + AGRANDISSEMENT : spawn de la maison agrandie (= spawn du registre)
-      hall:   { x: SX(11.15), y: STUDIO_FLOOR_RDC, z: SZ(-0.81), h: -2.8657, elev: 0, inside: 'studio' },   // MICRO-PASSE « HALL DÉCALÉ » : arrivée DÉCALÉE au sud du logo en (11,15 ; -0,81), cap -2,8657 = face au centre du logo (plan x = 10,36, z -5,8..-1,4) ; caméra d'arrivée SUR L'AXE via frameHallArrival (x ≈ 13,54) + cadrage gelé (hallFrame) + révélation FOV 68° tant que le personnage ne bouge pas : logo entier ET slogan entier visibles dès la première image, personnage à côté du logo, en 16:9 et 4:3 (preuve par projection sur la grille réelle). Historique : (11,4 ; -3,6) sur l'axe (post-?v=15) tenait le logo en entier mais le personnage en masquait le centre (vérification réelle ?v=16).
-      studio: { x: SX(-5.2), y: STUDIO_FLOOR_ETAGE, z: SZ(2.6),   h: Math.PI, elev: 1, inside: 'studio' },
-      regie:  { x: SX(-5.5), y: STUDIO_FLOOR_ETAGE, z: SZ(-12.15), h: Math.PI, elev: 1, inside: 'studio' }
+      hall:   { x: SX(11.15), y: STUDIO_FLOOR_RDC, z: SZ(-0.81), h: 2.376, elev: 0, inside: 'studio' },   // ?v=24 : arrivée au sud du logo REPOSÉ sur le Mur_Est (centre (13,83 ; -3,6)), cap 2,376 = face au centre du logo ; cadrage d'arrivée via frameHallArrival. Historique : cap -2,8657 vers l'ancien plan x = 10,36 de la bande (supprimé du GLB en ?v=24).
+      studio: { x: SX(-5.2), y: STUDIO_FLOOR_RDC, z: SZ(2.6),   h: Math.PI, elev: 0, inside: 'studio' },   // ?v=24 : le studio est au RDC
+      regie:  { x: SX(-5.5), y: STUDIO_FLOOR_RDC, z: SZ(-12.15), h: Math.PI, elev: 0, inside: 'studio' }   // ?v=24 : la régie est au RDC
     }[gotoName];
     if (GP) {
       player.position.set(GP.x, GP.y, GP.z);
