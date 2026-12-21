@@ -381,6 +381,16 @@ var STUDIO_FLOOR_RDC = -59.91;                 // sol RDC studio (local 0,04 + l
 var HOUSE_POS = { x: -92.65, z: 186.24 };      // origine du groupe maison (centre parcelle ≈ -94,5 ; 188)
 var PLAYER_START = { x: -101.45, z: 179.7, h: 0 };  // devant le portail de la maison
 var CHAR_SCALE = 2.10;                         // modèle haut de 1,0 -> 2,10 m dans le jeu
+/* PASSE ?v=28 — PERSONNAGE « MIXAMO PUR » validé par Naya (« c'est
+   parfait, mets-le dans le jeu ») : le GLB joueur est désormais le
+   personnage exactement tel qu'il l'a envoyé via Mixamo, textures
+   seules ajoutées. Vitesses de déplacement SYNCHRONISÉES sur la foulée
+   mesurée des clips intacts (pied d'appui à plat, Blender, sur le GLB
+   exporté) : marche 0,758 u/s -> 1,59 m/s ; course 2,436 u/s ->
+   5,12 m/s, réglée à 5,1. Le déplacement égale la foulée : plus de
+   patinage. Avant : marche 3,4 / course 6,4 m/s (2,1x la foulée). */
+var WALK_SPEED = 1.59;                         // m/s, foulée du clip « walk » intact
+var RUN_SPEED = 5.1;                           // m/s, foulée du clip « run » intact (mesurée 5,12)
 var SHELL_HOUSE_POS = { x: -400, y: -60, z: 0 };   // coque intérieure MAISON : SOUS la ville (-60 m), à l'ouest
 var SHELL_STUDIO_POS = { x: 400, y: -60, z: 0 };   // coque intérieure STUDIO : SOUS la ville (-60 m), à l'est
 /* PASSE ?v=27 (plan de Naya du 2026-12-21 22h59) — la tour n'a plus
@@ -703,7 +713,7 @@ var FILES = [
   { key: 'studio',    label: 'Studio de la tour',  path: 'studio-interieur.glb',      size: 7993948 },
   { key: 'bureau',    label: 'Bureau moderne',     path: 'bureau-moderne.glb',        size: 911340 },
   { key: 'entree',    label: 'Entrée vitrée de la tour', path: 'entree-verre.glb',    size: 153164 },
-  { key: 'perso',     label: 'Personnage',         path: 'personnage-naya-jeu.glb',   size: 7039604 },
+  { key: 'perso',     label: 'Personnage',         path: 'personnage-naya-jeu.glb',   size: 7047224 },
   { key: 'versil',    label: 'Versil (hall de la tour)', path: 'personnage-versil-jeu.glb', size: 8732560 },
   { key: 'sedan1',    label: 'Berline',            path: 'vehicules/sedan1.glb',      size: 312384 },
   { key: 'car2',      label: 'Voiture 2',          path: 'vehicules/car2.glb',        size: 378056 },
@@ -4057,16 +4067,16 @@ function readInput() {
   if (joy.active) { f += -joy.y; r += joy.x; }
   var mag = Math.hypot(f, r);
   if (mag > 1) { f /= mag; r /= mag; mag = 1; }
-  return { f: f, r: r, mag: mag, run: (keys['ShiftLeft'] || keys['ShiftRight'] || runToggle || mag > 0.92) && S.gauges.energie > 0 };
+  return { f: f, r: r, mag: mag, run: (keys['ShiftLeft'] || keys['ShiftRight'] || runToggle || (joy.active && mag > 0.92)) && S.gauges.energie > 0 };   // ?v=28 : mag > 0,92 réservé au joystick — au clavier la flèche donnait mag = 1, donc course permanente et clip « walk » jamais joué
 }
 
 /* ---------- Déplacement du personnage ---------- */
-var walkTarget = null, walkResolve = null, walkSpeed = 3.2, walkStartTime = 0;
+var walkTarget = null, walkResolve = null, walkSpeed = WALK_SPEED, walkStartTime = 0;
 var walkLastPos = null, walkStallTime = 0;
 function walkTo(x, z, speed) {
   return new Promise(function (resolve) {
     walkTarget = { x: x, z: z };
-    walkSpeed = speed || 3.2;
+    walkSpeed = speed || WALK_SPEED;
     walkResolve = resolve;
     walkStartTime = Date.now();
     walkLastPos = player ? { x: player.position.x, z: player.position.z } : null;
@@ -4148,8 +4158,8 @@ function updatePlayer(dt) {
         mx = Math.sin(playerHeading) * inp.f;
         mz = Math.cos(playerHeading) * inp.f;
       }
-      var sp = (inp.run ? 6.4 : 3.4) * Math.min(1, inp.mag + 0.25);
-      if (!joy.active && inp.f < 0) sp = 2.6;   // recul : allure réduite, comme avant (on ne court pas à reculons)
+      var sp = (inp.run ? RUN_SPEED : WALK_SPEED) * Math.min(1, inp.mag + 0.25);   // ?v=28 : vitesses synchronisées sur la foulée des clips intacts
+      if (!joy.active && inp.f < 0) sp = 1.2;   // recul : allure réduite (~0,75x la marche, même ratio qu'avant ; on ne court pas à reculons)
       desX = mx * sp; desZ = mz * sp;
     }
     var lamV = (desX !== 0 || desZ !== 0) ? 6.5 : 9.0;   // accélération douce, freinage un peu plus franc
@@ -4177,10 +4187,11 @@ function updatePlayer(dt) {
   }
   if (!S.busyAction) {
     /* Choix d'animation sur la vitesse AMORTIE, avec hystérésis
-       (course au-dessus de 4,9, retour à la marche sous 4,3) : pas de
+       (?v=28 : course au-dessus de 3,3, retour à la marche sous 2,8 —
+       entre la marche synchronisée 1,59 et la course 5,1) : pas de
        clignotement walk/run pendant les transitions, et les fondus de
        playClip (0,25 s) enchaînent repos <-> marche <-> course. */
-    if (moving && speedNow > 0.3) playClip((speedNow > 4.9 || (currentClip === 'run' && speedNow > 4.3)) ? 'run' : 'walk');
+    if (moving && speedNow > 0.3) playClip((speedNow > 3.3 || (currentClip === 'run' && speedNow > 2.8)) ? 'run' : 'walk');
     else playClip('idle');
   }
 }
@@ -5156,7 +5167,7 @@ function setCd(id, sec) { S.cooldowns[id] = Date.now() + sec * 1000; }
 /* ---------- Actions minutées génériques ---------- */
 function timedPose(x, z, heading, clip, dur, onDone) {
   S.inputLocked = true; S.busyAction = true;
-  walkTo(x, z, 3.4).then(function () {
+  walkTo(x, z, WALK_SPEED).then(function () {
     playerHeading = heading;
     playClip(clip);
     return wait(dur);
@@ -5184,8 +5195,8 @@ function defineInteractables() {
          même, et la pose finale est insensible au blocage). */
       if (S.deskSit) return;
       S.inputLocked = true; S.deskSit = true;
-      walkTo(HX(8.06), HZ(0.45), 3.2).then(function () {   // devant le bureau, côté pièce (mêmes décalages relatifs à la chaise que l'ancien placement validé)
-        return walkTo(HX(8.06), HZ(-0.32), 3.2);            // puis glissement vers la chaise
+      walkTo(HX(8.06), HZ(0.45), WALK_SPEED).then(function () {   // devant le bureau, côté pièce (mêmes décalages relatifs à la chaise que l'ancien placement validé)
+        return walkTo(HX(8.06), HZ(-0.32), WALK_SPEED);            // puis glissement vers la chaise
       }).then(function () {
         /* PASSE ?v=23 (points 5 + 2, retour réel de Naya : « je
            m'assois face au mur et non face à l'ordi ») — mesures
@@ -5288,8 +5299,8 @@ function defineInteractables() {
          reste SOUS l'axe de visée à +1,5 m). L'ancienne vue de face
          (actionCamYaw = π/2, caméra à l'ouest) est abandonnée : c'est
          elle que Naya a rejetée sur ses captures ?v=14. */
-      walkTo(HX(-10.0), HZ(3.2), 3.2).then(function () {
-        return walkTo(HX(-10.0), HZ(0.5), 3.2);
+      walkTo(HX(-10.0), HZ(3.2), WALK_SPEED).then(function () {
+        return walkTo(HX(-10.0), HZ(0.5), WALK_SPEED);
       }).then(function () {
         /* PASSE CANAPÉ (2026-12-20, chantier 1 — capture ?v=14 de
            Naya : assis VU DE FACE, les jambes TRAVERSENT le devant de
@@ -5361,7 +5372,7 @@ function defineInteractables() {
         return;
       }
       S.inputLocked = true;
-      walkTo(HX(10.6), HZ(5.35), 3.2).then(function () {
+      walkTo(HX(10.6), HZ(5.35), WALK_SPEED).then(function () {
         /* PASSE ?v=23 (point 1, photo de Naya : couché EN TRAVERS du
            lit, dos cambré, tête dans le vide) — double cause mesurée
            dans Blender sur le GLB joueur ACTUEL (audit des clips,
@@ -5438,7 +5449,7 @@ function defineInteractables() {
          l'exemption de fondu du poste (point 3b). Preuve : rendu
          Blender preuve-poste.png. */
       S.inputLocked = true; S.busyAction = true; S.poseAction = 'poste-emission';
-      walkTo(cellX(2.75), cellZ(-0.55), 3.4).then(function () {
+      walkTo(cellX(2.75), cellZ(-0.55), WALK_SPEED).then(function () {
         player.position.set(cellX(3.87), STUDIO_FLOOR_RDC + 0.18, cellZ(-0.57));   // ?v=27 : même assise mesurée, translatée avec le bureau dans la cellule (chaise fusionnée, dessus d'assise 0,55 m)
         playerHeading = Math.PI / 2;   // face au poste d'antenne (+X) : micro et console devant lui
         player.rotation.y = playerHeading;
@@ -5610,7 +5621,7 @@ function enterCar() {
   if (!sedan || S.mode !== 'foot') return;
   S.inputLocked = true;
   var doorP = carDoorWorld();
-  walkTo(doorP.x, doorP.z, 3.4)
+  walkTo(doorP.x, doorP.z, WALK_SPEED)
     .then(function () { return animateCarDoor(true); })
     .then(function () {
       player.visible = false;
@@ -6548,7 +6559,8 @@ function updateGauges(dt) {
    PASSE ?v=25 — CIEL VIVANT (demande de Naya : nuages, soleil visible
    dans le ciel, avions qui passent) + SON D'AMBIANCE (pas de marche
    et de course synchronisés sur les foulées, ambiance de ville :
-   circulation, klaxons, voitures qui passent ; atténué en intérieur).
+   circulation, voitures qui passent ; atténué en intérieur).
+   ?v=28 : klaxons supprimés à la demande de Naya.
    Tout est procédural : nuages/soleil en sprites canvas, avions en
    primitives, sons 100 % synthèse WebAudio (aucun échantillon, donc
    aucune licence). Le ciel ne s'affiche qu'en extérieur ; le son
@@ -6645,7 +6657,7 @@ function updateSky(dt) {
 
 /* ---------- Son d'ambiance : synthèse WebAudio, zéro échantillon ---------- */
 var audioCtx = null, audioMaster = null, cityGain = null, noiseBuf = null;
-var hornTimer = 12, carPassTimer = 8, stepPhase = 0, stepSide = 1;
+var carPassTimer = 8, stepPhase = 0, stepSide = 1;   // ?v=28 : hornTimer retiré (klaxons supprimés)
 function ensureAudio() {
   if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
   try {
@@ -6672,20 +6684,6 @@ function ensureAudio() {
     src.connect(lp); lp.connect(cityGain); cityGain.connect(audioMaster);
     src.start();
   } catch (e) { audioCtx = null; }
-}
-function playHorn(vol) {
-  if (!audioCtx) return;
-  var t = audioCtx.currentTime;
-  [370, 440].forEach(function (f) {
-    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.type = 'triangle'; o.frequency.value = f;
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(vol, t + 0.03);
-    g.gain.setValueAtTime(vol, t + 0.28);
-    g.gain.linearRampToValueAtTime(0, t + 0.42);
-    o.connect(g); g.connect(audioMaster);
-    o.start(t); o.stop(t + 0.45);
-  });
 }
 function playCarPass() {
   if (!audioCtx) return;
@@ -6740,24 +6738,19 @@ function updateAudio(dt) {
     var want = indoor ? 0.007 : 0.045;
     cityGain.gain.value += (want - cityGain.gain.value) * Math.min(1, dt * 2.5);
   }
-  hornTimer -= dt;
-  if (hornTimer <= 0) {
-    hornTimer = 9 + Math.random() * 18;
-    playHorn(indoor ? 0.012 : 0.045);
-  }
   carPassTimer -= dt;
   if (carPassTimer <= 0) {
     carPassTimer = 7 + Math.random() * 12;
     if (!indoor) playCarPass();
   }
-  /* Pas synchronisés sur les foulées : marche clip 1,067 s/cycle à
-     3,4 m/s = pas de 1,81 m ; course clip 0,667 s/cycle à 6,4 m/s =
-     pas de 2,13 m. La phase avance avec la distance réelle. */
+  /* Pas synchronisés sur les foulées (?v=28, clips intacts) : marche
+     1,067 s/cycle à 1,59 m/s = pas de 0,85 m ; course 0,667 s/cycle
+     à 5,1 m/s = pas de 1,70 m. La phase avance avec la distance. */
   if (S.mode === 'foot' && !S.lying && !S.sitting && !S.inputLocked) {
     var sp = Math.hypot(moveVel.x, moveVel.z);
     if (sp > 0.6) {
-      var run = sp > 4.5;
-      stepPhase += (sp * dt) / (run ? 2.13 : 1.81);
+      var run = sp > 3.3;   // ?v=28 : même seuil que le clip « run »
+      stepPhase += (sp * dt) / (run ? 1.70 : 0.85);
       if (stepPhase >= 1) { stepPhase -= 1; playFootstep(run, indoor); }
     }
   }
@@ -7126,7 +7119,7 @@ function initUI() {
   $('btn-guide-stop').addEventListener('click', function () { endGuide(false); toast('Guide arrêté. L\'objectif reste affiché en haut de l\'écran.'); });
   /* PASSE ?v=22 — BOUTON COURIR : listener restauré (le ménage ?v=21
      l'avait emporté avec les zooms). Bascule marche/course complète :
-     clic -> setRunToggle -> readInput().run -> vitesse 6,4 m/s et
+     clic -> setRunToggle -> readInput().run -> vitesse RUN_SPEED et
      animation « run » dans updatePlayer (chaîne inchangée). */
   $('btn-run').addEventListener('click', function () { setRunToggle(!runToggle); });
   $('btn-nav-maison').addEventListener('click', function () { startNavGuide('maison'); });
