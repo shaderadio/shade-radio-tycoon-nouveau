@@ -120,6 +120,15 @@
       .zoom-btn{width:2.9rem;height:2.9rem;font-size:1.5rem;font-weight:800;}
       /* Chantier 6.3 ?v=21 : boutons zoom MASQUÉS (distance caméra fixe partout) — éléments conservés dans le DOM, handlers retirés en JS. */
       #btn-zoom-in,#btn-zoom-out{display:none !important;}
+      /* PASSE ?v=22 — BOUTON COURIR RESTAURÉ : il avait été emporté par le
+         ménage ?v=21 des boutons zoom. Pilule dans la colonne de droite
+         (.hud-rightmid), au-dessus des anciens boutons zoom masqués ;
+         état ACTIF = doré (même langage visuel que le joystick et les
+         boutons d'action). */
+      #btn-run{width:auto;min-width:5.6rem;height:2.9rem;border-radius:999px;padding:0 1rem;
+        font-size:.88rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;}
+      #btn-run.active{background:linear-gradient(180deg,#ffe9ad,var(--gold) 60%,var(--gold-dark));
+        color:#231a04;border-color:var(--gold2);box-shadow:0 4px 14px rgba(0,0,0,.45);}
 
       /* Joystick : TACTILE UNIQUEMENT, à DROITE de l'écran.
          Sur ordinateur (pas de tactile), il n'est jamais affiché. */
@@ -236,6 +245,7 @@
           <button class="icon-btn pe" id="btn-menu" aria-label="Menu">☰</button>
         </div>
         <div class="hud-rightmid">
+          <button class="icon-btn pe" id="btn-run" aria-label="Courir" aria-pressed="false">Courir</button>
           <button class="icon-btn zoom-btn pe" id="btn-zoom-in" aria-label="Zoomer">+</button>
           <button class="icon-btn zoom-btn pe" id="btn-zoom-out" aria-label="Dézoomer">−</button>
         </div>
@@ -696,7 +706,8 @@ var FILES = [
   { key: 'studio',    label: 'Studio de la tour',  path: 'studio-interieur.glb',      size: 7995348 },
   { key: 'bureau',    label: 'Bureau moderne',     path: 'bureau-moderne.glb',        size: 911340 },
   { key: 'entree',    label: 'Entrée vitrée de la tour', path: 'entree-verre.glb',    size: 153164 },
-  { key: 'perso',     label: 'Personnage',         path: 'personnage-naya-jeu.glb',   size: 4280968 },
+  { key: 'perso',     label: 'Personnage',         path: 'personnage-naya-jeu.glb',   size: 7039604 },
+  { key: 'versil',    label: 'Versil (hall de la tour)', path: 'personnage-versil-jeu.glb', size: 8732560 },
   { key: 'sedan1',    label: 'Berline',            path: 'vehicules/sedan1.glb',      size: 312384 },
   { key: 'car2',      label: 'Voiture 2',          path: 'vehicules/car2.glb',        size: 378056 },
   { key: 'sportcar2', label: 'Sportive',           path: 'vehicules/sportcar2.glb',   size: 270948 },
@@ -804,6 +815,7 @@ function loadOneFile(f) {
 /* ---------- Scène three.js ---------- */
 var scene, camera, renderer, sunLight;
 var player = null, playerHeading = PLAYER_START.h, mixer = null, clipActions = {}, currentClip = null;
+var versil = null, versilMixer = null;   // EXTENSION ?v=22 : PNJ Versil dans le hall de la tour (présence seule, aucun collider, aucune interaction)
 var sedan = null;
 var vehicles = {};            // key -> { group, heading }
 var studioNodes = {}, houseNodes = {};
@@ -1382,6 +1394,8 @@ function applyAsset(key, gltf) {
     buildSasSignage();
   } else if (key === 'perso') {
     buildPlayer(gltf);
+  } else if (key === 'versil') {
+    buildVersil(gltf);
   } else if (VEHICLE_SPOTS[key]) {
     placeVehicle(key, sc);
   }
@@ -1970,7 +1984,17 @@ function buildHouseShell(sofaNode, bedNode) {
   var slatPanel = pbox(0.03, 3.55, 4.8, new THREE.MeshLambertMaterial({ map: verticalSlatTexture(3, 2) }), -12.96, 1.775, 6.0, G);
   registerFadeWall(slatPanel, HX(-13.15), HZ(-8.5), HX(-12.85), HZ(8.5), 'maison');
   /* Plafond relevé (3,55 m) + disques lumineux chauds + halos, poutres du salon */
-  pbox(26.5, 0.15, 17.5, lam(0xf5efe2), 0, 3.67, 0, G);
+  /* PASSE ?v=22 : la dalle de plafond est ENREGISTRÉE dans le système
+     d'occlusion (kind 'ceil-house', emprise 3D complète) — en ?v=21
+     elle n'y était pas : caméra extérieure à 4,6 m au-dessus d'elle,
+     test d'occlusion 2D aveugle en hauteur -> l'énorme bande blanche
+     qui masquait la maison sur la photo de Naya. Repli retenu pour la
+     maison : masquage complet de la dalle tant que le joueur est
+     dedans (voir updateWallFade), transparence 3D en plus. Les
+     disques lumineux et halos, eux, restent visibles (déco du
+     plafond, jamais enregistrés). */
+  var houseCeilMesh = pbox(26.5, 0.15, 17.5, lam(0xf5efe2), 0, 3.67, 0, G);
+  registerFadeWall(houseCeilMesh, HX(-13.25), HZ(-8.75), HX(13.25), HZ(8.75), 'maison', HOUSE_FLOOR_RDC + 3.55, HOUSE_FLOOR_RDC + 3.80, 'ceil-house');
   function addHalo(x, y, z, s) { var sp = haloSprite(s); sp.position.set(x, y, z); G.add(sp); }
   [[-8.2, 0.5, 2.3], [0.75, -5.25, 2.0], [0.75, 3.25, 2.1], [9, -5.25, 1.8], [9, 3.25, 2.2]].forEach(function (dp) {
     var disc = new THREE.Mesh(new THREE.CircleGeometry(0.34, 20), new THREE.MeshBasicMaterial({ color: 0xfff3d6 }));
@@ -1979,8 +2003,12 @@ function buildHouseShell(sofaNode, bedNode) {
     G.add(disc);
     addHalo(dp[0], 3.48, dp[1], dp[2]);
   });
-  pbox(0.22, 0.22, 16.6, woodDark, -6.2, 3.44, 0, G);                                    // poutres bois du salon (détail plafond sobre)
-  pbox(0.22, 0.22, 16.6, woodDark, -10.4, 3.44, 0, G);
+  /* PASSE ?v=22 : poutres enregistrées pour la transparence 3D
+     (kind 'beam' : transparence seule, jamais de masquage). */
+  var beamA = pbox(0.22, 0.22, 16.6, woodDark, -6.2, 3.44, 0, G);                                    // poutres bois du salon (détail plafond sobre)
+  registerFadeWall(beamA, HX(-6.31), HZ(-8.3), HX(-6.09), HZ(8.3), 'maison', HOUSE_FLOOR_RDC + 3.30, HOUSE_FLOOR_RDC + 3.58, 'beam');
+  var beamB = pbox(0.22, 0.22, 16.6, woodDark, -10.4, 3.44, 0, G);
+  registerFadeWall(beamB, HX(-10.51), HZ(-8.3), HX(-10.29), HZ(8.3), 'maison', HOUSE_FLOOR_RDC + 3.30, HOUSE_FLOOR_RDC + 3.58, 'beam');
   /* Montants dorés des ouvertures (finition) */
   function trimV(x, z) { pbox(0.1, 2.42, 0.1, trimGold, x, 1.21, z, G); }
   function trimL(x, z, alongZ, len) { if (alongZ) pbox(0.26, 0.12, len, trimGold, x, 2.48, z, G); else pbox(len, 0.12, 0.26, trimGold, x, 2.48, z, G); }
@@ -3014,6 +3042,9 @@ function applyFallback(key) {
     buildSasSignage();
   } else if (key === 'perso') {
     buildPlayer(null);
+  } else if (key === 'versil') {
+    /* EXTENSION ?v=22 : repli SILENCIEUX — si le GLB de Versil échoue,
+       le jeu continue sans lui, aucun élément de remplacement. */
   } else if (key === 'sedan1') {
     var grp = new THREE.Group();
     var body = new THREE.Mesh(new THREE.BoxGeometry(2.66, 1.1, 6.57), new THREE.MeshLambertMaterial({ color: 0x3366cc }));
@@ -3081,6 +3112,47 @@ function playClipOnce(name, thenName) {
   var dur = clipActions[name].getClip().duration || 1.2;
   setTimeout(function () { if (thenName) playClip(thenName); }, Math.max(300, (dur - 0.25) * 1000));
 }
+/* ---------- PNJ Versil — hall de la tour (EXTENSION ?v=22) ----------
+   Placement PROVISOIRE et assumé : simple présence à l'accueil du hall
+   en attendant son poste définitif, la concession Local MadRidaz (pas
+   encore construite). Aucune interaction, AUCUN collider (il n'entre
+   dans aucune grille ni aucun RECT : les trajets du joueur sont
+   inchangés, vérifié par BFS sur la grille RDC réelle avec un disque
+   pire cas de 0,55 m à sa position).
+   Position (repère local de la coque studio) : (12,9 ; 3,6), côté sud
+   du hall, près des portes d'entrée (x ≈ 14) mais HORS de tout passage :
+   - rectangle de sortie du hall : lx 13,1..14,7 / lz -1,7..1,7 ->
+     Versil est à 1,91 m de son coin le plus proche ;
+   - zone d'appel de l'ascenseur (centre (7,05 ; 0), rayon 2,1) : à 6,7 m ;
+   - spawn d'arrivée du hall (11,15 ; -0,81) : à 4,74 m ;
+   - axe de la caméra d'arrivée du hall (z = -3,6, logo) : à 7,2 m,
+     il ne masque ni le logo ni le slogan ;
+   - trajets spawn -> ascenseur et spawn -> sortie : ils courent
+     autour de z ≈ 0, à plus de 3 m de lui.
+   Orientation : cap 2,845 rad = face au centre des portes d'entrée
+   (14 ; 0), donc face à l'arrivée des visiteurs. Même convention
+   d'échelle que le joueur : modèle haut de 1,0 -> CHAR_SCALE (2,10 m).
+   Animation : clip « idle » en boucle, résolu par nom comme le joueur. */
+function buildVersil(gltf) {
+  if (!gltf) return;   // échec de chargement : absence silencieuse
+  if (versil) { scene.remove(versil); versilMixer = null; }
+  versil = new THREE.Group();
+  var inner = gltf.scene;
+  inner.scale.setScalar(CHAR_SCALE);
+  setShadow(inner, true, false);
+  versil.add(inner);
+  versil.position.set(SX(12.9), STUDIO_FLOOR_RDC, SZ(3.6));
+  versil.rotation.y = 2.845;
+  scene.add(versil);
+  versilMixer = new THREE.AnimationMixer(inner);
+  var idleClip = null;
+  gltf.animations.forEach(function (clip) { if (clip.name === 'idle') idleClip = clip; });
+  if (idleClip) {
+    var act = versilMixer.clipAction(idleClip);
+    act.setLoop(THREE.LoopRepeat, Infinity);
+    act.play();
+  }
+}
 
 /* ---------- Entrées : clavier (ZQSD/WASD/flèches) + joystick ---------- */
 var keys = {};
@@ -3116,6 +3188,17 @@ function initJoystick() {
     setKnob(dx, dy);
   }
 }
+/* PASSE ?v=22 — BOUTON COURIR : bascule persistante de session (état
+   d'interface uniquement, JAMAIS dans la sauvegarde : la structure de S
+   et les clés srt2.* sont inchangées). setRunToggle est la fonction de
+   bascule unique : elle met à jour l'état lu par readInput ET l'état
+   visuel du bouton (classe .active + aria-pressed). */
+var runToggle = false;
+function setRunToggle(v) {
+  runToggle = !!v;
+  var b = $('btn-run');
+  if (b) { b.classList.toggle('active', runToggle); b.setAttribute('aria-pressed', runToggle ? 'true' : 'false'); }
+}
 function readInput() {
   /* CONTRÔLES ORDINATEUR (schéma décidé par Naya) : UNIQUEMENT les
      flèches directionnelles, lues par e.code (position physique,
@@ -3135,7 +3218,7 @@ function readInput() {
   if (joy.active) { f += -joy.y; r += joy.x; }
   var mag = Math.hypot(f, r);
   if (mag > 1) { f /= mag; r /= mag; mag = 1; }
-  return { f: f, r: r, mag: mag, run: (keys['ShiftLeft'] || keys['ShiftRight'] || mag > 0.92) && S.gauges.energie > 0 };
+  return { f: f, r: r, mag: mag, run: (keys['ShiftLeft'] || keys['ShiftRight'] || runToggle || mag > 0.92) && S.gauges.energie > 0 };
 }
 
 /* ---------- Déplacement du personnage ---------- */
@@ -3767,7 +3850,19 @@ function playerZone() {
    matériaux sont CLONÉS par mesh à l'enregistrement, pour ne jamais
    rendre transparent un mur qui partage son matériau avec un autre. */
 var fadeWalls = [];
-function registerFadeWall(mesh, x0, z0, x1, z1, space) {
+/* PASSE ?v=22 : registerFadeWall prend désormais l'emprise 3D COMPLÈTE
+   (y0/y1 monde en plus du rectangle XZ) et un « kind » :
+   'wall' (défaut), 'beam' (poutre), 'ceil-house' (dalle de toit de la
+   maison), 'ceil-mid' (dalle entre hall et étage : plafond du hall /
+   sol de l'étage), 'ceil-up' (plafonds de l'étage du studio).
+   Le test d'occlusion ?v=22 est un vrai test 3D segment -> boîte
+   (segHitsBox) : il couvre donc par construction les MURS, les
+   PLAFONDS, les DALLES d'étage et les POUTRES — là où le test ?v=21,
+   purement 2D en XZ, laissait passer toutes les occlusions
+   horizontales (le plafond qui coupait le personnage sur les photos
+   de Naya). Par défaut y0/y1 = ±1e6 (mur pleine hauteur, équivalent
+   à l'ancien test 2D). */
+function registerFadeWall(mesh, x0, z0, x1, z1, space, y0, y1, kind) {
   if (!mesh || !mesh.material) return;
   var mats = [];
   function prep(m) {
@@ -3777,7 +3872,7 @@ function registerFadeWall(mesh, x0, z0, x1, z1, space) {
   }
   if (Array.isArray(mesh.material)) mesh.material = mesh.material.map(prep);
   else mesh.material = prep(mesh.material);
-  fadeWalls.push({ mesh: mesh, mats: mats, x0: x0, z0: z0, x1: x1, z1: z1, space: space, cur: 1, target: 1 });
+  fadeWalls.push({ mesh: mesh, mats: mats, x0: x0, z0: z0, x1: x1, z1: z1, space: space, y0: (typeof y0 === 'number' ? y0 : -1e6), y1: (typeof y1 === 'number' ? y1 : 1e6), kind: kind || 'wall', cur: 1, target: 1, forceHide: false });
 }
 function registerStudioWalls(sc) {
   fadeWalls = fadeWalls.filter(function (e) { return e.space !== 'studio'; });
@@ -3795,34 +3890,121 @@ function registerStudioWalls(sc) {
     if (nm.indexOf('Palier_Mats') === 0 || nm.indexOf('HallRDC_Mats') === 0) {
       if (sy < 1.6 || Math.min(sx, sz) > 0.5) return;   // modèle du hall fusionné : seuls les panneaux muraux nets
     }
-    registerFadeWall(o, bb.min.x, bb.min.z, bb.max.x, bb.max.z, 'studio');
+    registerFadeWall(o, bb.min.x, bb.min.z, bb.max.x, bb.max.z, 'studio', bb.min.y, bb.max.y, 'wall');   // ?v=22 : emprise Y réelle du mur (boîte 3D complète)
   });
+  /* PASSE ?v=22 — PLAFONDS ET DALLES DU BLOC STUDIO : la passe murs
+     ci-dessus exclut volontairement Sol_* / Plafond_* (ce ne sont pas
+     des murs) — c'est exactement ce trou qui laissait le plafond
+     couper le personnage en ?v=21. On enregistre donc ici, pour la
+     transparence 3D ET le masquage de repli, toute dalle horizontale
+     large (Plafond_*, Sol_* surélevé, Dalle_*) située à plus de
+     2,2 m au-dessus du sol du hall : 'ceil-mid' si elle sépare le hall
+     de l'étage (plafond du hall = sol de l'étage, Sol_Palier inclus),
+     'ceil-up' si elle coiffe l'étage (Plafond_Studio / _Regie /
+     _Bureau). Le sol du hall (local ~0) est exclu par le seuil de
+     2,2 m ; portes, ascenseur et logos ne sont jamais des dalles. */
+  sc.traverse(function (o) {
+    if (!o.isMesh) return;
+    var nm = o.name || '';
+    if (!/^(Plafond_|Sol_|Dalle_)/.test(nm)) return;
+    var bb = new THREE.Box3().setFromObject(o);
+    var sx = bb.max.x - bb.min.x, sy = bb.max.y - bb.min.y, sz = bb.max.z - bb.min.z;
+    if (sy > 0.65 || sx < 1.2 || sz < 1.2) return;          // pas une dalle horizontale large
+    var localMinY = bb.min.y - sc.position.y;
+    if (localMinY < 2.2) return;                            // sol du hall / mobilier : pas un plafond
+    var lvl = localMinY > 4.2 ? 'ceil-up' : 'ceil-mid';
+    registerFadeWall(o, bb.min.x, bb.min.z, bb.max.x, bb.max.z, 'studio', bb.min.y, bb.max.y, lvl);
+  });
+  /* Filet complémentaire : les nœuds plafonds RÉPERTORIÉS dans le
+     tableau « ceilings » (Plafond_Studio, Plafond_Regie,
+     Plafond_Bureau, Sol_Palier — posés à l'application du GLB studio,
+     AVANT cet appel) sont enregistrés via leurs meshes descendants,
+     au cas où le nœud nommé serait un groupe plutôt qu'un mesh (la
+     passe par nom ci-dessus ne verrait alors pas ses enfants).
+     Anti-doublon : un mesh déjà enregistré n'est jamais réinscrit. */
+  if (typeof ceilings !== 'undefined' && ceilings && ceilings.length) {
+    ceilings.forEach(function (ce) {
+      if (!ce.node) return;
+      var kind = (ce.node.name || '').indexOf('Sol_') === 0 ? 'ceil-mid' : 'ceil-up';
+      ce.node.traverse(function (o) {
+        if (!o.isMesh || !o.material) return;
+        for (var q = 0; q < fadeWalls.length; q++) if (fadeWalls[q].mesh === o) return;
+        var bb = new THREE.Box3().setFromObject(o);
+        registerFadeWall(o, ce.x0, ce.z0, ce.x1, ce.z1, 'studio', bb.min.y, bb.max.y, kind);
+      });
+    });
+  }
 }
-/* Le segment caméra -> personnage traverse-t-il ce mur ? (test segment /
-   rectangle en XZ, marges exclues aux deux extrémités ; si le joueur ou
-   la caméra est DANS l'emprise du mur — seuil de porte — pas
-   d'occlusion.) */
-function segHitsWallRect(cx, cz, px, pz, e) {
-  var x0 = e.x0 - 0.04, x1 = e.x1 + 0.04, z0 = e.z0 - 0.04, z1 = e.z1 + 0.04;
-  if (px > x0 - 0.25 && px < x1 + 0.25 && pz > z0 - 0.25 && pz < z1 + 0.25) return false;
-  if (cx > x0 && cx < x1 && cz > z0 && cz < z1) return false;
-  var dx = px - cx, dz = pz - cz;
-  var tmin = 0.02, tmax = 0.98, ta, tb, tt;
-  if (Math.abs(dx) < 1e-9) { if (cx < x0 || cx > x1) return false; }
-  else { ta = (x0 - cx) / dx; tb = (x1 - cx) / dx; if (ta > tb) { tt = ta; ta = tb; tb = tt; } tmin = Math.max(tmin, ta); tmax = Math.min(tmax, tb); if (tmin > tmax) return false; }
-  if (Math.abs(dz) < 1e-9) { if (cz < z0 || cz > z1) return false; }
-  else { ta = (z0 - cz) / dz; tb = (z1 - cz) / dz; if (ta > tb) { tt = ta; ta = tb; tb = tt; } tmin = Math.max(tmin, ta); tmax = Math.min(tmax, tb); if (tmin > tmax) return false; }
-  return true;
+/* PASSE ?v=22 — TEST D'OCCLUSION 3D (segment caméra -> personnage
+   contre BOÎTE axis-alignée, méthode des dalles sur les 3 axes).
+   Remplace l'ancien test 2D en XZ (segHitsWallRect), qui ne voyait
+   que les murs verticaux : un plafond ou une dalle d'étage, traversés
+   « en hauteur », passaient au travers du test — d'où le personnage
+   coupé par le plafond du studio et la maison masquée par sa dalle
+   de toit sur les photos de Naya. Ici, TOUTE emprise enregistrée
+   (mur, plafond, dalle, poutre) est testée en 3D : si le segment
+   caméra -> torse OU caméra -> tête traverse la boîte, le maillage
+   devient transparent. Marges exclues aux deux extrémités ; si le
+   joueur ou la caméra est DANS l'emprise élargie (seuil de porte,
+   caméra déjà sous la dalle), pas d'occlusion. */
+function segHitsBox(cx, cy, cz, px, py, pz, e) {
+  var x0 = e.x0 - 0.04, x1 = e.x1 + 0.04, z0 = e.z0 - 0.04, z1 = e.z1 + 0.04, y0 = e.y0 - 0.04, y1 = e.y1 + 0.04;
+  if (px > x0 - 0.25 && px < x1 + 0.25 && pz > z0 - 0.25 && pz < z1 + 0.25 && py > y0 - 0.25 && py < y1 + 0.25) return false;
+  if (cx > x0 && cx < x1 && cz > z0 && cz < z1 && cy > y0 && cy < y1) return false;
+  var tmin = 0.02, tmax = 0.98;
+  function slab(c, p, lo, hi) {
+    var d = p - c, ta, tb, tt;
+    if (Math.abs(d) < 1e-9) return c >= lo && c <= hi;
+    ta = (lo - c) / d; tb = (hi - c) / d;
+    if (ta > tb) { tt = ta; ta = tb; tb = tt; }
+    if (ta > tmin) tmin = ta;
+    if (tb < tmax) tmax = tb;
+    return tmin <= tmax;
+  }
+  return slab(cx, px, x0, x1) && slab(cz, pz, z0, z1) && slab(cy, py, y0, y1);
 }
 function updateWallFade(dt) {
   if (!fadeWalls.length || !player || !camera) return;
   var indoor = S.mode === 'foot' && playerZone() !== 'out';   // jamais de transparence en extérieur
-  var cx = camera.position.x, cz = camera.position.z;
+  var zone = playerZone();
+  var cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
   var px = player.position.x, pz = player.position.z;
+  var pyChest = player.position.y + 1.05, pyHead = player.position.y + 1.85;   // deux segments : torse ET tête — le personnage ENTIER doit rester visible
   var k = Math.min(1, dt * 9);   // fondu rapide (~0,25 s)
   for (var i = 0; i < fadeWalls.length; i++) {
     var e = fadeWalls[i];
-    e.target = (indoor && segHitsWallRect(cx, cz, px, pz, e)) ? 0 : 1;
+    /* REPLI PAR PIÈCE (?v=22, marge d'appréciation laissée par Naya) :
+       certaines emprises horizontales sont MASQUÉES COMPLÈTEMENT tant
+       que le joueur est dans la pièce qu'elles coiffent — la
+       transparence par segment n'y suffit pas quand la caméra passe
+       entièrement au-dessus de la dalle (cas ?v=21 : caméra à 4,6 m
+       au-dessus d'un plafond à 3,55 m, la dalle remplit l'écran) :
+         - 'ceil-house' (dalle de toit unique de la maison) : masquée
+           dès que le joueur est dans la maison, réapparaît à la sortie ;
+         - 'ceil-mid' (plafond du hall = sol de l'étage, Sol_Palier
+           inclus) : masqué tant que le joueur est au hall (en dessous),
+           visible dès qu'il est à l'étage (c'est son sol) ;
+         - 'ceil-up' (plafonds du studio, de la régie et du bureau) :
+           masqués tant que le joueur est à l'étage, réapparaissent
+           quand il redescend.
+       Les MURS et POUTRES, eux, ne sont jamais masqués : transparence
+       3D seule. EXEMPTIONS : le mobilier et les props (canapé, bureau,
+       lit, chaise…), les bulles et le marqueur d'objectif ne sont
+       JAMAIS enregistrés dans fadeWalls — ils ne peuvent donc ni
+       devenir transparents ni être masqués, y compris pendant
+       l'action qui les utilise. */
+    e.forceHide = false;
+    if (indoor) {
+      if (e.kind === 'ceil-house') e.forceHide = S.isInside === 'maison';
+      else if (e.kind === 'ceil-mid') e.forceHide = zone === 'hall';
+      else if (e.kind === 'ceil-up') e.forceHide = zone === 'etage';
+    }
+    if (e.forceHide) {
+      if (e.mesh.visible) e.mesh.visible = false;
+      e.cur = 0;   // à la levée du masquage, le fondu de retour repart de 0 proprement
+      continue;
+    }
+    e.target = (indoor && (segHitsBox(cx, cy, cz, px, pyChest, pz, e) || segHitsBox(cx, cy, cz, px, pyHead, pz, e))) ? 0 : 1;
     if (e.cur !== e.target) {
       e.cur += (e.target - e.cur) * k;
       if (Math.abs(e.target - e.cur) < 0.02) e.cur = e.target;
@@ -3833,6 +4015,8 @@ function updateWallFade(dt) {
         mm.m.depthWrite = e.cur > 0.6;
       }
       e.mesh.visible = e.cur > 0.02;
+    } else if (!e.mesh.visible && e.cur > 0.02) {
+      e.mesh.visible = true;   // sortie d'un masquage de repli : le maillage réapparaît
     }
   }
 }
@@ -3878,9 +4062,31 @@ function extCamBlocked(x, z, y) {
    masquent le personnage (updateWallFade) reste le SEUL mécanisme
    d'occlusion — la caméra peut traverser un mur, le mur devient
    transparent, la distance ne change pas. */
-var CAM_DIST = 10.5;      // recul horizontal derrière le personnage (m)
-var CAM_H = 4.6;          // hauteur de la caméra au-dessus du sol du personnage (m)
+var CAM_DIST = 10.5;      // recul horizontal derrière le personnage (m) — EXTÉRIEUR, inchangé ?v=22
+var CAM_H = 4.6;          // hauteur de la caméra au-dessus du sol du personnage (m) — EXTÉRIEUR, inchangé ?v=22
 var CAM_LOOK_H = 1.65;    // hauteur du point de visée au-dessus du sol du personnage (m)
+/* ---------- PASSE ?v=22 — MODE CAMÉRA INTÉRIEUR (amendement de Naya,
+   19h06 : « en intérieur la caméra doit malgré tout changer : se
+   rapprocher légèrement, moins haute ») ----------
+   EXTÉRIEUR : strictement le cadrage ?v=21 validé (10,5 m / 4,6 m).
+   INTÉRIEUR (tout intérieur du registre INTERIORS : maison, hall RDC,
+   étage de la tour) : 6,8 m / 3,15 m — plus proche et moins haut, donc
+   SOUS les plafonds (3,55 m maison, ~3,9 m hall) au lieu de passer
+   derrière eux comme en ?v=21 (photos de Naya : personnage coupé par
+   le plafond du studio, maison masquée par la dalle de toit).
+   TRANSITION UNIQUE ET DOUCE : camBlend (0 = extérieur, 1 =
+   intérieur) n'évolue QUE lorsque la zone du joueur change, par
+   amortissement exponentiel (λ = 5,8/s : l'essentiel du trajet en
+   ~0,5 s, figement complet en ~1 s, adouci par un smoothstep) puis
+   FIGEMENT EXACT sur la valeur cible (seuil 0,003) : dans un mode
+   donné, distance et hauteur sont STRICTEMENT constantes — aucun
+   pompage, aucune variation ; l'orbite souris reste à rayon constant
+   dans chaque mode, le FOV reste à 58 partout. L'occlusion est
+   traitée séparément par la transparence 3D (updateWallFade ?v=22),
+   jamais en bougeant la caméra. */
+var CAM_INT_DIST = 6.8;   // recul horizontal en intérieur (m)
+var CAM_INT_H = 3.15;     // hauteur caméra en intérieur (m)
+var camBlend = 0;         // 0 = extérieur, 1 = intérieur (transition unique à l'entrée/sortie)
 function updateCamera(dt) {
   if (!camera || !player) return;
   camTime += dt;
@@ -3909,15 +4115,26 @@ function updateCamera(dt) {
   }
   ORBIT.prevHead = head;
   ORBIT.pitch = dampTo(ORBIT.pitch, ORBIT.pitchT, 12, dt);
-  /* Placement à DISTANCE FIXE : le vecteur (recul CAM_DIST, hauteur
-     CAM_H - CAM_LOOK_H) pivote de ORBIT.pitch autour du point de
-     visée — sa longueur (la distance 3D du cadrage, ≈ 11,2 m) est
-     CONSTANTE quel que soit le pitch : le rayon de l'orbite ne
-     varie jamais. */
+  /* Placement : le vecteur (recul, hauteur - CAM_LOOK_H) pivote de
+     ORBIT.pitch autour du point de visée — sa longueur (la distance 3D
+     du cadrage) est CONSTANTE quel que soit le pitch : le rayon de
+     l'orbite ne varie jamais DANS UN MODE. ?v=22 : recul et hauteur
+     sont ceux du mode courant — extérieur (CAM_DIST / CAM_H) ou
+     intérieur (CAM_INT_DIST / CAM_INT_H) — mélangés par camBlend, qui
+     ne bouge que pendant la transition d'entrée/sortie (~0,9 s) et
+     est figé partout ailleurs (voir le bloc PASSE ?v=22 ci-dessus). */
+  var wantBlend = (!inCar && playerZone() !== 'out') ? 1 : 0;
+  if (camBlend !== wantBlend) {
+    camBlend = dampTo(camBlend, wantBlend, 5.8, dt);
+    if (Math.abs(camBlend - wantBlend) < 0.003) camBlend = wantBlend;   // figement exact : zéro pompage en régime établi (transition complète ~1 s, l'essentiel du trajet en ~0,5 s, adouci par le smoothstep)
+  }
+  var blendS = camBlend * camBlend * (3 - 2 * camBlend);   // smoothstep : transition douce aux deux bouts
+  var camDistNow = CAM_DIST + (CAM_INT_DIST - CAM_DIST) * blendS;
+  var camHNow = CAM_H + (CAM_INT_H - CAM_H) * blendS;
   var fx = Math.sin(camYaw), fz = Math.cos(camYaw);
   var lookY = target.y + CAM_LOOK_H;
-  var baseAng = Math.atan2(CAM_H - CAM_LOOK_H, CAM_DIST);
-  var d3 = Math.sqrt(CAM_DIST * CAM_DIST + (CAM_H - CAM_LOOK_H) * (CAM_H - CAM_LOOK_H));
+  var baseAng = Math.atan2(camHNow - CAM_LOOK_H, camDistNow);
+  var d3 = Math.sqrt(camDistNow * camDistNow + (camHNow - CAM_LOOK_H) * (camHNow - CAM_LOOK_H));
   var ang = baseAng + ORBIT.pitch;
   var horiz = d3 * Math.cos(ang), vert = d3 * Math.sin(ang);
   var desired = new THREE.Vector3(target.x - fx * horiz, lookY + vert, target.z - fz * horiz);
@@ -4811,6 +5028,15 @@ function astarScratch(N) {
    invalidation nécessaire. Un buildGuidePath dont tous les segments
    sont en cache ne relance AUCUN A* (~0 ms). */
 var astarCache = {};
+/* PASSE ?v=22 — INSTRUMENTATION DU TRAIT CYAN : le harnais ?v=21
+   annonçait ≤ 297 ms en ne mesurant QUE l'algorithme, mais en jeu
+   réel le délai clic -> affichage restait long. Compteur interne
+   permanent (aussi exposé en window.__cyanPerf pour diagnostic) :
+   chaque tracé complet est chronométré dans buildGuidePath, et les
+   hits/calculs des caches A* sont comptés ici et dans
+   astarInterior. Valeurs rapportées en console à chaque tracé. */
+var cyanPerf = { builds: 0, lastMs: 0, maxMs: 0, lastClickMs: 0, astarHit: 0, astarMiss: 0, intHit: 0, intMiss: 0 };
+if (typeof window !== 'undefined') window.__cyanPerf = cyanPerf;
 function astarPath(x0, z0, x1, z1) {
   if (!gridData) return null;
   if (!guideBitmap && loadFinished) buildGuideBitmap();   // chantier 4.1 : bitmap prêt dès le chargement terminé (voir aussi checkLoadFinished)
@@ -4818,7 +5044,8 @@ function astarPath(x0, z0, x1, z1) {
   var sc = { cx: Math.floor((x0 - GRID.ox) / GRID.cell), cz: Math.floor((z0 - GRID.oz) / GRID.cell) };
   var gc = { cx: Math.floor((x1 - GRID.ox) / GRID.cell), cz: Math.floor((z1 - GRID.oz) / GRID.cell) };
   var cacheKey = sc.cx + ',' + sc.cz + '>' + gc.cx + ',' + gc.cz;
-  if (cacheKey in astarCache) return astarCache[cacheKey];
+  if (cacheKey in astarCache) { if (typeof cyanPerf !== 'undefined' && cyanPerf) cyanPerf.astarHit++; return astarCache[cacheKey]; }
+  if (typeof cyanPerf !== 'undefined' && cyanPerf) cyanPerf.astarMiss++;
   var result = astarPathCompute(x0, z0, x1, z1, sc, gc);
   astarCache[cacheKey] = result;
   return result;
@@ -4868,11 +5095,26 @@ function astarPathCompute(x0, z0, x1, z1, sc, gc) {
   // Lissage par lignes de vue (fenêtre glissante) — chaque segment
   // retenu est validé par losFree (grille + RECT + véhicules, marges
   // de 0,46 m incluses) : chantier 7b.
+  /* PASSE ?v=22 — LISSAGE PAR RECHERCHE BINAIRE : l'ancien lissage
+     décrémentait l'indice UN PAR UN depuis la fenêtre de 80 cellules,
+     soit jusqu'à ~79 appels losFree par point retenu — et chaque
+     losFree échantillonne le segment tous les 0,20 m en bouclant sur
+     tous les RECT et véhicules. C'était, mesure à l'appui, le vrai
+     goulot du délai clic -> affichage en jeu réel (le harnais ?v=21
+     ne chronométrait que l'A* brut). La recherche binaire trouve le
+     point visible le plus éloigné de la fenêtre en ~7 appels
+     losFree ; le segment RETENU reste toujours validé par losFree,
+     donc la garantie « aucun segment ne traverse un obstacle » est
+     inchangée, et le point plancher ai+1 (voisin immédiat) est
+     conservé comme avant si rien d'autre n'est visible. */
   var out = [{ x: x0, z: z0 }], ai = 0;
   while (ai < pts.length - 1) {
-    var bi = Math.min(pts.length - 1, ai + 80);
-    while (bi > ai + 1 && !losFree(out[out.length - 1].x, out[out.length - 1].z, pts[bi].x, pts[bi].z)) bi--;
-    out.push(pts[bi]); ai = bi;
+    var loB = ai + 1, hiB = Math.min(pts.length - 1, ai + 80);
+    while (loB < hiB) {
+      var midB = (loB + hiB + 1) >> 1;
+      if (losFree(out[out.length - 1].x, out[out.length - 1].z, pts[midB].x, pts[midB].z)) loB = midB; else hiB = midB - 1;
+    }
+    out.push(pts[loB]); ai = loB;
   }
   /* Chantier 7b/7c — le point d'arrivée EXACT n'est ajouté que s'il
      est lui-même franchissable ET visible en ligne droite depuis le
@@ -4939,7 +5181,8 @@ function astarInterior(gi, x0, z0, x1, z1) {
   var scx = Math.floor((x0 - g.ox) / g.cell), scz = Math.floor((z0 - g.oz) / g.cell);
   var tcx = Math.floor((x1 - g.ox) / g.cell), tcz = Math.floor((z1 - g.oz) / g.cell);
   var iKey = gi + ':' + scx + ',' + scz + '>' + tcx + ',' + tcz;
-  if (iKey in astarIntCache) return astarIntCache[iKey];
+  if (iKey in astarIntCache) { if (typeof cyanPerf !== 'undefined' && cyanPerf) cyanPerf.intHit++; return astarIntCache[iKey]; }
+  if (typeof cyanPerf !== 'undefined' && cyanPerf) cyanPerf.intMiss++;
   var iRes = astarInteriorCompute(gi, x0, z0, x1, z1);
   astarIntCache[iKey] = iRes;
   return iRes;
@@ -4995,9 +5238,15 @@ function astarInteriorCompute(gi, x0, z0, x1, z1) {
   var pts = cells.map(function (i) { return { x: g.ox + (i % W + 0.5) * g.cell, z: g.oz + (Math.floor(i / W) + 0.5) * g.cell }; });
   var out = [{ x: x0, z: z0 }], ai = 0;
   while (ai < pts.length - 1) {
-    var bi = Math.min(pts.length - 1, ai + 40);
-    while (bi > ai + 1 && !igridLosFree(gi, out[out.length - 1].x, out[out.length - 1].z, pts[bi].x, pts[bi].z)) bi--;
-    out.push(pts[bi]); ai = bi;
+    /* PASSE ?v=22 : même recherche binaire qu'en ville (voir
+       astarPathCompute) — ~6 appels igridLosFree au lieu de ~39 ;
+       le segment retenu reste validé par igridLosFree. */
+    var loB = ai + 1, hiB = Math.min(pts.length - 1, ai + 40);
+    while (loB < hiB) {
+      var midB = (loB + hiB + 1) >> 1;
+      if (igridLosFree(gi, out[out.length - 1].x, out[out.length - 1].z, pts[midB].x, pts[midB].z)) loB = midB; else hiB = midB - 1;
+    }
+    out.push(pts[loB]); ai = loB;
   }
   /* Chantier 7b (intérieur) : même garde qu'en ville — la cible
      exacte n'est ajoutée que si elle est LIBRE dans la grille et
@@ -5014,7 +5263,22 @@ function astarInteriorCompute(gi, x0, z0, x1, z1) {
   }
   return out;
 }
+/* PASSE ?v=22 — CHRONOMÉTRAGE SYSTÉMATIQUE : buildGuidePath devient
+   une enveloppe qui chronomètre CHAQUE tracé complet (calcul des
+   segments + construction du ruban, c'est-à-dire le délai réel entre
+   la demande et l'affichage, le rendu suivant immédiatement dans la
+   même frame) et alimente cyanPerf. Le corps historique est dans
+   buildGuidePathCompute, inchangé dans son principe. */
 function buildGuidePath() {
+  var t0 = performance.now();
+  buildGuidePathCompute();
+  var ms = performance.now() - t0;
+  cyanPerf.builds++;
+  cyanPerf.lastMs = Math.round(ms * 10) / 10;
+  if (ms > cyanPerf.maxMs) cyanPerf.maxMs = cyanPerf.lastMs;
+  if (ms > 1) console.log('[trait cyan] tracé complet en ' + cyanPerf.lastMs + ' ms (cache A* ville : ' + cyanPerf.astarHit + ' hits / ' + cyanPerf.astarMiss + ' calculs ; intérieur : ' + cyanPerf.intHit + ' hits / ' + cyanPerf.intMiss + ' calculs)');
+}
+function buildGuidePathCompute() {
   guidePath = [];
   if (!player || (!S.guideOn && !S.navTarget) || (!S.navTarget && S.guideStep > 3)) { buildGuideLine(); guideSig = guideSignature(); return; }
   var P = player.position;
@@ -5141,6 +5405,26 @@ function buildGuidePath() {
 function buildGuideLine() {
   if (guideLine) { scene.remove(guideLine); guideLine.geometry.dispose(); guideLine.material.dispose(); guideLine = null; }
   if (!guidePath || guidePath.length < 2) { if (guideDot) guideDot.visible = false; return; }
+  /* PASSE ?v=22 — DÉCIMATION AVANT RUBAN : la polyligne est simplifiée
+     AVANT de construire la géométrie du ruban (on ne garde un point
+     que s'il est à ≥ 0,75 m du dernier gardé ou si la direction
+     tourne de plus de ~12°) : le ruban ne contient plus que les
+     points utiles, sa reconstruction est proportionnellement plus
+     rapide, et guideCum / le point animé travaillent sur la même
+     polyligne simplifiée. Premier et dernier points toujours gardés :
+     le trait part du joueur et arrive exactement à la cible. */
+  if (guidePath.length > 120) {
+    var dec = [guidePath[0]];
+    for (var di2 = 1; di2 < guidePath.length - 1; di2++) {
+      var lp = dec[dec.length - 1], cp = guidePath[di2], np = guidePath[di2 + 1];
+      var dKeep = Math.hypot(cp.x - lp.x, cp.z - lp.z);
+      var a1 = Math.atan2(cp.x - lp.x, cp.z - lp.z), a2 = Math.atan2(np.x - cp.x, np.z - cp.z);
+      var da = Math.abs(a1 - a2); if (da > Math.PI) da = Math.PI * 2 - da;
+      if (dKeep >= 0.75 || da > 0.21) dec.push(cp);
+    }
+    dec.push(guidePath[guidePath.length - 1]);
+    guidePath = dec;
+  }
   var pos = [], idx = [], W2 = 0.26; // ruban de 0,52 m de large : lisible à distance
   for (var i = 0; i < guidePath.length; i++) {
     var p = guidePath[i];
@@ -5310,10 +5594,42 @@ function refreshNavBtns() {
 function startNavGuide(target) {
   if (!S.started || !player) return;
   if (S.navTarget === target) { stopNavGuide(); toast('Guidage arrêté.'); return; }   // second clic sur le même bouton : on arrête
+  var clickT0 = performance.now();   // ?v=22 : mesure RÉELLE clic -> ligne prête (le rendu suit dans la même frame)
   S.navTarget = target;
   refreshNavBtns();
   buildGuidePath();
+  cyanPerf.lastClickMs = Math.round((performance.now() - clickT0) * 10) / 10;
+  console.log('[trait cyan] clic « ' + target + ' » -> ligne prête en ' + cyanPerf.lastClickMs + ' ms');
   toast(target === 'maison' ? 'Suis la ligne cyan jusqu\'à la maison.' : 'Suis la ligne cyan jusqu\'au studio.', 3200);
+}
+/* PASSE ?v=22 — PRÉCALCUL DES DEUX DESTINATIONS À L'ENTRÉE DE ZONE :
+   dès que le joueur entre dans une zone (ville au démarrage, maison,
+   hall, étage — détecté par changement de signature de zone dans la
+   boucle principale), les tracés « Maison » et « Studio » sont
+   calculés DEPUIS SA POSITION D'ARRIVÉE et mis en cache (A* ville
+   par couple de cellules, A* intérieur par couple d'ancres) : le
+   premier clic sur un bouton de guidage dans la zone tombe alors sur
+   des caches chauds au lieu de lancer un calcul complet. Le précalcul
+   a lieu pendant le fondu de seuil / l'arrivée, jamais pendant la
+   course ; l'état de guidage visible est restauré à l'identique
+   ensuite (un tracé en cours est reconstruit, sinon la ligne est
+   effacée comme avant). */
+var _pwZone = '__init__';
+function prewarmGuideCaches() {
+  if (!player || !loadFinished) return;
+  var savedTarget = S.navTarget, savedGuideOn = S.guideOn;
+  S.guideOn = false;
+  S.navTarget = 'maison'; buildGuidePath();
+  S.navTarget = 'studio'; buildGuidePath();
+  S.navTarget = savedTarget; S.guideOn = savedGuideOn;
+  buildGuidePath();   // restaure le tracé visible de l'état courant (ou l'efface si aucun guidage)
+}
+function maybePrewarmGuide() {
+  if (!S.started || !player || !loadFinished) return;
+  var zk = (S.isInside || 'out') + '|' + S.elevLevel;
+  if (zk === _pwZone) return;
+  _pwZone = zk;
+  prewarmGuideCaches();
 }
 function stopNavGuide() {
   S.navTarget = null;
@@ -5355,12 +5671,14 @@ function animate() {
   var dt = Math.min(clock.getDelta(), 0.05);
   stepTweens(dt);
   if (mixer) mixer.update(dt);
+  if (versilMixer) versilMixer.update(dt);
   if (S.started) {
     updatePlayer(dt);
     updateTransitions();
     updateCar(dt);
     updateDoors(dt);
     updateActionUI();
+    maybePrewarmGuide();   // ?v=22 : précalcul Maison/Studio à l'entrée de zone (caches chauds avant le premier clic)
     updateGuide(dt);
     updateGauges(dt);
     saveTimer += dt;
@@ -5653,6 +5971,11 @@ function initUI() {
   });
   $('btn-guide-no').addEventListener('click', function () { S.guideAsked = true; hideGuideCard(); saveGame(); });
   $('btn-guide-stop').addEventListener('click', function () { endGuide(false); toast('Guide arrêté. L\'objectif reste affiché en haut de l\'écran.'); });
+  /* PASSE ?v=22 — BOUTON COURIR : listener restauré (le ménage ?v=21
+     l'avait emporté avec les zooms). Bascule marche/course complète :
+     clic -> setRunToggle -> readInput().run -> vitesse 6,4 m/s et
+     animation « run » dans updatePlayer (chaîne inchangée). */
+  $('btn-run').addEventListener('click', function () { setRunToggle(!runToggle); });
   $('btn-nav-maison').addEventListener('click', function () { startNavGuide('maison'); });
   $('btn-nav-studio').addEventListener('click', function () { startNavGuide('studio'); });
   $('btn-elev-up').addEventListener('click', function () { rideElevator(1); });
