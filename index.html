@@ -118,6 +118,8 @@
         background:var(--panel);color:var(--ink);font-size:1.25rem;display:flex;align-items:center;justify-content:center;padding:0;}
       .hud-rightmid{position:absolute;right:.6rem;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:.5rem;}
       .zoom-btn{width:2.9rem;height:2.9rem;font-size:1.5rem;font-weight:800;}
+      /* Chantier 6.3 ?v=21 : boutons zoom MASQUÉS (distance caméra fixe partout) — éléments conservés dans le DOM, handlers retirés en JS. */
+      #btn-zoom-in,#btn-zoom-out{display:none !important;}
 
       /* Joystick : TACTILE UNIQUEMENT, à DROITE de l'écran.
          Sur ordinateur (pas de tactile), il n'est jamais affiché. */
@@ -278,7 +280,7 @@
             <li><b>Au studio :</b> émet au poste d'émission et travaille en régie au bureau Miller.</li>
             <li><b>Surveille tes jauges :</b> faim, soif et énergie baissent avec le temps.</li>
           </ul>
-          <p>Déplacement (ordinateur) : flèches du clavier — ↑ avancer, ↓ reculer, ← et → pour tourner. Joystick sur téléphone. Caméra : boutons + / − ou molette. Bouton doré = action. Un guide avec ligne cyan peut te mener pas à pas au début.</p>
+          <p>Déplacement (ordinateur) : flèches du clavier — ↑ avancer, ↓ reculer, ← et → pour tourner. Joystick sur téléphone. Caméra : glisser à la souris pour la faire tourner autour de toi (distance fixe). Bouton doré = action. Un guide avec ligne cyan peut te mener pas à pas au début.</p>
           <div class="center"><button class="btn btn-gold" id="btn-goal-close">FERMER</button></div>
         </div>
       </div>
@@ -751,6 +753,7 @@ function checkLoadFinished() {
   var all = FILES.every(function (f) { return loaded[f.key].status === 'done' || loaded[f.key].status === 'error'; });
   if (all && !loadFinished) {
     loadFinished = true;
+    buildGuideBitmap();   // chantier 4.1 ?v=21 : tous les fichiers sont appliqués (colliders posés, véhicules placés) — le bitmap de marchabilité de la ville est précalculé ici, une seule fois
     refreshLoadUI();
     if (pendingStart) startGame();
   }
@@ -842,16 +845,19 @@ function buildCollidersAndSurfaces() {
   addRect(tx1 - 0.4, TOWER.z + 1.15, tx1, tz1, 0, 30);
   // Note : l'entrée (gap de 2,3 m) est franchissable à pied ; la berline
   // (cercle de collision 1,7 m) ne passe pas — elle reste dehors.
-  /* SAS VITRÉ DE L'ENTRÉE (passe 2026-12-21, modèle entree-verre.glb posé
-     en (57,32 ; 60,0), dos contre la tour à x ≈ 55,86, face avant à
-     x ≈ 58,78) : seules les parois latérales et les panneaux fixes avant
-     bloquent. Le passage central avant (z 58,65 -> 61,35), le couloir
-     intérieur du sas, le déclencheur d'entrée du hall (x 54,6–57,6 ;
-     z 58,6–61,4) et l'ancre d'arrivée (59,6 ; 60) restent LIBRES. */
-  addRect(55.80, 56.55, 58.85, 56.85, 0, 3.20);   // paroi latérale sud du sas
-  addRect(55.80, 63.15, 58.85, 63.45, 0, 3.20);   // paroi latérale nord du sas
-  addRect(58.55, 56.55, 58.85, 58.65, 0, 3.20);   // panneau fixe avant sud
-  addRect(58.55, 61.35, 58.85, 63.45, 0, 3.20);   // panneau fixe avant nord
+  /* SAS VITRÉ DE L'ENTRÉE (passe 2026-12-21, modèle entree-verre.glb ;
+     CHANTIER 2 ?v=21 : tout le sas est décalé de -0,46 m en x — posé en
+     (56,86 ; 60,0), dos à x ≈ 55,40 SOUDÉ DANS la bande du mur est de
+     la tour [55,4 ; 55,8], face avant à x ≈ 58,32 : plus aucun jour
+     visible entre le sas et la façade) : seules les parois latérales
+     et les panneaux fixes avant bloquent. Le passage central avant
+     (z 58,65 -> 61,35), le couloir intérieur du sas, le déclencheur
+     d'entrée du hall (x 54,6–57,6 ; z 58,6–61,4) et l'ancre d'arrivée
+     (59,6 ; 60) restent LIBRES et INCHANGÉS. */
+  addRect(55.34, 56.55, 58.39, 56.85, 0, 3.20);   // paroi latérale sud du sas (chantier 2 ?v=21 : sas décalé de -0,46 en x, plaqué à la tour)
+  addRect(55.34, 63.15, 58.39, 63.45, 0, 3.20);   // paroi latérale nord du sas
+  addRect(58.09, 56.55, 58.39, 58.65, 0, 3.20);   // panneau fixe avant sud
+  addRect(58.09, 61.35, 58.39, 63.45, 0, 3.20);   // panneau fixe avant nord
   /* ===== STUDIO v2 : murs du bloc (coordonnées locales mesurées sur le
      GLB v2 ; rappel conversion : three.z = -blender.y). Le bloc v2 n'a
      plus ni gaine séparée ni comptoir : l'ascenseur est aligné sur le
@@ -955,6 +961,9 @@ function buildCollidersAndSurfaces() {
   SOFA_RECT = hRect(-9.4, -0.87, -8.2, 1.87, HY, HY + 1.2);    // canapé du salon : dossier à l'EST, assise ouverte vers la TV à l'ouest (ignoré quand on est assis dessus)
   DESK_RECT = hRect(6.19, -1.72, 9.01, 0.16, HY, HY + 1.05); // bureau moderne en L DÉPLACÉ dans le coin studio de la chambre : groupe posé en (7,56 ; -0,70), dos contre la cloison z = -2, chaise intégrée en (8,06 ; -1,16) (ignoré pendant l'action bureau)
   BED_RECT = hRect(9.35, 2.4, 11.86, 4.4, HY, HY + 1.1);       // lit double de la chambre, tête de lit à l'EST (ignoré quand on est couché dedans)
+  hRect(6.12, 3.12, 7.28, 4.28, HY, HY + 0.55);            // CHANTIER 7.3 ?v=21 : pouf 1 de la chambre (sur le tapis rond)
+  hRect(7.17, 4.72, 8.33, 5.88, HY, HY + 0.55);            // CHANTIER 7.3 ?v=21 : pouf 2 de la chambre
+  hRect(12.42, 6.15, 12.87, 6.85, HY, HY + 2.3);           // CHANTIER 7.5 ?v=21 : vitrine à figurines éclairée, mur est de la chambre
   hRect(-3.4, 7.5, -1.3, 8.38, HY, HY + 0.95);            // plan de travail cuisine ouest (la porte reste libre au centre)
   hRect(1.3, 7.5, 4.98, 8.38, HY, HY + 0.95);             // plan de travail cuisine est + frigo
   hRect(1.0, 3.65, 2.8, 4.75, HY, HY + 0.95);             // îlot central de la cuisine
@@ -1048,6 +1057,9 @@ function buildHouseGrid() {
   fill(6.19, -1.72, 9.01, 0.16, true, 0.2);         // bureau moderne (coin studio de la chambre)
   fill(7.61, -1.44, 8.51, 0.66, false);             // NICHE DE LA CHAISE du bureau : le retour sous le plateau où la chaise se glisse — sans elle, la cellule de la chaise serait bloquée et le joueur, posé EXACTEMENT dessus par l'action, ne pourrait plus en ressortir à pied (collideMove refuse tout pas dans une cellule bloquée)
   fill(9.35, 2.4, 11.86, 4.4, true, 0.2);           // lit
+  fill(6.12, 3.12, 7.28, 4.28, true, 0.2);          // CHANTIER 7.3 ?v=21 : pouf 1 (le passage de la porte P3 z[3,4 ; 5,0] à l'ouest et le couloir au nord des poufs restent libres — vérifié par BFS)
+  fill(7.17, 4.72, 8.33, 5.88, true, 0.2);          // CHANTIER 7.3 ?v=21 : pouf 2
+  fill(12.42, 6.15, 12.87, 6.85, true, 0.2);        // CHANTIER 7.5 ?v=21 : vitrine à figurines
   fill(-3.4, 7.5, -1.3, 8.38, true, 0.2);           // plan de travail ouest
   fill(1.3, 7.5, 4.98, 8.38, true, 0.2);            // plan de travail est + frigo
   fill(1.0, 3.65, 2.8, 4.75, true, 0.2);            // îlot cuisine
@@ -1268,14 +1280,34 @@ function applyAsset(key, gltf) {
        translation et sa géométrie est décalée par rapport à son
        origine : on mesure la boîte monde, on met le nœud à l'échelle,
        puis on translate le nœud de l'écart de centre (le groupe studio
-       n'a qu'une translation : l'écart monde vaut l'écart local). Le
-       logo du HALL (Logo_Hall, rez-de-chaussée) n'est PAS touché. */
+       n'a qu'une translation : l'écart monde vaut l'écart local). */
     (function () {
       var lg = findNode(sc, 'Logo_Studio');
       if (!lg) return;
       sc.updateMatrixWorld(true);
       var c0 = new THREE.Box3().setFromObject(lg).getCenter(new THREE.Vector3());
       lg.scale.multiplyScalar(0.45);
+      lg.updateMatrixWorld(true);
+      var c1 = new THREE.Box3().setFromObject(lg).getCenter(new THREE.Vector3());
+      lg.position.x += c0.x - c1.x;
+      lg.position.y += c0.y - c1.y;
+      lg.position.z += c0.z - c1.z;
+    })();
+    /* CHANTIER 3 ?v=21 — LOGO DU HALL −70 % (plainte réelle de Naya :
+       « le logo dans la tour est beaucoup trop gros ») : Logo_Hall,
+       plan détouré sans cadre sur le mur du hall, mesuré 4,40 m de
+       large x 2,26 m de haut, centre local (10,36 ; 3,6 ; 1,55), est
+       réduit à 30 % de sa taille (≈ 1,32 x 0,68 m), CENTRE INCHANGÉ,
+       par EXACTEMENT la même technique que Logo_Studio ci-dessus
+       (mesure de la boîte monde, scale du nœud, translation
+       compensant l'écart de centre). Toujours détouré : aucun cadre,
+       aucun fond ajouté. */
+    (function () {
+      var lg = findNode(sc, 'Logo_Hall');
+      if (!lg) return;
+      sc.updateMatrixWorld(true);
+      var c0 = new THREE.Box3().setFromObject(lg).getCenter(new THREE.Vector3());
+      lg.scale.multiplyScalar(0.30);
       lg.updateMatrixWorld(true);
       var c1 = new THREE.Box3().setFromObject(lg).getCenter(new THREE.Vector3());
       lg.position.x += c0.x - c1.x;
@@ -1328,11 +1360,13 @@ function applyAsset(key, gltf) {
     bureauLoaded = true;
     hideOldDesk();
   } else if (key === 'entree') {
-    // SAS VITRÉ devant la tour (passe 2026-12-21) : GLB pré-orienté,
-    // aucune rotation — dos côté tour à x ≈ 55,86, face avant à
-    // x ≈ 58,78, largeur z 56,59 -> 63,41, hauteur 3,62. Il marque
-    // l'entrée exacte du hall (déclencheur et ancre inchangés).
-    sc.position.set(57.32, 0, 60.0);
+    // SAS VITRÉ devant la tour (passe 2026-12-21 ; CHANTIER 2 ?v=21 :
+    // décalé de -0,46 m en x pour être PLAQUÉ à la façade) : GLB
+    // pré-orienté, aucune rotation — dos côté tour à x ≈ 55,40 (soudé
+    // dans la bande du mur [55,4 ; 55,8]), face avant à x ≈ 58,32,
+    // largeur z 56,59 -> 63,41, hauteur 3,62. Il marque l'entrée
+    // exacte du hall (déclencheur et ancre inchangés).
+    sc.position.set(56.86, 0, 60.0);
     setShadow(sc, true, true);
     sc.traverse(function (o) {
       if (!o.isMesh) return;
@@ -1342,6 +1376,9 @@ function applyAsset(key, gltf) {
       });
     });
     scene.add(sc);
+    /* Chantier 5.4 ?v=21 : sas entièrement statique — matrices figées. */
+    sc.updateMatrixWorld(true);
+    sc.traverse(function (o) { o.matrixAutoUpdate = false; });
     buildSasSignage();
   } else if (key === 'perso') {
     buildPlayer(gltf);
@@ -1869,7 +1906,7 @@ function buildHouseShell(sofaNode, bedNode) {
   pfloor(26.4, 17.4, lam(0x8a7a5c), 0, 0, G, 0.004);                                                            // sous-couche (jours de porte)
   pfloor(18.0, 17.0, new THREE.MeshLambertMaterial({ map: parquetTexture(false, 6, 6) }), -4, 0, G);           // ESPACE OUVERT : UN seul parquet clair continu sur x[-13 ; 5], z[-8,5 ; 8,5] (remplace les anciens sols salon/bureau/cuisine)
   pfloor(7.73, 6.23, new THREE.MeshLambertMaterial({ map: tileTexture('#a8d4d8', '#eef6f4', 5, 4) }), 8.99, -5.24, G); // BAIN : carreaux aqua/blanc (conservés)
-  pfloor(7.73, 10.23, new THREE.MeshLambertMaterial({ map: parquetTexture(false, 3, 4) }), 8.99, 3.24, G);      // CHAMBRE : parquet clair aussi
+  pfloor(7.73, 10.23, new THREE.MeshLambertMaterial({ map: parquetTexture(true, 3, 4) }), 8.99, 3.24, G);      // CHAMBRE : parquet bois CHAUD (chantier 7.7 ?v=21, référence chambre gamer de Naya — bruns chauds ; les murs restent bleu 0x49688f)
 
   /* ----- Murs (segments alignés sur les colliders) ----- */
   function wall(x0, z0, x1, z1, mat) {
@@ -2221,7 +2258,189 @@ function buildHouseShell(sofaNode, bedNode) {
   addHalo(12.5, 0.7, 2.15, 1.1);
   pbox(0.3, 0.04, 0.22, lam(0xa33), 12.5, 0.475, 4.65, G);                                 // livres sur le chevet sud
   pbox(0.26, 0.035, 0.2, lam(0x37a), 12.5, 0.512, 4.65, G);
-  pfloor(3.4, 4.4, lam(0x5a6b84), 8.7, 3.4, G, 0.02);                                       // tapis de chambre
+
+  /* ===== CHANTIER 7 ?v=21 — CHAMBRE SELON LA RÉFÉRENCE DE NAYA
+     (chambre gamer/streamer : tête de lit capitonnée, guitares et
+     affiches au mur, vitrine à figurines éclairée, bandeaux LED
+     chauds en corniche). Le coin studio (bureau moderne GLB, chaise
+     intégrée, moniteur vivant, panneaux hexagonaux, console, tapis
+     studio) RESTE en place et fonctionnel ; la chaise intégrée du
+     GLB bureau n'est PAS remplacée par un fauteuil gamer (chantier
+     7.8 : le risque de casser l'action bureau-maison et ses
+     collisions n'est pas pris). ===== */
+  /* 7.1 — TÊTE DE LIT CAPITONNÉE plaquée contre le mur est, dans
+     l'emprise du lit : centre x = 11,80, épaisseur 0,09, largeur
+     z = 2,3 (2,25 -> 4,55), hauteur 2,35 ; texture canvas capitonnée
+     à losanges (fond beige #cfc4ae, coutures #a89a80, boutons en
+     creux) ; cadre bois sombre derrière légèrement plus grand ; fine
+     bande émissive chaude au sommet + halo chaud discret. Elle
+     remplace visuellement l'ancienne tête de lit bois. */
+  var capitonTex = canvasTexture(256, 256, function (ctx, w, h) {
+    ctx.fillStyle = '#cfc4ae'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#a89a80'; ctx.lineWidth = 3;
+    var step = 64;
+    for (var i = -4; i < 9; i++) {
+      ctx.beginPath(); ctx.moveTo(i * step, 0); ctx.lineTo(i * step + h, h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(i * step, 0); ctx.lineTo(i * step - h, h); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(120,104,80,0.85)';
+    for (var bx = 0; bx <= 4; bx++) for (var by = 0; by <= 4; by++) {
+      ctx.beginPath(); ctx.arc(bx * step, by * step, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+    var grd = ctx.createLinearGradient(0, 0, 0, h);
+    grd.addColorStop(0, 'rgba(255,246,225,0.20)'); grd.addColorStop(1, 'rgba(90,76,58,0.16)');
+    ctx.fillStyle = grd; ctx.fillRect(0, 0, w, h);
+  }, 2, 2);
+  pbox(0.05, 2.45, 2.42, woodDark, 11.87, 1.225, 3.4, G);                                   // cadre bois sombre, légèrement plus grand, derrière
+  var capiton = pbox(0.09, 2.35, 2.3, new THREE.MeshLambertMaterial({ map: capitonTex }), 11.80, 1.175, 3.4, G);
+  capiton.castShadow = false;
+  var hbStrip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.045, 2.3), new THREE.MeshBasicMaterial({ color: 0xffc98a }));
+  hbStrip.position.set(11.74, 2.38, 3.4); hbStrip.castShadow = false; G.add(hbStrip);       // bande émissive chaude au sommet
+  var hbHalo = haloSprite(2.4, 0xff9a3c, 0.30); hbHalo.position.set(11.55, 2.30, 3.4); G.add(hbHalo);
+  /* 7.4 — MUR SUD (face intérieure z = 8,35), de gauche à droite :
+     affiche « CHILL » rouge empilé, guitare bleue, guitare noire,
+     affiche géométrique noir/blanc. La fenêtre factice du mur sud
+     (x[8,05 ; 9,95]) reste libre : guitares à l'ouest, affiche géo à
+     l'est. Petite déco : aucune ombre portée (chantier 5.3). */
+  var chillTex = canvasTexture(256, 336, function (ctx, w, h) {
+    ctx.fillStyle = '#f4f1ea'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#c8102e';
+    ctx.font = '900 92px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    var letters = ['C', 'H', 'I', 'L', 'L'];
+    for (var li = 0; li < 5; li++) ctx.fillText(letters[li], w / 2, 40 + li * 64);
+  }, 1, 1);
+  pbox(1.01, 1.31, 0.03, black, 5.95, 1.95, 8.345, G);
+  var chillPoster = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.25), new THREE.MeshBasicMaterial({ map: chillTex }));
+  chillPoster.position.set(5.95, 1.95, 8.325); chillPoster.rotation.y = Math.PI; chillPoster.castShadow = false;
+  G.add(chillPoster);
+  function wallGuitar(x, bodyHex, tilt) {
+    var grp = new THREE.Group();
+    var bodyM = lam(bodyHex), darkM = lam(0x24262b), whiteM = lam(0xf4f1ea);
+    var body = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 12), bodyM);
+    body.scale.set(1, 1.25, 0.30); body.position.y = -0.28; body.castShadow = false; grp.add(body);
+    var neck = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.55, 0.028), lam(0x8a6844));
+    neck.position.y = 0.22; neck.castShadow = false; grp.add(neck);
+    var headG = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.13, 0.03), darkM);
+    headG.position.y = 0.55; headG.castShadow = false; grp.add(headG);
+    [-0.36, -0.24].forEach(function (py) {
+      var pickup = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.012), whiteM);
+      pickup.position.set(0, py, -0.062); pickup.castShadow = false; grp.add(pickup);
+    });
+    grp.position.set(x, 1.85, 8.28);
+    grp.rotation.y = Math.PI; grp.rotation.z = tilt;
+    G.add(grp);
+  }
+  wallGuitar(6.9, 0x2e7fc2, 0.06);    // guitare bleue
+  wallGuitar(7.55, 0x17181c, -0.06);  // guitare noire
+  var geoTex = canvasTexture(256, 320, function (ctx, w, h) {
+    ctx.fillStyle = '#f4f1ea'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#17181c';
+    var cs = 42;
+    for (var gy = 0; gy < 8; gy++) for (var gx = 0; gx < 7; gx++) {
+      if ((gx + gy) % 2 === 0) { ctx.fillRect(gx * cs, gy * cs, cs, cs); }
+    }
+    ctx.beginPath(); ctx.moveTo(0, h); ctx.lineTo(w, 40); ctx.lineTo(w, h); ctx.closePath();
+    ctx.fillStyle = 'rgba(23,24,28,0.92)'; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(110, 0); ctx.lineTo(0, 150); ctx.closePath();
+    ctx.fillStyle = '#f4f1ea'; ctx.fill();
+  }, 1, 1);
+  pbox(0.86, 1.06, 0.03, black, 10.75, 1.95, 8.345, G);
+  var geoPoster = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.0), new THREE.MeshBasicMaterial({ map: geoTex }));
+  geoPoster.position.set(10.75, 1.95, 8.325); geoPoster.rotation.y = Math.PI; geoPoster.castShadow = false;
+  G.add(geoPoster);
+  /* 7.5 — VITRINE À FIGURINES ÉCLAIRÉE, mur est : centre x = 12,63,
+     z = 6,5, face vers -x ; 0,34 de profondeur x 0,72 de large x 2,3
+     de haut ; 5 étagères ; panneaux LED émissifs alternés violet/bleu
+     en fond d'étagères ; figurines = petites capsules colorées
+     (~0,28 m) ; vitre avant transparente (opacity 0,18). Collision
+     posée dans buildCollidersAndSurfaces + fill dans buildHouseGrid. */
+  (function () {
+    var frameM = lam(0x1c1e22);
+    pbox(0.03, 2.3, 0.72, frameM, 12.79, 1.15, 6.5, G);                                     // fond
+    pbox(0.34, 2.3, 0.03, frameM, 12.63, 1.15, 6.155, G);                                  // joue sud
+    pbox(0.34, 2.3, 0.03, frameM, 12.63, 1.15, 6.845, G);                                  // joue nord
+    pbox(0.34, 0.03, 0.72, frameM, 12.63, 2.285, 6.5, G);                                   // dessus
+    pbox(0.34, 0.03, 0.72, frameM, 12.63, 0.015, 6.5, G);                                  // dessous
+    var shelfYs = [0.05, 0.50, 0.95, 1.40, 1.85];
+    var figCols = [0xc23b2e, 0x2e7fc2, 0xe0a51e, 0x7ab648, 0x8a4dff, 0xe86a92, 0x37b6aa, 0xf2f1ea, 0x17181c, 0xe08a1e];
+    shelfYs.forEach(function (sy, si2) {
+      pbox(0.30, 0.025, 0.66, frameM, 12.63, sy, 6.5, G);                                  // étagère
+      var led = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.36),
+        new THREE.MeshBasicMaterial({ color: si2 % 2 === 0 ? 0x8a4dff : 0x3a7bff }));
+      led.position.set(12.765, sy + 0.225, 6.5); led.rotation.y = -Math.PI / 2; led.castShadow = false;
+      G.add(led);                                                                          // panneau LED de fond (violet/bleu alternés)
+      for (var fi = 0; fi < 2; fi++) {
+        var fig = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.17, 4, 10), lam(figCols[(si2 * 2 + fi) % figCols.length]));
+        fig.position.set(12.62, sy + 0.155, 6.32 + fi * 0.36);
+        fig.castShadow = false;
+        G.add(fig);                                                                        // figurine capsule ~0,28 m
+      }
+    });
+    var vitre = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 2.3),
+      new THREE.MeshLambertMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.18, depthWrite: false }));
+    vitre.position.set(12.45, 1.15, 6.5); vitre.rotation.y = -Math.PI / 2; vitre.castShadow = false;
+    G.add(vitre);                                                                          // vitre avant
+  })();
+  /* 7.6 — BANDEAUX LED CHAUDS EN CORNICHE : fine bande émissive
+     0xffc98a à y = 3,32 le long des 4 murs de la chambre + halos
+     chauds discrets (0xff9a3c) — l'ambiance chaude de la référence. */
+  var corniceM = new THREE.MeshBasicMaterial({ color: 0xffc98a });
+  [[7.9, 0.045, 0.03, 9.0, 3.32, -1.855], [7.9, 0.045, 0.03, 9.0, 3.32, 8.325],
+   [0.03, 0.045, 10.3, 5.145, 3.32, 3.25], [0.03, 0.045, 10.3, 12.825, 3.32, 3.25]].forEach(function (bd) {
+    var band = new THREE.Mesh(new THREE.BoxGeometry(bd[0], bd[1], bd[2]), corniceM);
+    band.position.set(bd[3], bd[4], bd[5]); band.castShadow = false;
+    G.add(band);
+  });
+  [[9.0, 3.22, 3.25, 3.4], [11.5, 3.22, 3.4, 2.4]].forEach(function (hp) {
+    var hs = haloSprite(hp[3], 0xff9a3c, 0.28);
+    hs.position.set(hp[0], hp[1], hp[2]);
+    G.add(hs);
+  });
+  /* CHANTIER 7.2 ?v=21 — TAPIS ROND rouge/blanc de la référence
+     (remplace l'ancien tapis rectangulaire de la chambre) : cercle de
+     rayon 1,55 m centré en (7,3 ; 4,5), texture canvas damier
+     rouge/blanc + anneau rouge extérieur, posé au sol (y +0,02). */
+  var rugRoundTex = canvasTexture(512, 512, function (ctx, w, h) {
+    ctx.fillStyle = '#b3232a'; ctx.fillRect(0, 0, w, h);
+    var cx = w / 2, cy = h / 2;
+    var cell = 64;
+    for (var yy = 0; yy < 8; yy++) for (var xx = 0; xx < 8; xx++) {
+      var dx = xx * cell + cell / 2 - cx, dy = yy * cell + cell / 2 - cy;
+      if (Math.hypot(dx, dy) > 218) continue;   // damier seulement à l'intérieur de l'anneau
+      ctx.fillStyle = ((xx + yy) % 2 === 0) ? '#f2ede2' : '#c22a30';
+      ctx.fillRect(xx * cell, yy * cell, cell, cell);
+    }
+    ctx.strokeStyle = '#b3232a'; ctx.lineWidth = 26;
+    ctx.beginPath(); ctx.arc(cx, cy, 240, 0, Math.PI * 2); ctx.stroke();   // anneau rouge extérieur
+    ctx.strokeStyle = '#f2ede2'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(cx, cy, 224, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#b3232a';
+    ctx.beginPath(); ctx.arc(cx, cy, 44, 0, Math.PI * 2); ctx.fill();      // médaillon central
+    ctx.fillStyle = '#f2ede2';
+    ctx.beginPath(); ctx.arc(cx - 15, cy, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + 15, cy, 9, 0, Math.PI * 2); ctx.fill();
+  }, 1, 1);
+  var rugRound = new THREE.Mesh(new THREE.CircleGeometry(1.55, 40), new THREE.MeshLambertMaterial({ map: rugRoundTex }));
+  rugRound.rotation.x = -Math.PI / 2;
+  rugRound.position.set(7.3, 0.02, 4.5);
+  rugRound.receiveShadow = true;
+  G.add(rugRound);
+  /* CHANTIER 7.3 ?v=21 — DEUX POUFS gris-lilas sur le tapis (sphères
+     écrasées, rayon 0,58, scaleY 0,55) en (6,7 ; 3,7) et (7,75 ; 5,3).
+     Colliders + fills posés dans buildCollidersAndSurfaces /
+     buildHouseGrid. Petite déco : pas d'ombre portée (chantier 5.3). */
+  [[6.7, 3.7, 0x9a93a8], [7.75, 5.3, 0x8f8aa3]].forEach(function (pf) {
+    var pouf = new THREE.Mesh(new THREE.SphereGeometry(0.58, 20, 14), lam(pf[2]));
+    pouf.scale.y = 0.55;
+    pouf.position.set(pf[0], 0.32, pf[1]);
+    pouf.castShadow = false; pouf.receiveShadow = true;
+    G.add(pouf);
+    var poufTop = new THREE.Mesh(new THREE.SphereGeometry(0.30, 14, 8), lam(pf[2]));
+    poufTop.scale.y = 0.35;
+    poufTop.position.set(pf[0], 0.60, pf[1]);
+    poufTop.castShadow = false;
+    G.add(poufTop);
+  });
 
   /* ----- COIN STUDIO DE LA CHAMBRE (contre la cloison z = -2) -----
      Ambiance home studio cosy (référence de Naya) : le bureau moderne
@@ -2257,11 +2476,19 @@ function buildHouseShell(sofaNode, bedNode) {
     for (var i = 0; i < 8; i++) {
       var dot = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.012, 8), lam(dotCols[i % 4]));
       dot.position.set(7.16 + i * 0.055, 0.786, -1.36 + (i % 2) * 0.12);
+      dot.castShadow = false;   // chantier 5.3 ?v=21 : petite déco sans ombre portée
       G.add(dot);
     }
   })();
 
   scene.add(G);
+  /* Chantier 5.4 ?v=21 : coque statique — matrices figées après un
+     updateMatrixWorld initial, SAUF les battants coulissants de
+     l'entrée (animés chaque frame par updateDoors). */
+  var dynNodes = {};
+  slidingDoors.forEach(function (d) { if (d.houseShell) dynNodes[d.node.uuid] = true; });
+  G.updateMatrixWorld(true);
+  G.traverse(function (o) { if (!dynNodes[o.uuid]) o.matrixAutoUpdate = false; });
 }
 
 /* ---------- EXTÉRIEUR DE LA MAISON EN VILLE (passe déco 2026-12-21) ----------
@@ -2518,18 +2745,67 @@ function buildStudioDeco() {
      0,05 d'épaisseur, MeshLambert, teinte variée de ±5 % par panneau. */
   var FE = STUDIO_FLOOR_ETAGE;
   var panRed = 0x9e1420, panAnt = 0x24262b;
-  function panMat(hex) {
+  /* CHANTIER 5.2 ?v=21 — FUSION DES PANNEAUX ACOUSTIQUES : avant,
+     chaque panneau était un mesh avec SON matériau (95 panneaux =
+     95 meshes, 95 matériaux, 95 draw calls rien que pour ce champ).
+     Désormais les panneaux sont ACCUMULÉS en géométries (une boîte
+     par panneau, positions STRICTEMENT identiques) puis fusionnés
+     en DEUX meshes — un par teinte de base (rouge 0x9e1420,
+     anthracite 0x24262b) — avec UN matériau par teinte ; la variation
+     de teinte de ±5 % par panneau (avant : un matériau par panneau)
+     est conservée via des COULEURS DE SOMMETS (vertex colors).
+     Résultat visuel identique, draw calls du champ : 95 -> 2. */
+  var panGeos = { red: [], ant: [] };
+  function panGeo(w, h, d, x, y, z, hex) {
     var c = new THREE.Color(hex);
-    c.multiplyScalar(0.95 + Math.random() * 0.10);
-    return new THREE.MeshLambertMaterial({ color: c });
+    c.multiplyScalar(0.95 + Math.random() * 0.10);   // même variation de teinte par panneau qu'avant
+    var geo = new THREE.BoxGeometry(w, h, d);
+    var n = geo.attributes.position.count;
+    var cols = new Float32Array(n * 3);
+    for (var i = 0; i < n; i++) { cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b; }
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    geo.deleteAttribute('uv');
+    geo.translate(x, y, z);
+    (hex === panRed ? panGeos.red : panGeos.ant).push(geo);
   }
   function panX(xC, yRel, zLoc, size, hex) {   // panneau plaqué sur un mur d'abscisse constante
-    var m = new THREE.Mesh(new THREE.BoxGeometry(0.05, size, size), panMat(hex));
-    m.position.set(SX(xC), FE + yRel, SZ(zLoc)); G.add(m); return m;
+    panGeo(0.05, size, size, SX(xC), FE + yRel, SZ(zLoc), hex);
   }
   function panZ(zC, yRel, xLoc, size, hex) {   // panneau plaqué sur un mur de cote constante
-    var m = new THREE.Mesh(new THREE.BoxGeometry(size, size, 0.05), panMat(hex));
-    m.position.set(SX(xLoc), FE + yRel, SZ(zC)); G.add(m); return m;
+    panGeo(size, size, 0.05, SX(xLoc), FE + yRel, SZ(zC), hex);
+  }
+  function mergePanGeos(list) {
+    var nVerts = 0, nIdx = 0, i, g;
+    for (i = 0; i < list.length; i++) { nVerts += list[i].attributes.position.count; nIdx += list[i].index.count; }
+    var pos = new Float32Array(nVerts * 3), nor = new Float32Array(nVerts * 3), col = new Float32Array(nVerts * 3);
+    var idx = new (nVerts > 65535 ? Uint32Array : Uint16Array)(nIdx);
+    var vo = 0, io = 0;
+    for (i = 0; i < list.length; i++) {
+      g = list[i];
+      pos.set(g.attributes.position.array, vo * 3);
+      nor.set(g.attributes.normal.array, vo * 3);
+      col.set(g.attributes.color.array, vo * 3);
+      var ix = g.index.array;
+      for (var j = 0; j < ix.length; j++) idx[io + j] = ix[j] + vo;
+      vo += g.attributes.position.count; io += ix.length;
+      g.dispose();
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    return geo;
+  }
+  function buildPanMeshes() {
+    [[panGeos.red, panRed], [panGeos.ant, panAnt]].forEach(function (pr) {
+      if (!pr[0].length) return;
+      var mm = new THREE.Mesh(mergePanGeos(pr[0]), new THREE.MeshLambertMaterial({ vertexColors: true }));
+      mm.castShadow = false;   // chantier 5.3 : petite déco sans ombre portée
+      mm.receiveShadow = true;
+      G.add(mm);
+    });
+    panGeos.red = []; panGeos.ant = [];
   }
   function fieldX(xC, z0, z1, hex) {           // champ 0,92 x 0,92, pas 0,98, rangées y 0,30-1,22 et 1,28-2,20
     var n = Math.floor((z1 - z0) / 0.98);
@@ -2553,6 +2829,7 @@ function buildStudioDeco() {
   })();
   // Régie, mur nord : champ ROUGE (rangées y 0,35-1,27 et 1,33-2,25), visible depuis le studio à travers la vitre
   fieldZ(-17.82, -9.0, -2.0, panRed, 0.81, 1.79);
+  buildPanMeshes();   // chantier 5.2 ?v=21 : fusion des 95 panneaux accumulés ci-dessus en 2 meshes (rouge / anthracite)
 
   /* Écriteaux : fond anthracite, texte blanc gras, liseré doré (sauf
      ON AIR : fond rouge, comme la référence). Les cotes de plaquage
@@ -2586,7 +2863,7 @@ function buildStudioDeco() {
       var c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), blackM);
       c.position.copy(a).addScaledVector(d, 0.5);
       c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
-      c.castShadow = true; G.add(c); return c;
+      c.castShadow = false; G.add(c); return c;   // chantier 5.3 ?v=21 : pièces du SM7B sans ombre portée (petite déco)
     }
     function ball(p, r) { var s = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), blackM); s.position.copy(p); G.add(s); }
     var clamp = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.16, 0.14), anthM);   // pince de bureau sur le bord ouest du poste
@@ -2605,6 +2882,11 @@ function buildStudioDeco() {
     G.add(mic);
     mic.lookAt(SX(-6.55), FE + 1.52, SZ(0));   // orienté vers la bouche du joueur debout au poste (-6,7 ; 0)
   })();
+  /* Chantier 5.4 ?v=21 : la déco du studio est entièrement statique —
+     matrices figées après un updateMatrixWorld initial : three.js ne
+     recalcule plus ces matrices à chaque frame. */
+  G.updateMatrixWorld(true);
+  G.traverse(function (o) { o.matrixAutoUpdate = false; });
 }
 
 /* ---------- Signalétique du sas d'entrée de la tour (2026-12-21) ----------
@@ -2618,11 +2900,11 @@ function buildSasSignage() {
   var G = new THREE.Group();
   scene.add(G);
   var ent = signMesh('ENTRÉE', 1.70, 0.42, '#1c1e22', true);
-  ent.position.set(58.84, 3.42, 60.0); ent.rotation.y = Math.PI / 2;
+  ent.position.set(58.38, 3.42, 60.0); ent.rotation.y = Math.PI / 2;   // chantier 2 ?v=21 : suit le sas plaqué (-0,46 en x)
   G.add(ent);
   var logoMat = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.05, side: THREE.DoubleSide });
   var logo = new THREE.Mesh(new THREE.PlaneGeometry(2.40, 1.24), logoMat);
-  logo.position.set(58.84, 2.78, 60.0); logo.rotation.y = Math.PI / 2;
+  logo.position.set(58.38, 2.78, 60.0); logo.rotation.y = Math.PI / 2;
   logo.visible = false;   // affiché seulement quand la texture du vrai logo est chargée (jamais de rectangle blanc)
   G.add(logo);
   var tl = new THREE.TextureLoader();
@@ -2630,6 +2912,9 @@ function buildSasSignage() {
   tl.load('logo-shade-radio-alpha.png', onLogo, undefined, function () {
     tl.load('assets/logo-shade-radio-alpha.png', onLogo, undefined, function () {});
   });
+  /* Chantier 5.4 ?v=21 : signalétique statique — matrices figées. */
+  G.updateMatrixWorld(true);
+  G.traverse(function (o) { o.matrixAutoUpdate = false; });
 }
 
 /* ---------- Points clés (bloc D) — PASSE CORRECTIVE (2026-12-20) ----------
@@ -2716,14 +3001,16 @@ function applyFallback(key) {
     var frameM = new THREE.MeshLambertMaterial({ color: 0x232528 });
     var glassM = new THREE.MeshLambertMaterial({ color: 0x9fc8dc, transparent: true, opacity: 0.30, depthWrite: false });
     function ebox(w, h, d, m, x, y, z) { var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; eg.add(b); return b; }
-    ebox(0.08, 3.62, 0.08, frameM, 55.90, 1.81, 56.63); ebox(0.08, 3.62, 0.08, frameM, 55.90, 1.81, 63.37);
-    ebox(0.08, 3.62, 0.08, frameM, 58.74, 1.81, 56.63); ebox(0.08, 3.62, 0.08, frameM, 58.74, 1.81, 63.37);
-    ebox(2.92, 3.20, 0.04, glassM, 57.32, 1.60, 56.63);                    // paroi latérale sud
-    ebox(2.92, 3.20, 0.04, glassM, 57.32, 1.60, 63.37);                    // paroi latérale nord
-    ebox(0.04, 3.20, 2.02, glassM, 58.74, 1.60, 57.62);                    // panneau fixe avant sud
-    ebox(0.04, 3.20, 2.02, glassM, 58.74, 1.60, 62.38);                    // panneau fixe avant nord
-    ebox(3.00, 0.10, 6.90, frameM, 57.32, 3.60, 60.0);                     // toit plat
+    ebox(0.08, 3.62, 0.08, frameM, 55.44, 1.81, 56.63); ebox(0.08, 3.62, 0.08, frameM, 55.44, 1.81, 63.37);
+    ebox(0.08, 3.62, 0.08, frameM, 58.28, 1.81, 56.63); ebox(0.08, 3.62, 0.08, frameM, 58.28, 1.81, 63.37);
+    ebox(2.92, 3.20, 0.04, glassM, 56.86, 1.60, 56.63);                    // paroi latérale sud
+    ebox(2.92, 3.20, 0.04, glassM, 56.86, 1.60, 63.37);                    // paroi latérale nord
+    ebox(0.04, 3.20, 2.02, glassM, 58.28, 1.60, 57.62);                    // panneau fixe avant sud
+    ebox(0.04, 3.20, 2.02, glassM, 58.28, 1.60, 62.38);                    // panneau fixe avant nord
+    ebox(3.00, 0.10, 6.90, frameM, 56.86, 3.60, 60.0);                     // toit plat
     scene.add(eg);
+    eg.updateMatrixWorld(true);   // chantier 5.4 ?v=21 : sas de repli statique, matrices figées
+    eg.traverse(function (o) { o.matrixAutoUpdate = false; });
     buildSasSignage();
   } else if (key === 'perso') {
     buildPlayer(null);
@@ -2989,7 +3276,7 @@ function updatePlayer(dt) {
      « SNAP d'arrivée + séparation garantie » plus bas) ; toit de la
      coque maison masqué de l'intérieur. */
 var camYaw = PLAYER_START.h;
-var ZOOMS = [{ d: 6.5, h: 3.1 }, { d: 10.5, h: 4.6 }, { d: 16, h: 7.2 }];
+var ZOOMS = [{ d: 6.5, h: 3.1 }, { d: 10.5, h: 4.6 }, { d: 16, h: 7.2 }];   // CHANTIER 6 ?v=21 : INERTE — plus aucune lecture (distance fixe CAM_DIST) ; conservé pour ne pas casser d'éventuelles références héritées
 var camPos = null;
 /* ---------- REFONTE CAMÉRA (2026-12-21, validée par Naya) ----------
    Le suivi passe au système standard des jeux à la 3e personne :
@@ -3262,14 +3549,17 @@ function clampCameraToGrid(gi, tx, tz, desired, wantDist) {
       jusqu'au minimum ou jusqu'au mur, éventail de secours si l'axe est
       scellé) ;
    3) le zoom agit enfin en intérieur : 3 distances autour de camDist. */
-var INZOOM_FACTORS = [0.95, 1.25, 1.55]; // zoom 0/1/2 en intérieur (défaut 1)
+var INZOOM_FACTORS = [0.95, 1.25, 1.55]; // CHANTIER 6 ?v=21 : INERTE — voir indoorCamDist ci-dessous
 function indoorCamDist() {
+  /* CHANTIER 6.3 ?v=21 : NEUTRALISÉ — la distance caméra est FIXE
+     (CAM_DIST) partout ; cette fonction n'est plus appelée par le
+     chemin caméra (updateCamera / snapInteriorCamera). */
   var e = interiorById(S.isInside);
   var base = e ? e.camDist : 2.35;
   return base * INZOOM_FACTORS[clamp(S.zoom, 0, 2)];
 }
-var CAM_IN_SNAP_MIN = 3.4;  // VERSION CONSOLIDÉE (B3, cadrage LARGE) : distance de cadrage minimale au snap d'arrivée — relevée de 2,6 à 3,4 m (à camDist 2,9 et zoom par défaut, la distance réelle vaut 3,63 m : le personnage de 2,10 m occupe ~52 % de la hauteur du cadre, pieds nettement au-dessus du bord bas)
-var CAM_IN_MIN_SEP = 3.4;   // séparation minimale permanente en intérieur (même relèvement ; le plancher effectif est min(3,4, distance du zoom courant) pour ne pas combattre un zoom avant délibéré, et « jusqu'au mur » dans les poches trop étroites)
+var CAM_IN_SNAP_MIN = 3.4;  // CHANTIER 6 ?v=21 : INERTE (ancien snap par recherche de point, remplacé par le placement direct du rig à distance fixe)
+var CAM_IN_MIN_SEP = 3.4;   // CHANTIER 6 ?v=21 : INERTE (ancienne séparation minimale permanente, supprimée avec le spring arm)
 var camSnapFresh = false;   // vrai pendant la frame qui suit un snap (lissage suspendu)
 var camLastZone = 'out';    // filet de sécurité : snap sur toute transition extérieur -> intérieur
 var hallAnchor = null;      // PASSE POST-?v=15 : point d'arrivée dans le hall (révélation FOV du logo, voir updateCamera)
@@ -3411,18 +3701,14 @@ function findInteriorCamSpot(gi, tx, tz, wantDist, preferAng) {
    lit). Hors intérieur, retombe sur l'ancien reset (camPos = null). */
 function snapInteriorCamera(preferOverride) {
   if (!player) return;
-  var zone = playerZone();
-  if (zone === 'out') { camPos = null; return; }
-  var gi = interiorGridFor(zone, player.position.y);
-  if (gi < 0 || !IGRIDS[gi]) { camPos = null; return; }
-  var want = Math.max(CAM_IN_SNAP_MIN, indoorCamDist());
-  var spot = findInteriorCamSpot(gi, player.position.x, player.position.z, want, typeof preferOverride === 'number' ? preferOverride : playerHeading + Math.PI);
-  if (!spot) { camPos = null; return; }
-  var g = IGRIDS[gi];
-  var y = clamp(player.position.y + 1.6, g.floorY + 0.4, IGRID_CEIL[gi] - 0.3);
-  camPos = new THREE.Vector3(spot.x, y, spot.z);
-  camYaw = Math.atan2(player.position.x - spot.x, player.position.z - spot.z);
-  camSnapFresh = true; // la frame suivante conserve ce placement, sans lissage
+  /* CHANTIER 6.4 ?v=21 : placement DIRECT du rig — camYaw = cap du
+     joueur (ou cap préféré converti), et la position est recalculée
+     par updateCamera avec la formule fixe (CAM_DIST / CAM_H). Plus
+     aucune recherche de point (findInteriorCamSpot n'est plus
+     appelée) : la distance est la même partout, y compris au snap. */
+  camYaw = (typeof preferOverride === 'number') ? preferOverride + Math.PI : playerHeading;
+  ORBIT.pitch = 0; ORBIT.pitchT = 0;
+  camSnapFresh = true;
 }
 /* PASSE POST-?v=15 — cadrage d'arrivée du HALL, explicite et SUR L'AXE :
    le snap générique plaçait la caméra en diagonale (éventail de
@@ -3444,46 +3730,17 @@ function snapInteriorCamera(preferOverride) {
    logo et slogan entiers, personnage à côté, en 16:9 comme en 4:3. */
 function frameHallArrival() {
   if (!player) return;
-  /* MICRO-PASSE « HALL DÉCALÉ » : la caméra reste SUR L'AXE DU LOGO
-     (z local -3,6), au point libre le plus éloigné vers l'entrée —
-     segment cherché LE LONG DE L'AXE, et non le long du z du joueur :
-     le spawn est désormais DÉCALÉ au sud du logo (11,15 ; -0,81). */
-  var az = SZ(-3.6);
-  var far = farthestFreeOnSegment(2, SX(11.4), az, SX(13.9), az, false);
-  var cx = far.dist >= 1.2 ? far.x : SX(11.4) + 2.0;
-  camPos = new THREE.Vector3(cx, STUDIO_FLOOR_RDC + 1.7, az);
-  camYaw = -Math.PI / 2;
-  camSnapFresh = true;
-  /* Sans ceci, le filet de sécurité d'updateCamera (« snap sur toute
-     transition extérieur -> intérieur ») refait un snap GÉNÉRIQUE dès
-     la première frame suivant l'entrée — camLastZone vaut encore
-     'out' — et écrase ce cadrage d'axe par sa diagonale d'éventail.
-     L'arrivée est déjà cadrée : on déclare la zone comme vue. On pose
-     aussi l'ancre de révélation FOV ici : la détection de transition
-     d'updateCamera ne la verrait pas (la zone est déjà « hall »). */
+  /* CHANTIER 6.4 ?v=21 : arrivée hall — on conserve le spawn du hall
+     (11,15 ; -0,81, registre INTERIORS) et le cap -2,8657 rad face au
+     centre du logo, et RIEN d'autre : orientation initiale + snap du
+     rig à distance fixe. L'ancien cadrage gelé (hallFrame) et la
+     révélation FOV 68° sont SUPPRIMÉS : le FOV vaut 58 partout et
+     pour toujours, et la distance ne varie plus. */
+  playerHeading = -2.8657;
+  player.rotation.y = playerHeading;
+  camYaw = playerHeading;
   camLastZone = 'hall';
-  hallAnchor = { x: player.position.x, z: player.position.z };
-  /* Cadrage GELÉ de l'arrivée (consommé par updateCamera tant que le
-     personnage reste sur l'ancre) : point visé = le point où l'ancien
-     regard d'axe (caméra -> buste de l'ancien spawn (11,4 ; -3,6) à
-     +1,35 m) atteint le plan du logo (x = 10,36), pivoté de +4,5°
-     autour de la caméra vers le côté du joueur décalé. Preuve par
-     projection sur la grille réelle (harnais, FOV 68) : logo entier
-     et slogan entier en 16:9 [-0,52..0,73] comme en 4:3
-     [-0,69..0,97], AUCUN recouvrement par le personnage (écart
-     minimal 0,047 NDC en 16:9 avec une boîte silhouette de 0,80 m de
-     large ; l'ancien spawn sur l'axe recouvrait le centre du logo et
-     du slogan aux deux formats — bug ?v=16 reproduit au harnais). */
-  var camLx = cx - 400; // SX inverse : SX(x) = x + 400
-  var tA = (camLx - 10.36) / (camLx - 11.4);
-  var lookBase = new THREE.Vector3(SX(10.36), STUDIO_FLOOR_RDC + 1.7 + tA * (1.35 - 1.7), az);
-  var lvx = lookBase.x - cx, lvz = lookBase.z - az;
-  var pa = 4.5 * Math.PI / 180;
-  var look = new THREE.Vector3(
-    cx + lvx * Math.cos(pa) + lvz * Math.sin(pa),
-    lookBase.y,
-    az + (-lvx * Math.sin(pa) + lvz * Math.cos(pa)));
-  hallFrame = { camPos: camPos.clone(), look: look };
+  camSnapFresh = true;
 }
 function playerZone() {
   if (!player) return 'out';
@@ -3593,26 +3850,48 @@ function extCamBlocked(x, z, y) {
   }
   return false;
 }
+/* =====================================================================
+   CHANTIER 6 ?v=21 — CAMÉRA À DISTANCE FIXE PARTOUT (verdict de Naya
+   sur la ?v=20 : « elle passe de près après de loin, c'est horrible
+   à jouer »). Sa référence (photo 2) : personnage ENTIER vu de dos,
+   ~15-18 % de la hauteur d'écran, rue et bâtiments visibles devant
+   lui — cadrage mesuré sur la photo : distance 3D ≈ 11,2 m à FOV 58.
+   RÈGLE UNIQUE, valable PARTOUT (ville, maison, hall, studio, régie,
+   bureau, conduite) :
+     CAM_DIST = 10,5 m (recul horizontal), CAM_H = 4,6 m (hauteur
+     au-dessus du sol du personnage), visée à +1,65 m, FOV = 58
+     CONSTANT (posé à la création de la caméra, plus aucun code ne
+     le modifie).
+   SUPPRIMÉS de ce chemin : le SPRING ARM (raccourcissement par
+   sightClear3D / extCamBlocked, rallongement amorti), l'anti-mur
+   extérieur, la garde-grille intérieure (camGi) et ses clamps
+   « boîte coque », le décalage par-dessus l'épaule (0,35 m), le
+   bloc FOV (wantFov 68/58, hallAnchor / hallFreeze), les distances
+   par zoom (ZOOMS / indoorCamDist devenus inertes).
+   L'orbite souris RESTE (glisser : camYaw / pitch), À RAYON
+   CONSTANT : le pitch fait pivoter le vecteur caméra autour du
+   point de visée, la distance 3D au point de visée ne change
+   JAMAIS. L'amortissement ne porte que sur les ANGLES (camYaw,
+   pitch) — la position est recalculée chaque frame par la formule
+   fixe, sans lissage de position.
+   Filet de sécurité intérieur : la transparence des murs qui
+   masquent le personnage (updateWallFade) reste le SEUL mécanisme
+   d'occlusion — la caméra peut traverser un mur, le mur devient
+   transparent, la distance ne change pas. */
+var CAM_DIST = 10.5;      // recul horizontal derrière le personnage (m)
+var CAM_H = 4.6;          // hauteur de la caméra au-dessus du sol du personnage (m)
+var CAM_LOOK_H = 1.65;    // hauteur du point de visée au-dessus du sol du personnage (m)
 function updateCamera(dt) {
   if (!camera || !player) return;
   camTime += dt;
   var inCar = S.mode === 'car' && sedan;
   var target = inCar ? sedan.group.position : player.position;
-  /* VERSION CONSOLIDÉE (B4) : pendant l'assise canapé, le cap suivi par
-     la caméra est le cap IMPOSÉ (S.actionCamYaw) — la caméra se place
-     face au personnage assis, du côté ouvert du canapé, au lieu de se
-     retrouver derrière le dossier en suivant son cap. */
   var head = inCar ? sedan.heading : (S.actionCamYaw !== null && S.actionCamYaw !== undefined ? S.actionCamYaw : playerHeading);
   var actionCam = S.actionCamYaw !== null && S.actionCamYaw !== undefined;
-  /* REFONTE CAMÉRA — gestion du cap :
-     - cadrage scripté (actionCam) ou conduite : cap imposé/suivi
-       amorti comme avant (λ = 6/s), pitch ramené à 0 ; en conduite,
-       un input d'orbite récent suspend le suivi le temps du glisser ;
-     - à pied en suivi libre : le cap caméra suit les ROTATIONS du
-       personnage PAR DELTA (camYaw += Δcap) — l'écart d'orbite choisi
-       à la souris est conservé pendant les virages — puis, sans input
-       d'orbite depuis plus de 2,5 s et personnage en mouvement,
-       RÉALIGNEMENT DOUX derrière lui (λ = 1,6/s, élastique). */
+  /* Gestion du cap — INCHANGÉE dans son principe (orbite libre +
+     suivi par delta + réalignement doux ; cap imposé amorti pour les
+     cadrages scriptés et la conduite), mais elle ne pilote plus que
+     l'ANGLE camYaw : plus aucune distance n'en dépend. */
   if (actionCam || inCar) {
     if (!(inCar && !actionCam && camTime - ORBIT.lastInput < 2.5)) {
       camYaw = angleLerp(camYaw, head, 1 - Math.exp(-6.0 * dt));
@@ -3630,208 +3909,22 @@ function updateCamera(dt) {
   }
   ORBIT.prevHead = head;
   ORBIT.pitch = dampTo(ORBIT.pitch, ORBIT.pitchT, 12, dt);
-  /* Un placement scripté (snap d'arrivée, frameHallArrival, lever du
-     canapé…) vient d'écraser camPos/camYaw : resynchroniser l'orbite
-     dessus pour que le suivi reparte de CE cadrage, sans à-coup. */
-  if (camSnapFresh && camPos) {
-    ORBIT.pitch = 0; ORBIT.pitchT = 0;
-    ORBIT.distCur = Math.hypot(camPos.x - target.x, camPos.z - target.z);
-  }
-  var zone = inCar ? 'out' : playerZone();
-  var indoor = zone !== 'out';
-  var z = ZOOMS[S.zoom];
-  var dist = indoor ? indoorCamDist() : z.d;
-  if (indoor && actionCam) dist = Math.min(dist, 3.1);   // caméra d'action : distance contenue (la pièce du canapé borne la profondeur utile)
-  /* Cadrage intérieur corrigé : caméra à +1,50 m regardant le buste
-     (+1,35 m) — visée quasi horizontale. À 2,6 m, les pieds sont à
-     ~24° sous l'axe et le haut de la tête à ~15° au-dessus : le
-     personnage de 2,10 m tient ENTIER dans le demi-FOV vertical de 29°
-     (avant : caméra +1,15 / visée +1,45, pieds hors champ dès 2,9 m). */
-  var hh = indoor ? 1.5 : z.h;
+  /* Placement à DISTANCE FIXE : le vecteur (recul CAM_DIST, hauteur
+     CAM_H - CAM_LOOK_H) pivote de ORBIT.pitch autour du point de
+     visée — sa longueur (la distance 3D du cadrage, ≈ 11,2 m) est
+     CONSTANTE quel que soit le pitch : le rayon de l'orbite ne
+     varie jamais. */
   var fx = Math.sin(camYaw), fz = Math.cos(camYaw);
-  var ty = target.y + (inCar ? 1.1 : (indoor ? 1.35 : 1.65));
-  /* REFONTE CAMÉRA : le pitch d'orbite relève/abaisse la caméra autour
-     du pivot (à pitch 0, le cadrage est EXACTEMENT l'ancien : distance
-     horizontale dist, hauteur hh). */
-  var cp = Math.cos(ORBIT.pitch), sp = Math.sin(ORBIT.pitch);
-  var desired = new THREE.Vector3(target.x - fx * cp * dist, target.y + hh + sp * dist, target.z - fz * cp * dist);
-  if (!indoor && desired.y < 0.55) desired.y = 0.55;
-  // En intérieur, la caméra reste DANS la pièce de la coque : pré-contrainte
-  // par la boîte de la coque, puis contrainte FINE par sa grille intérieure.
-  var camGi = indoor && !inCar ? interiorGridFor(zone, target.y) : -1;
-  if (zone === 'hall' || zone === 'etage') {
-    desired.x = clamp(desired.x, SX(-13.9), SX(13.9));
-    desired.z = clamp(desired.z, SZ(-17.9), SZ(17.9));
-    desired.y = clamp(desired.y, SHELL_STUDIO_POS.y + 0.35, SHELL_STUDIO_POS.y + 7.55);
-  } else if (zone === 'maison') {
-    /* PASSE DÉCO + AGRANDISSEMENT : boîte de la maison agrandie
-       (26 x 17 m, plain-pied, plafond 3,55 m) — simple paramètre de
-       dimension de la coque, comme lors de la consolidation (la
-       boîte de 20 x 13 m étranglerait la caméra dans le nouveau
-       salon) ; le comportement de suivi n'est pas touché. */
-    desired.x = clamp(desired.x, HX(-12.8), HX(12.8));
-    desired.z = clamp(desired.z, HZ(-8.3), HZ(8.3));
-    desired.y = clamp(desired.y, SHELL_HOUSE_POS.y + 0.5, SHELL_HOUSE_POS.y + 3.25);
-  }
-  /* Caméra d'action (B4) : le placement est piloté explicitement par
-     l'action (point libre choisi par l'interactable) ; les corrections
-     par grille — qui traverseraient le canapé et ramèneraient la
-     caméra derrière le dossier — sont suspendues le temps de l'assise. */
-  /* REFONTE CAMÉRA — SPRING ARM (remplace clampCameraToGrid et son
-     éventail, retirés du suivi) : la longueur libre est mesurée le
-     long du segment pivot (buste) -> point visé, SUR LE MÊME AXE —
-     jamais de déport latéral, donc plus aucun « profil imposé ».
-     En intérieur, le test est la visée 3D (sightClear3D) : un meuble
-     bas sous la ligne de visée (dossier du canapé) ne raccourcit pas
-     le bras, un vrai mur le raccourcit par pas de 7 % jusqu'à la
-     première position dégagée. En extérieur, échantillonnage
-     extCamBlocked (hauteur prise en compte). Le bras se raccourcit
-     vite (linéaire 16 m/s, le garde-segment ci-dessous reste le
-     garde-fou absolu) et se rallonge en douceur (λ = 3/s). Pendant
-     les cadrages scriptés et la conduite, pas de bras : la visée est
-     utilisée telle quelle, et distCur est réinitialisé pour que la
-     reprise du suivi reparte de la longueur libre mesurée. */
-  if (!actionCam && !inCar) {
-    var pvx = target.x, pvy = ty, pvz = target.z;
-    var bsx = desired.x - pvx, bsy = desired.y - pvy, bsz = desired.z - pvz;
-    var segLen = Math.hypot(bsx, bsy, bsz);
-    if (segLen > 0.01) {
-      var freeT = 1;
-      if (camGi >= 0) {
-        if (!sightClear3D(camGi, desired.x, desired.y, desired.z, target.x, target.z)) {
-          freeT = 0.18;
-          for (var bt1 = 0.93; bt1 >= 0.22; bt1 -= 0.07) {
-            if (sightClear3D(camGi, pvx + bsx * bt1, pvy + bsy * bt1, pvz + bsz * bt1, target.x, target.z)) { freeT = bt1; break; }
-          }
-        }
-      } else {
-        var bSteps = Math.max(2, Math.ceil(segLen / 0.2));
-        for (var bi = 1; bi <= bSteps; bi++) {
-          var bt2 = bi / bSteps;
-          if (bt2 * segLen < 0.55) continue;   // le premier demi-mètre (meuble du spawn) ne compte pas
-          if (extCamBlocked(pvx + bsx * bt2, pvy + bsy * bt2, pvz + bsz * bt2)) { freeT = (bi - 1) / bSteps; break; }
-        }
-      }
-      var boomLen = Math.max(0.55, freeT * segLen);
-      if (ORBIT.distCur <= 0) ORBIT.distCur = boomLen;
-      else if (boomLen < ORBIT.distCur) ORBIT.distCur = Math.max(boomLen, ORBIT.distCur - 16 * dt);
-      else ORBIT.distCur = dampTo(ORBIT.distCur, boomLen, 3.0, dt);
-      var bk = clamp(ORBIT.distCur / segLen, 0, 1);
-      desired.set(pvx + bsx * bk, pvy + bsy * bk, pvz + bsz * bk);
-    }
-  } else {
-    ORBIT.distCur = 0;
-  }
-  /* Filet structurel : toute transition extérieur -> intérieur non
-     couverte par un hook d'arrivée déclenche quand même le snap. */
-  if (indoor && camLastZone === 'out' && S.started) snapInteriorCamera();
-  /* PASSE POST-?v=15 — RÉVÉLATION DU LOGO DU HALL : à l'arrivée dans le
-     hall (porte, ?goto, descente d'ascenseur), tant que le personnage
-     n'a pas bougé de son point d'arrivée, le champ passe de 58° à 68°
-     pour ce seul cadrage. Mesure (grille réelle) : la caméra d'axe est
-     à ~13,5 en local, soit 3,13 m devant le plan du logo — demi-angle
-     requis ~32°, alors qu'une fenêtre carrée n'offre que 29° de
-     demi-champ horizontal à fov 58 : le logo y est croppé QUEL QUE SOIT
-     le placement. À fov 68, le demi-champ carré vaut 34° : le logo
-     entier tient à tous les formats. Dès le premier pas (> 0,4 m) ou
-     la sortie du hall, le champ revient à 58° en fondu (~10°/s). */
-  if (zone === 'hall' && camLastZone !== 'hall') hallAnchor = { x: target.x, z: target.z };
-  if (zone !== 'hall') { hallAnchor = null; hallFrame = null; }
-  var wantFov = (zone === 'hall' && hallAnchor && Math.hypot(target.x - hallAnchor.x, target.z - hallAnchor.z) < 0.4) ? 68 : 58;
-  if (typeof camera.fov === 'number') {
-    var fovStep = clamp(wantFov - camera.fov, -dt * 45, dt * 45);
-    if (Math.abs(fovStep) > 0.001) { camera.fov += fovStep; camera.updateProjectionMatrix(); }
-  }
-  camLastZone = zone;
-  if (!camPos) camPos = desired.clone();
-  else if (camSnapFresh) camSnapFresh = false; // frame du snap : placement conservé tel quel, aucun lissage
-  else camPos.lerp(desired, 1 - Math.exp(-9 * dt));
-  /* Le lissage ne doit jamais faire traverser un mur à la caméra : si le
-     segment personnage -> caméra lissée croise une cellule bloquée (ou si
-     la caméra lissée est elle-même dans un mur de la coque), on la replace
-     sur le point libre le plus éloigné du segment, sinon sur la visée sûre. */
-  if (camGi >= 0 && !actionCam) {
-    var gBand = IGRIDS[camGi];
-    camPos.y = clamp(camPos.y, gBand.floorY + 0.4, IGRID_CEIL[camGi] - 0.3);
-    if (!igridFreeAt(camGi, camPos.x, camPos.z)) {
-      camPos.copy(desired);
-    } else {
-      var segFar = farthestFreeOnSegment(camGi, target.x, target.z, camPos.x, camPos.z, false);
-      var segFull = Math.hypot(camPos.x - target.x, camPos.z - target.z);
-      if (segFar.dist < segFull - 0.13) {
-        /* Si le segment est bloqué presque dès le personnage (spawn contre
-           un meuble rasterisé : canapé, lit…), segFar vaut ~0 et plaquait
-           la caméra SUR le personnage (distance 0,00 m à la 1re image).
-           En dessous d'1,05 m on retombe donc sur la visée du clamp par
-           grille, dont le segment est libre par construction. */
-        if (segFar.dist >= 1.05) camPos.set(segFar.x, camPos.y, segFar.z);
-        else camPos.copy(desired);
-      }
-    }
-    /* REFONTE CAMÉRA : l'ancienne « séparation minimale permanente »
-       (recul le long de l'axe + ÉVENTAIL findInteriorCamSpot sous
-       1,2 m) est RETIRÉE : son éventail était la deuxième source des
-       cadrages de profil imposés. La distance caméra-personnage est
-       désormais celle du SPRING ARM (≥ 0,55 m, sur l'axe) ; quand le
-       bras est au plus court derrière un meuble ou une cloison, la
-       transparence des murs (updateWallFade) dégage la vue — c'est le
-       filet de sécurité prévu pour ce cas. */
-  }
-  /* MICRO-PASSE « HALL DÉCALÉ » — CADRAGE D'ARRIVÉE GELÉ : tant que
-     le personnage reste sur son point d'arrivée décalé (rayon de
-     l'ancre : 0,4 m, le même que la révélation FOV), la caméra et le
-     point visé posés par frameHallArrival sont conservés TELS QUELS :
-     sans ce gel, le suivi recadrerait sur le buste du joueur décalé
-     et le logo ressortirait du champ (c'était le mécanisme du
-     rognage post-?v=15). Dès le premier pas, le gel cesse et le
-     suivi reprend depuis ce cadrage sans saut : camYaw est maintenu
-     à -π/2 pendant le gel et ORBIT.prevHead est synchronisé chaque
-     frame par le mécanisme de delta ci-dessus. Le gel ne s'applique
-     QU'AUX arrivées par la porte et ?goto=hall (seules à poser
-     hallFrame) — jamais à la descente d'ascenseur. */
-  var hallFreeze = !!(hallFrame && zone === 'hall' && hallAnchor && Math.hypot(target.x - hallAnchor.x, target.z - hallAnchor.z) < 0.4);
-  if (hallFreeze) { camPos.copy(hallFrame.camPos); camYaw = -Math.PI / 2; }
-  /* PASSE N°3 — SUIVI EXTÉRIEUR ANTI-MUR (capture réelle : en marchant,
-     la caméra finissait DANS un mur, écran rempli par une façade). Avant
-     cette passe, l'ExteriorRig n'avait AUCUNE contrainte : camYaw
-     suivait à 4,2/s (désormais 6,0/s) et camPos lissait librement à
-     travers les bâtiments. Désormais, CHAQUE frame à pied dehors : si
-     le segment personnage -> caméra traverse un bâtiment (grille ville
-     ou RECT à hauteur de caméra), la caméra est ramenée au dernier
-     point libre du segment (moins 0,15 m, plancher 0,35 m) — elle reste
-     derrière le personnage, du bon côté du mur, et ressort dès que la
-     voie se dégage. La conduite (inCar) n'est pas concernée. */
-  if (!indoor && !inCar && camPos) {
-    var edx2 = camPos.x - target.x, edz2 = camPos.z - target.z;
-    var ed2 = Math.hypot(edx2, edz2);
-    if (ed2 > 0.5) {
-      var estep = Math.max(1, Math.ceil(ed2 / 0.25)), lastFree = ed2, blockedSeg = false;
-      for (var esi = 1; esi <= estep; esi++) {
-        var et = esi / estep;
-        if (extCamBlocked(target.x + edx2 * et, target.z + edz2 * et, camPos.y)) { lastFree = ed2 * (esi - 1) / estep; blockedSeg = true; break; }
-      }
-      if (blockedSeg) {
-        var keep = Math.max(0.35, lastFree - 0.15);
-        if (keep < ed2) { camPos.x = target.x + edx2 * keep / ed2; camPos.z = target.z + edz2 * keep / ed2; }
-      }
-    }
-  }
-  /* REFONTE CAMÉRA — OVER-THE-SHOULDER discret : en suivi libre
-     uniquement (jamais pendant les cadrages scriptés : actions
-     assises, arrivée hall ancrée, conduite, action en cours), la
-     caméra et le point visé sont décalés latéralement de 0,35 m —
-     le personnage sort légèrement de l'axe, vue par-dessus l'épaule.
-     En intérieur, le décalage s'atténue au prorata du raccourcissement
-     du bras (pièces étroites : quasi nul, aucun mur latéral heurté). */
-  var otsX = 0, otsZ = 0;
-  if (!actionCam && !inCar && !S.busyAction && !(zone === 'hall' && hallAnchor)) {
-    var otsK = indoor ? clamp(ORBIT.distCur / Math.max(dist, 0.01), 0, 1) : 1;
-    otsX = -Math.cos(camYaw) * 0.35 * otsK;
-    otsZ = Math.sin(camYaw) * 0.35 * otsK;
-  }
-  camera.position.set(camPos.x + otsX, camPos.y, camPos.z + otsZ);
-  if (hallFreeze) camera.lookAt(hallFrame.look.x, hallFrame.look.y, hallFrame.look.z);
-  else camera.lookAt(target.x + otsX, ty, target.z + otsZ);
+  var lookY = target.y + CAM_LOOK_H;
+  var baseAng = Math.atan2(CAM_H - CAM_LOOK_H, CAM_DIST);
+  var d3 = Math.sqrt(CAM_DIST * CAM_DIST + (CAM_H - CAM_LOOK_H) * (CAM_H - CAM_LOOK_H));
+  var ang = baseAng + ORBIT.pitch;
+  var horiz = d3 * Math.cos(ang), vert = d3 * Math.sin(ang);
+  var desired = new THREE.Vector3(target.x - fx * horiz, lookY + vert, target.z - fz * horiz);
+  camPos = desired;
+  camSnapFresh = false;
+  camera.position.copy(camPos);
+  camera.lookAt(target.x, lookY, target.z);
   if (sunLight) {
     sunLight.position.set(target.x + 45, target.y + 70, target.z + 28);
     sunLight.target.position.set(target.x, target.y, target.z);
@@ -4272,8 +4365,25 @@ function slideEtageDoors(open) {
     elevRefs.dE.position.z = lerp(z0, z1, e);
   });
 }
+/* PASSE CORRECTIVE ?v=21 (chantier 1) — étage RÉEL du joueur, déduit
+   de sa position Y (mêmes seuils que inElevatorZone) : c'est LUI qui
+   fait foi, jamais la valeur stockée S.elevLevel, qu'une sauvegarde
+   peut avoir désynchronisée (sauvegarde disant « étage » alors que le
+   joueur est physiquement au RDC : le bouton Monter restait grisé et
+   l'ascenseur semblait cassé). */
+function floorFromPlayerY() {
+  if (!player) return S.elevLevel;
+  if (player.position.y < SHELL_STUDIO_POS.y + 2) return 0;
+  if (player.position.y > SHELL_STUDIO_POS.y + 2.6) return 1;
+  return S.elevLevel;
+}
 function rideElevator(toLevel) {
-  if (elevBusy || toLevel === S.elevLevel || S.mode !== 'foot' || S.lying || S.sitting) return;
+  if (elevBusy || S.mode !== 'foot' || S.lying || S.sitting) return;
+  /* Chantier 1.4 : resynchronisation sur l'étage PHYSIQUE avant le
+     test d'égalité — sinon un elevLevel stocké faux faisait sortir
+     d'ici sans rien lancer (ou lançait la course inverse). */
+  S.elevLevel = floorFromPlayerY();
+  if (toLevel === S.elevLevel) return;
   elevBusy = true;
   S.inputLocked = true;
   playClip('idle');
@@ -4319,7 +4429,15 @@ function rideElevator(toLevel) {
       .then(function () { playerHeading = 2.40; player.rotation.y = playerHeading; })   // VERSION CONSOLIDÉE (B1/B2) : face au LOGO du hall (plan (10,36 ; -3,6)) dès la sortie — le snap place la caméra derrière lui, hors de la cabine, et le logo entier entre dans le champ
       .then(function () { return slideCabDoors(false); });
   }
+  /* Chantier 1.4 — GARDE-FOU TEMPOREL : si le trajet n'est pas
+     terminé au bout de 12 s (étape accrochée), les deux drapeaux sont
+     libérés de force : plus jamais d'ascenseur (ni de transition)
+     mort jusqu'au rechargement. */
+  var elevWatchdog = setTimeout(function () {
+    if (elevBusy) { elevBusy = false; S.inputLocked = false; }
+  }, 12000);
   seq.then(function () {
+    clearTimeout(elevWatchdog);
     snapInteriorCamera(); // arrivée d'ascenseur : snap de cadrage dans le hall / sur le palier
     elevBusy = false;
     S.inputLocked = false;
@@ -4327,6 +4445,15 @@ function rideElevator(toLevel) {
        — un toast lève toute ambiguïté sur l'étage atteint. */
     toast(toLevel === 1 ? 'Te voilà à l\'étage ! La porte du studio est devant toi.' : 'Rez-de-chaussée : te revoilà dans le hall de la tour.');
     saveGame();
+  }).catch(function () {
+    /* Chantier 1.4 — la chaîne n'avait AUCUN .catch : une seule étape
+       rejetée (nœud GLB absent/renommé, tween interrompu) laissait
+       elevBusy et S.inputLocked à true POUR TOUJOURS. Désormais
+       toute erreur libère les drapeaux et prévient le joueur. */
+    clearTimeout(elevWatchdog);
+    elevBusy = false;
+    S.inputLocked = false;
+    toast('L\'ascenseur a eu un souci, réessaie.');
   });
 }
 function rideCabine(fromY, toY) {
@@ -4347,11 +4474,18 @@ function rideCabine(fromY, toY) {
 }
 function inElevatorZone() {
   if (!player || S.mode !== 'foot') return false;
+  /* Chantier 1.1/1.3 : la hauteur est testée sur l'étage PHYSIQUE
+     (floorFromPlayerY), et la zone couvre DEUX points : le devant des
+     portes (7,05 ; 0) ET le CENTRE DE LA CABINE (5,075 ; 0) — le
+     panneau doit aussi pouvoir s'afficher quand le joueur est déjà
+     DANS la cabine, ce que le seul point frontal interdisait. */
+  var lvl = floorFromPlayerY();
+  if (lvl === 0 && !(player.position.y < SHELL_STUDIO_POS.y + 2)) return false;
+  if (lvl === 1 && !(player.position.y > SHELL_STUDIO_POS.y + 2.6)) return false;
   var dx = player.position.x - SX(7.05), dz = player.position.z - SZ(0);
-  if (dx * dx + dz * dz > 2.1 * 2.1) return false;
-  if (S.elevLevel === 0 && player.position.y < SHELL_STUDIO_POS.y + 2) return true;
-  if (S.elevLevel === 1 && player.position.y > SHELL_STUDIO_POS.y + 2.6) return true;
-  return false;
+  if (dx * dx + dz * dz <= 2.1 * 2.1) return true;
+  var cx = player.position.x - SX(5.075), cz = player.position.z - SZ(0);
+  return cx * cx + cz * cz <= 2.1 * 2.1;
 }
 /* ---------- Conduite (berline sedan1) ---------- */
 function carDoorWorld() {
@@ -4445,10 +4579,17 @@ function updateActionUI() {
   var btn = $('btn-action'), panel = $('elevator-panel');
   if (!S.started) { btn.classList.add('hidden'); panel.classList.add('hidden'); return; }
   if (inElevatorZone() && !elevBusy && !S.lying && !S.sitting) {
+    /* Chantier 1.2 — RESYNCHRONISATION : si l'étage stocké diffère de
+       l'étage PHYSIQUE du joueur, on réaligne S.elevLevel (et la
+       cabine visuelle) sur le réel, et l'état des boutons se calcule
+       sur l'étage PHYSIQUE : au RDC, « Monter » est toujours actif,
+       même si la sauvegarde prétend le contraire. */
+    var physLevel = floorFromPlayerY();
+    if (physLevel !== S.elevLevel) { S.elevLevel = physLevel; syncElevatorVisual(true); }
     btn.classList.add('hidden');
     panel.classList.remove('hidden');
-    $('btn-elev-up').disabled = S.elevLevel === 1;
-    $('btn-elev-down').disabled = S.elevLevel === 0;
+    $('btn-elev-up').disabled = physLevel === 1;
+    $('btn-elev-down').disabled = physLevel === 0;
     currentAction = null;
     return;
   }
@@ -4567,13 +4708,43 @@ function gridCellFree(cx, cz) {
   var wx = GRID.ox + (cx + 0.5) * GRID.cell, wz = GRID.oz + (cz + 0.5) * GRID.cell;
   return !guideRectBlocked(wx, wz) && !guideVehicleBlocked(wx, wz);
 }
+/* CHANTIER 4 ?v=21 — BITMAP DE MARCHABILITÉ PRÉCALCULÉ : la cause
+   mesurée de la lenteur du trait cyan était ici : astarPath testait
+   chaque cellule voisine via gridCellFree, qui RECALCULE à chaque
+   appel guideRectBlocked (boucle sur tous les RECT) et
+   guideVehicleBlocked (boucle sur les véhicules, avec trigonométrie)
+   — des millions d'appels pour un seul tracé sur la grille ville de
+   288 000 cellules. Or la ville est STATIQUE (grille, RECT et
+   véhicules garés ne bougent jamais après le chargement) : on
+   précalcule donc UNE fois, quand le chargement est terminé
+   (colliders posés par buildCollidersAndSurfaces, véhicules placés),
+   le résultat de gridCellFree pour chaque cellule. astarPath lit ce
+   bitmap ; sémantique STRICTEMENT identique (mêmes marges de 0,46 m,
+   même lissage losFree, mêmes gardes 7b/7c — losFree n'est pas
+   touché). Repli sur gridCellFree tant que le bitmap n'existe pas. */
+var guideBitmap = null;
+function buildGuideBitmap() {
+  if (!gridData || guideBitmap) return;
+  var bm = new Uint8Array(GRID.nx * GRID.nz);
+  for (var cz = 0; cz < GRID.nz; cz++)
+    for (var cx = 0; cx < GRID.nx; cx++)
+      bm[cz * GRID.nx + cx] = gridCellFree(cx, cz) ? 1 : 0;
+  guideBitmap = bm;
+}
+function cellFreeFast(cx, cz) {
+  if (guideBitmap) {
+    if (cx < 0 || cz < 0 || cx >= GRID.nx || cz >= GRID.nz) return false;
+    return guideBitmap[cz * GRID.nx + cx] === 1;
+  }
+  return gridCellFree(cx, cz);
+}
 function nearestFreeCell(cx, cz) {
-  if (gridCellFree(cx, cz)) return { cx: cx, cz: cz };
+  if (cellFreeFast(cx, cz)) return { cx: cx, cz: cz };
   for (var r = 1; r <= 8; r++)
     for (var dx = -r; dx <= r; dx++)
       for (var dz = -r; dz <= r; dz++) {
         if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
-        if (gridCellFree(cx + dx, cz + dz)) return { cx: cx + dx, cz: cz + dz };
+        if (cellFreeFast(cx + dx, cz + dz)) return { cx: cx + dx, cz: cz + dz };
       }
   return null;
 }
@@ -4629,11 +4800,31 @@ function astarScratch(N) {
   _astarScratch.gScore.fill(Infinity); _astarScratch.came.fill(-1); _astarScratch.closed.fill(0);
   return _astarScratch;
 }
+/* CHANTIER 4.2 ?v=21 — MÉMOÏSATION DES CHEMINS VILLE : le monde est
+   statique, donc un couple (cellule de départ, cellule d'arrivée)
+   donne toujours le même chemin. Clé = cellules de départ et de
+   cible ; le contexte (cible 'maison'/'studio', isInside/elevLevel)
+   est porté par les couples d'ancres que buildGuidePath demande —
+   deux contextes différents ne partagent jamais le même couple de
+   cellules d'ancres en pratique, et quand ils le partagent, le
+   chemin géométrique est de toute façon identique. Aucune
+   invalidation nécessaire. Un buildGuidePath dont tous les segments
+   sont en cache ne relance AUCUN A* (~0 ms). */
+var astarCache = {};
 function astarPath(x0, z0, x1, z1) {
   if (!gridData) return null;
+  if (!guideBitmap && loadFinished) buildGuideBitmap();   // chantier 4.1 : bitmap prêt dès le chargement terminé (voir aussi checkLoadFinished)
   var W = GRID.nx, H = GRID.nz, N = W * H;
   var sc = { cx: Math.floor((x0 - GRID.ox) / GRID.cell), cz: Math.floor((z0 - GRID.oz) / GRID.cell) };
   var gc = { cx: Math.floor((x1 - GRID.ox) / GRID.cell), cz: Math.floor((z1 - GRID.oz) / GRID.cell) };
+  var cacheKey = sc.cx + ',' + sc.cz + '>' + gc.cx + ',' + gc.cz;
+  if (cacheKey in astarCache) return astarCache[cacheKey];
+  var result = astarPathCompute(x0, z0, x1, z1, sc, gc);
+  astarCache[cacheKey] = result;
+  return result;
+}
+function astarPathCompute(x0, z0, x1, z1, sc, gc) {
+  var W = GRID.nx, H = GRID.nz, N = W * H;
   /* Chantier 7 : départ et arrivée sont recalés sur la cellule
      libre la plus proche — « libre » incluant désormais les marges
      de 0,46 m des RECT et des véhicules (gridCellFree), donc une
@@ -4662,8 +4853,8 @@ function astarPath(x0, z0, x1, z1) {
     for (var di = 0; di < 8; di++) {
       var nx = cx + DIRS[di][0], nz = cz + DIRS[di][1];
       if (nx < 0 || nz < 0 || nx >= W || nz >= H) continue;
-      if (!gridCellFree(nx, nz)) continue;   // chantier 7 : cellules testées AVEC les marges de 0,46 m (obstacles gonflés au rayon du personnage)
-      if (di >= 4 && (!gridCellFree(cx + DIRS[di][0], cz) || !gridCellFree(cx, cz + DIRS[di][1]))) continue;
+      if (!cellFreeFast(nx, nz)) continue;   // chantier 7 : cellules testées AVEC les marges de 0,46 m (obstacles gonflés au rayon du personnage) — chantier 4 ?v=21 : lecture du BITMAP précalculé (même résultat que gridCellFree, sans les boucles RECT/véhicules à chaque appel)
+      if (di >= 4 && (!cellFreeFast(cx + DIRS[di][0], cz) || !cellFreeFast(cx, cz + DIRS[di][1]))) continue;
       var ni = nz * W + nx;
       var ng = gScore[cur] + DIRS[di][2];
       if (ng < gScore[ni]) { gScore[ni] = ng; came[ni] = cur; hpush(ng + heur(ni), ni); }
@@ -4726,7 +4917,34 @@ function igridLosFree(gi, x0, z0, x1, z1) {
   }
   return true;
 }
+/* CHANTIER 4.2 ?v=21 — mémoïsation des segments intérieurs répétés
+   (astarInterior entre ancres fixes : seuils, devant d'ascenseur,
+   poste…) et tampons de travail PRÉALLOUÉS par grille, réutilisés
+   d'un appel à l'autre au lieu d'allouer Float32Array/Int32Array/
+   Uint8Array à chaque tracé. Les grilles intérieures sont statiques
+   (générées au boot) : aucune invalidation nécessaire. */
+var astarIntCache = {};
+var _astarIntScratch = {};
+function astarIntScratch(gi, N) {
+  var s = _astarIntScratch[gi];
+  if (!s || s.gScore.length !== N) {
+    s = { gScore: new Float32Array(N), came: new Int32Array(N), closed: new Uint8Array(N) };
+    _astarIntScratch[gi] = s;
+  }
+  s.gScore.fill(Infinity); s.came.fill(-1); s.closed.fill(0);
+  return s;
+}
 function astarInterior(gi, x0, z0, x1, z1) {
+  var g = IGRIDS[gi]; if (!g || !igridData[gi]) return null;
+  var scx = Math.floor((x0 - g.ox) / g.cell), scz = Math.floor((z0 - g.oz) / g.cell);
+  var tcx = Math.floor((x1 - g.ox) / g.cell), tcz = Math.floor((z1 - g.oz) / g.cell);
+  var iKey = gi + ':' + scx + ',' + scz + '>' + tcx + ',' + tcz;
+  if (iKey in astarIntCache) return astarIntCache[iKey];
+  var iRes = astarInteriorCompute(gi, x0, z0, x1, z1);
+  astarIntCache[iKey] = iRes;
+  return iRes;
+}
+function astarInteriorCompute(gi, x0, z0, x1, z1) {
   var g = IGRIDS[gi]; if (!g || !igridData[gi]) return null;
   var W = g.nx, H = g.nz, N = W * H;
   function cellFree(cx, cz) { return cx >= 0 && cz >= 0 && cx < W && cz < H && !igridCellBlocked(gi, cx, cz); }
@@ -4745,9 +4963,8 @@ function astarInterior(gi, x0, z0, x1, z1) {
   if (!s || !t) return null;
   var start = s.cz * W + s.cx, goal = t.cz * W + t.cx;
   if (start === goal) return [{ x: x1, z: z1 }];
-  var gScore = new Float32Array(N).fill(Infinity);
-  var came = new Int32Array(N).fill(-1);
-  var closed = new Uint8Array(N);
+  var _iscr = astarIntScratch(gi, N);   // chantier 4.2 ?v=21 : tampons préalloués par grille (plus d'allocation à chaque appel)
+  var gScore = _iscr.gScore, came = _iscr.came, closed = _iscr.closed;
   var heap = [];
   function hpush(f, i) { heap.push([f, i]); var c = heap.length - 1; while (c > 0) { var p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; var tmp = heap[p]; heap[p] = heap[c]; heap[c] = tmp; c = p; } }
   function hpop() { var top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; var c = 0; for (;;) { var l = 2 * c + 1, r = l + 1, m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; var tmp = heap[m]; heap[m] = heap[c]; heap[c] = tmp; c = m; } } return top; }
@@ -5262,7 +5479,7 @@ function startGame() {
       if (player && !inShell) {
         player.position.set(ent0.shell.x + ent0.spawn.lx, ent0.spawn.y, ent0.shell.z + ent0.spawn.lz);
         playerHeading = ent0.spawn.h; camYaw = playerHeading;
-        if (save.isInside === 'studio') S.elevLevel = 0; // respawn au RDC : la cabine y est aussi
+        if (save.isInside === 'studio') { S.elevLevel = 0; syncElevatorVisual(true); } // respawn au RDC : la cabine y est aussi (chantier 1.5 : visuel resynchronisé si les nœuds sont chargés)
       }
       if (save.isInside === 'maison' && player) {
         /* VERSION CONSOLIDÉE : une ancienne sauvegarde pouvait placer
@@ -5440,12 +5657,12 @@ function initUI() {
   $('btn-nav-studio').addEventListener('click', function () { startNavGuide('studio'); });
   $('btn-elev-up').addEventListener('click', function () { rideElevator(1); });
   $('btn-elev-down').addEventListener('click', function () { rideElevator(0); });
-  $('btn-zoom-in').addEventListener('click', function () { S.zoom = clamp(S.zoom - 1, 0, 2); });
-  $('btn-zoom-out').addEventListener('click', function () { S.zoom = clamp(S.zoom + 1, 0, 2); });
-  window.addEventListener('wheel', function (e) {
-    if (!S.started) return;
-    S.zoom = clamp(S.zoom + (e.deltaY > 0 ? 1 : -1), 0, 2);
-  }, { passive: true });
+  /* CHANTIER 6.3 ?v=21 — ZOOM SUPPRIMÉ : la distance caméra est FIXE
+     partout (CAM_DIST). Les boutons zoom (+/-) sont MASQUÉS en CSS
+     (display:none, éléments du DOM conservés) et leurs handlers
+     (clics + molette) sont RETIRÉS : plus aucun listener ne modifie
+     S.zoom, qui devient inerte (les sauvegardes existantes, qui le
+     contiennent, restent chargeables telles quelles). */
   /* REFONTE CAMÉRA — ORBITE à la souris / au doigt sur le canvas 3D :
      glisser = yaw libre (360°) + pitch borné, SANS toucher au
      personnage ni à son cap. Écouteurs sur window avec filtre sur la
