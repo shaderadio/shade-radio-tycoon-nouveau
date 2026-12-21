@@ -1301,6 +1301,7 @@ function applyAsset(key, gltf) {
   if (!scene) return;
   var sc = gltf.scene;
   if (key === 'ville') {
+    textureCityExterior(sc);   // ?v=26 : textures réelles sur tout l'extérieur
     setShadow(sc, false, true);
     scene.add(sc);
   } else if (key === 'maison') {
@@ -2936,20 +2937,288 @@ function buildHouseShell(sofaNode, bedNode) {
    pots fleuris et mobilier de jardin — allée, porte et circulations
    laissées libres (colliders dédiés pour chaque élément fixe). */
 function textureHouseExterior(sc) {
-  var plaster = plasterTexture();
+  /* ?v=26 : les textures procédurales canvas de la passe déco sont
+     remplacées par de vraies textures PBR CC0 (voir le bloc ?v=26
+     ci-dessous) ; palette validée inchangée (murs blancs, toit noir
+     ardoise, pelouse verte). UV projetées en boîte à l'échelle
+     réelle, comme avant. */
+  var T = ensureExtTex();
   sc.traverse(function (o) {
     if (!o.isMesh) return;
     var ms = Array.isArray(o.material) ? o.material : [o.material];
     ms.forEach(function (mt) {
       if (!mt) return;
       var nm = mt.name || '';
-      if (nm === 'WhitePlaster') { boxProjectUVs(o.geometry, 0.35); mt.map = plaster; mt.needsUpdate = true; }
-      else if (nm === 'SlateRoof') { boxProjectUVs(o.geometry, 0.5); mt.map = slateTexture(); mt.color.set(0xffffff); mt.needsUpdate = true; }
-      else if (nm === 'Ground') { mt.map = grassTexture(); mt.color.set(0xffffff); mt.needsUpdate = true; }
-      else if (nm === 'Driveway') { mt.map = paverTexture(); mt.color.set(0xffffff); mt.needsUpdate = true; }
-      else if (nm === 'Marble') { mt.map = slabTexture(0.8, 0.8); mt.color.set(0xffffff); mt.needsUpdate = true; }
-      else if (nm === 'Concrete') { mt.map = concreteTexture(); mt.needsUpdate = true; }
-      else if (nm === 'Wood1') { mt.map = woodGrainTexture(); mt.needsUpdate = true; }
+      if (nm === 'WhitePlaster') {
+        boxProjectUVs(o.geometry, 0.35); ensureUV2(o.geometry);
+        mt.map = T.murDiff; mt.normalMap = T.murNor; mt.normalScale.set(0.4, 0.4);
+        mt.roughnessMap = T.murArm; mt.roughness = 1.0; mt.color.set(0xffffff); mt.needsUpdate = true;
+      } else if (nm === 'SlateRoof') {
+        boxProjectUVs(o.geometry, 1 / 3.0); ensureUV2(o.geometry);
+        mt.map = T.toitDiff; mt.normalMap = T.toitNor; mt.normalScale.set(0.8, 0.8);
+        mt.aoMap = T.toitArm; mt.aoMapIntensity = 0.8; mt.roughnessMap = T.toitArm; mt.roughness = 1.0;
+        mt.color.set(0xffffff); mt.needsUpdate = true;
+      } else if (nm === 'Ground') {
+        boxProjectUVs(o.geometry, 1 / 3.0); ensureUV2(o.geometry);
+        mt.map = T.herbeDiff; mt.normalMap = T.herbeNor; mt.normalScale.set(0.55, 0.55);
+        mt.aoMap = T.herbeArm; mt.aoMapIntensity = 0.8; mt.roughnessMap = T.herbeArm; mt.roughness = 1.0; mt.metalness = 0.0;
+        mt.color.set(0xffffff);
+        extDetail(mt, { mode: 1, map: T.herbeDiff, scaleFine: 1 / 3.0, scaleCoarse: 1 / 11, strength: 0.75, roughVar: 0.2 });
+        mt.needsUpdate = true;
+      } else if (nm === 'Driveway') {
+        boxProjectUVs(o.geometry, 1 / 1.92); ensureUV2(o.geometry);
+        mt.map = T.pavesDiff; mt.normalMap = T.pavesNor; mt.normalScale.set(0.7, 0.7);
+        mt.aoMap = T.pavesArm; mt.aoMapIntensity = 0.8; mt.roughnessMap = T.pavesArm; mt.roughness = 1.0;
+        mt.color.set(0xffffff); mt.needsUpdate = true;
+      } else if (nm === 'Marble') {
+        boxProjectUVs(o.geometry, 1 / 1.5); ensureUV2(o.geometry);
+        mt.map = T.marbreDiff; mt.normalMap = T.marbreNor; mt.normalScale.set(0.5, 0.5);
+        mt.aoMap = T.marbreArm; mt.aoMapIntensity = 0.8; mt.roughnessMap = T.marbreArm; mt.roughness = 1.0;
+        mt.color.set(0xffffff); mt.needsUpdate = true;
+      } else if (nm === 'Tarmac') {
+        boxProjectUVs(o.geometry, 1 / 4.2); ensureUV2(o.geometry);
+        mt.map = T.asphDiff; mt.normalMap = T.asphNor; mt.normalScale.set(0.7, 0.7);
+        mt.aoMap = T.asphArm; mt.aoMapIntensity = 0.8; mt.roughnessMap = T.asphArm; mt.roughness = 1.0;
+        mt.color.setRGB(1.09, 1.09, 1.09); mt.needsUpdate = true;
+      } else if (nm === 'Wood1') {
+        boxProjectUVs(o.geometry, 1 / 1.5);
+        mt.map = T.boisDiff; mt.normalMap = T.boisNor; mt.normalScale.set(0.6, 0.6);
+        mt.color.set(0xffffff); mt.needsUpdate = true;
+      } else if (nm === 'Curb') {
+        boxProjectUVs(o.geometry, 1 / 1.4);
+        mt.map = T.grain; mt.color.set(0x7e858b); mt.needsUpdate = true;
+      } else if (nm === 'Foliage') {
+        boxProjectUVs(o.geometry, 1 / 0.9);
+        mt.map = T.herbeDiff; mt.color.setRGB(0.63, 0.80, 0.44); mt.needsUpdate = true;
+      } else if (nm === 'Concrete') { mt.map = concreteTexture(); mt.needsUpdate = true; }
+    });
+  });
+}
+/* =====================================================================
+   PASSE ?v=26 — TEXTURES RÉELLES POUR TOUT L'EXTÉRIEUR (demande de
+   Naya : dehors, ça faisait encore « plastique couleurs » alors que
+   les intérieurs ont leurs textures depuis ?v=24/?v=25).
+   Textures CC0 Poly Haven, même filière que les passes précédentes
+   (chargement houseTex, repli canvas uni proche de l'aspect
+   d'origine si un fichier manque : la ville ne casse jamais) :
+   - herbe « leafy_grass » (tuile physique 2,0 m, saturation relevée
+     à l'étalonnage pour garder la pelouse vivante validée) ;
+   - asphalte « clean_asphalt » (2,1 m, luminance normalisée) ;
+   - grain de façade dérivé de « grey_plaster_02 » (1,0 m), ramené
+     en carte de détail neutre (moyenne 0,92) ;
+   - toit « roof_slates_02 » (3,0 m) désaturé et assombri en ardoise
+     sombre — le toit noir validé garde son identité ;
+   - pavés « concrete_pavers » (1,92 m), planches « wood_planks »
+     (1,5 m) pour l'allée et les clôtures de la maison ;
+   - murs et terrasse de la maison : réutilisation des textures
+     ?v=24 (white_stucco, marble_01), zéro octet nouveau.
+   Technique : le GLB ville est un maillage fusionné de 20 matériaux.
+   - Sols plats SANS texture (Grass, Asphalt_Dark_Gray, Sol) : UV
+     planaires monde régénérées (tuiles à l'échelle réelle) et PBR
+     complet diff/nor/ARM ; une variation grande échelle en shader
+     casse la répétition visible à distance.
+   - Surfaces à ATLAS (Roads = marquages au sol, Color* = palette
+     des bâtiments/arbres/voitures) : leur carte d'origine est
+     INTOUCHABLE (marquages et couleurs) — un grain réel est
+     multiplié en shader, projeté en monde selon la normale
+     dominante ; sur les verts saturés (feuillage des arbres
+     fusionnés dans Color), un détail feuillu remplace le grain.
+   - Tile_1 (trottoirs) : déjà en PBR réel dans le GLB (Tiles_2 +
+     normale + rugosité, tuile ~4,7 m) — inchangé.
+   - Verre (façade bleue de la tour), glossy, voitures figées,
+     métal : envMap ciel PMREM code-only à faible intensité —
+     reflets crédibles sans ré-éclairer la scène (?v=25 préservé).
+   Caméra, gameplay, intérieurs : intouchés.
+   ===================================================================== */
+var skyEnvMap = null;
+function ensureSkyEnv() {
+  if (skyEnvMap || !renderer) return skyEnvMap;
+  try {
+    var pmrem = new THREE.PMREMGenerator(renderer);
+    var es = new THREE.Scene();
+    var room = new THREE.Mesh(new THREE.BoxGeometry(20, 12, 20), new THREE.MeshBasicMaterial({ side: THREE.BackSide, color: 0x87a8c8 }));
+    room.position.y = 4.0;
+    es.add(room);
+    function panel(w, h, color, mult, x, y, z, rx, ry) {
+      var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(mult) }));
+      m.position.set(x, y, z);
+      if (rx) m.rotation.x = rx;
+      if (ry) m.rotation.y = ry;
+      es.add(m);
+    }
+    panel(18, 18, 0xbfd9f2, 3.2, 0, 9.6, 0, Math.PI / 2, 0);        // zénith bleu clair
+    panel(4, 4, 0xfff1d4, 16, 6, 8.5, -6, Math.PI / 3, -Math.PI / 4); // soleil
+    panel(18, 5, 0xd8e4ee, 1.1, 0, 2.5, -9.8, 0, 0);                // horizon
+    panel(18, 18, 0x707a66, 0.55, 0, -1.8, 0, -Math.PI / 2, 0);     // rebond sol
+    skyEnvMap = pmrem.fromScene(es, 0.04).texture;
+    pmrem.dispose();
+  } catch (e) { skyEnvMap = null; }
+  return skyEnvMap;
+}
+function extSolid(hex) {
+  return function () {
+    var cv = document.createElement('canvas'); cv.width = cv.height = 64;
+    var ctx = cv.getContext('2d'); ctx.fillStyle = hex; ctx.fillRect(0, 0, 64, 64);
+    return cv;
+  };
+}
+var extMats = null;
+function ensureExtTex() {
+  if (extMats) return extMats;
+  extMats = {
+    herbeDiff: houseTex('ext-herbe-diff.jpg', true, 1, 1, extSolid('#5d8a3c')),
+    herbeNor: houseTex('ext-herbe-nor.jpg', false, 1, 1, flatNorImg),
+    herbeArm: houseTex('ext-herbe-arm.jpg', false, 1, 1, midArmImg),
+    asphDiff: houseTex('ext-asphalte-diff.jpg', true, 1, 1, extSolid('#4c4c4c')),
+    asphNor: houseTex('ext-asphalte-nor.jpg', false, 1, 1, flatNorImg),
+    asphArm: houseTex('ext-asphalte-arm.jpg', false, 1, 1, midArmImg),
+    grain: houseTex('ext-grain-facade.jpg', false, 1, 1, extSolid('#ebebeb')),
+    toitDiff: houseTex('ext-toit-diff.jpg', true, 1, 1, extSolid('#33363b')),
+    toitNor: houseTex('ext-toit-nor.jpg', false, 1, 1, flatNorImg),
+    toitArm: houseTex('ext-toit-arm.jpg', false, 1, 1, midArmImg),
+    pavesDiff: houseTex('ext-paves-diff.jpg', true, 1, 1, extSolid('#8a857c')),
+    pavesNor: houseTex('ext-paves-nor.jpg', false, 1, 1, flatNorImg),
+    pavesArm: houseTex('ext-paves-arm.jpg', false, 1, 1, midArmImg),
+    boisDiff: houseTex('ext-bois-diff.jpg', true, 1, 1, extSolid('#8a6844')),
+    boisNor: houseTex('ext-bois-nor.jpg', false, 1, 1, flatNorImg),
+    murDiff: houseTex('maison-mur-diff.jpg', true, 1, 1, extSolid('#f2ede2')),
+    murNor: houseTex('maison-mur-nor.jpg', false, 1, 1, flatNorImg),
+    murArm: houseTex('maison-mur-arm.jpg', false, 1, 1, midArmImg),
+    marbreDiff: houseTex('maison-marbre-diff.jpg', true, 1, 1, extSolid('#cfc8ba')),
+    marbreNor: houseTex('maison-marbre-nor.jpg', false, 1, 1, flatNorImg),
+    marbreArm: houseTex('maison-marbre-arm.jpg', false, 1, 1, midArmImg)
+  };
+  return extMats;
+}
+/* Injection shader « détail extérieur » : grain réel multiplié sur
+   la couleur d'origine, projeté en coordonnées monde (axe dominant
+   de la normale — les bâtiments du pack sont alignés aux axes).
+   mode 0 = grain d'enduit (+ feuillage sur les verts saturés),
+   mode 1 = variation grande échelle d'un sol texturé (anti-répétition),
+   mode 2 = grain d'asphalte sur l'atlas des rues (marquages protégés
+   par masque de luminance : la peinture claire reçoit moins de grain). */
+function extDetail(mat, o) {
+  mat.onBeforeCompile = function (shader) {
+    shader.uniforms.uExtMap = { value: o.map };
+    shader.uniforms.uExtGreen = { value: o.greenMap || o.map };
+    shader.uniforms.uExtMode = { value: o.mode };
+    shader.uniforms.uExtScaleF = { value: o.scaleFine };
+    shader.uniforms.uExtScaleC = { value: o.scaleCoarse };
+    shader.uniforms.uExtStrength = { value: o.strength };
+    shader.uniforms.uExtGreenK = { value: o.greenStrength || 0 };
+    shader.uniforms.uExtRough = { value: o.roughVar || 0 };
+    shader.vertexShader = 'varying vec3 vExtWPos;\nvarying vec3 vExtWNormal;\n' + shader.vertexShader
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n vExtWNormal = normalize(mat3(modelMatrix) * objectNormal);')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n vExtWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = ('varying vec3 vExtWPos;\nvarying vec3 vExtWNormal;\n' +
+      'uniform sampler2D uExtMap;\nuniform sampler2D uExtGreen;\n' +
+      'uniform float uExtMode;\nuniform float uExtScaleF;\nuniform float uExtScaleC;\n' +
+      'uniform float uExtStrength;\nuniform float uExtGreenK;\nuniform float uExtRough;\n') + shader.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float extGrainF = 0.92;
+        {
+          vec3 extAn = abs(normalize(vExtWNormal));
+          vec2 extPuv = (extAn.y >= extAn.x && extAn.y >= extAn.z) ? vExtWPos.xz
+                      : (extAn.x >= extAn.z ? vExtWPos.zy : vExtWPos.xy);
+          if (uExtMode < 0.5) {
+            float gF = texture2D(uExtMap, extPuv * uExtScaleF).r;
+            float gC = texture2D(uExtMap, extPuv * uExtScaleC + vec2(0.37, 0.71)).r;
+            extGrainF = mix(gC, gF, 0.62);
+            diffuseColor.rgb *= mix(1.0, extGrainF / 0.92, uExtStrength);
+            if (uExtGreenK > 0.001) {
+              float greeness = clamp((diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * 7.0, 0.0, 1.0);
+              vec3 leaf = texture2D(uExtGreen, extPuv * (uExtScaleF * 0.55)).rgb;
+              float leafLum = dot(leaf, vec3(0.3333));
+              diffuseColor.rgb *= mix(1.0, 0.60 + leafLum * 2.1, greeness * uExtGreenK);
+            }
+          } else if (uExtMode < 1.5) {
+            vec3 coarse = texture2D(uExtMap, extPuv * uExtScaleC + vec2(0.43, 0.19)).rgb;
+            float cl = dot(coarse, vec3(0.3333));
+            extGrainF = 0.92 * (0.70 + cl * 2.0);
+            diffuseColor.rgb *= mix(1.0, 0.70 + cl * 2.0, uExtStrength);
+          } else {
+            float lum0 = dot(diffuseColor.rgb, vec3(0.3333));
+            float paint = smoothstep(0.22, 0.5, lum0);
+            float gF = texture2D(uExtMap, extPuv * uExtScaleF).r;
+            float gC = texture2D(uExtMap, extPuv * uExtScaleC + vec2(0.61, 0.23)).r;
+            float grain = mix(gC, gF, 0.6);
+            extGrainF = 0.92 * clamp(0.35 + grain * 8.5, 0.6, 1.25);
+            diffuseColor.rgb *= mix(1.0, clamp(0.35 + grain * 8.5, 0.6, 1.25), uExtStrength * (1.0 - paint * 0.75));
+          }
+        }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor + (extGrainF - 0.92) * uExtRough, 0.04, 1.0);`);
+  };
+  mat.customProgramCacheKey = function () { return 'extdetail26'; };
+  mat.needsUpdate = true;
+}
+/* UV planaires monde (tuile en mètres) pour un sol plat de la ville,
+   + uv2 pour l'aoMap. Le mesh ville est à l'origine : local = monde,
+   mais on passe par matrixWorld par sécurité. */
+function extPlanarUV(mesh, tile) {
+  var geo = mesh.geometry;
+  mesh.updateWorldMatrix(true, false);
+  var pos = geo.attributes.position;
+  var uv = new Float32Array(pos.count * 2);
+  var v = new THREE.Vector3();
+  for (var i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+    uv[i * 2] = v.x / tile;
+    uv[i * 2 + 1] = v.z / tile;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setAttribute('uv2', new THREE.BufferAttribute(uv.slice(), 2));
+}
+function ensureUV2(geo) {
+  if (geo.attributes.uv && !geo.attributes.uv2) {
+    geo.setAttribute('uv2', new THREE.BufferAttribute(geo.attributes.uv.array.slice(), 2));
+  }
+}
+function textureCityExterior(sc) {
+  var T = ensureExtTex();
+  var sky = ensureSkyEnv();
+  sc.traverse(function (o) {
+    if (!o.isMesh || !o.material) return;
+    var ms = Array.isArray(o.material) ? o.material : [o.material];
+    ms.forEach(function (mt) {
+      if (!mt) return;
+      var nm = mt.name || '';
+      if (nm === 'Grass' || nm === 'Sol') {
+        extPlanarUV(o, nm === 'Grass' ? 4.0 : 9.0);
+        mt.map = T.herbeDiff; mt.normalMap = T.herbeNor; mt.normalScale.set(0.55, 0.55);
+        mt.aoMap = T.herbeArm; mt.aoMapIntensity = 0.8; mt.roughnessMap = T.herbeArm;
+        mt.roughness = 1.0; mt.metalness = 0.0;
+        if (nm === 'Sol') mt.color.setRGB(0.43, 0.52, 0.38); else mt.color.set(0xffffff);   // teinte gris-vert (linéaire) : horizon cohérent avec l'ancien Sol
+        extDetail(mt, { mode: 1, map: T.herbeDiff, scaleFine: 1 / 4.0, scaleCoarse: nm === 'Grass' ? 1 / 17 : 1 / 47, strength: nm === 'Grass' ? 0.85 : 0.9, roughVar: 0.2 });
+        mt.needsUpdate = true;
+      } else if (nm === 'Asphalt_Dark_Gray') {
+        extPlanarUV(o, 4.2);
+        mt.map = T.asphDiff; mt.normalMap = T.asphNor; mt.normalScale.set(0.7, 0.7);
+        mt.aoMap = T.asphArm; mt.aoMapIntensity = 0.8; mt.roughnessMap = T.asphArm;
+        mt.roughness = 1.0; mt.metalness = 0.0;
+        mt.color.setRGB(1.09, 1.09, 1.09);
+        extDetail(mt, { mode: 1, map: T.asphDiff, scaleFine: 1 / 4.2, scaleCoarse: 1 / 15, strength: 0.55, roughVar: 0.3 });
+        mt.needsUpdate = true;
+      } else if (nm === 'Roads') {
+        // Atlas des marquages intouchable : grain d'asphalte par-dessus.
+        extDetail(mt, { mode: 2, map: T.asphDiff, scaleFine: 1 / 2.1, scaleCoarse: 1 / 13, strength: 0.8, roughVar: 0.6 });
+      } else if (nm === 'Color' || nm === 'Color.001') {
+        extDetail(mt, { mode: 0, map: T.grain, greenMap: T.herbeDiff, scaleFine: 1 / 1.15, scaleCoarse: 1 / 6.5, strength: 0.75, greenStrength: 0.7, roughVar: 0.5 });
+      } else if (nm === 'Color_Glossy' || nm === 'Color_Glossy.001') {
+        extDetail(mt, { mode: 0, map: T.grain, greenMap: T.herbeDiff, scaleFine: 1 / 1.15, scaleCoarse: 1 / 6.5, strength: 0.45, greenStrength: 0.5, roughVar: 0.3 });
+        if (sky) { mt.envMap = sky; mt.envMapIntensity = 0.45; mt.needsUpdate = true; }
+      } else if (nm === 'Metal') {
+        extDetail(mt, { mode: 0, map: T.grain, scaleFine: 1 / 0.8, scaleCoarse: 1 / 5, strength: 0.35, roughVar: 0.4 });
+        if (sky) { mt.envMap = sky; mt.envMapIntensity = 0.6; mt.needsUpdate = true; }
+      } else if (nm === 'Glass' || nm === 'Glass.001') {
+        // Façade bleue de la tour : identité gardée, reflets du ciel.
+        if (sky) { mt.envMap = sky; mt.envMapIntensity = 0.75; }
+        mt.roughness = 0.08; mt.needsUpdate = true;
+      } else if (nm === 'Car_Color') {
+        if (sky) { mt.envMap = sky; mt.envMapIntensity = 0.5; mt.needsUpdate = true; }
+      }
+      // Tile_1 (trottoirs déjà PBR), Billboard, Graffiti, Road_Signs,
+      // Emissive, phares/feux, scrolling text : inchangés.
     });
   });
 }
