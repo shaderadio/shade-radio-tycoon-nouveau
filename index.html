@@ -255,7 +255,7 @@
            fond bleu nuit. L'écran titre n'apparaît qu'après la fin de la
            vidéo ou son passage manuel (bouton, clic, Échap/Entrée). -->
       <div id="screen-intro">
-        <video id="intro-video" src="intro.mp4?v=32" autoplay muted playsinline preload="auto"></video>
+        <video id="intro-video" src="intro.mp4?v=33" autoplay muted playsinline preload="auto"></video>
         <button class="intro-btn" id="btn-intro-sound">🔊 Son</button>
         <button class="intro-btn" id="btn-intro-skip">Passer l'intro ▸</button>
       </div>
@@ -712,7 +712,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '32';
+var ASSET_VERSION = '33';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -723,6 +723,7 @@ var FILES = [
   { key: 'versil',    label: 'Versil (hall de la tour)', path: 'personnage-versil-jeu.glb', size: 8732560 },
   { key: 'mobilier', label: 'Mobilier de la tour', path: 'mobilier-tour.glb', size: 6868868 },
   { key: 'streamer', label: 'Studio streamer + disque d\'or', path: 'studio-streamer.glb', size: 2756268 },  // ?v=30 : bureau réaliste ggajh151422 + chaise + plaque disque d'or
+  { key: 'porte',    label: 'Porte d\'entrée de la maison', path: 'porte-entree-maison.glb', size: 243116 },  // ?v=33 : French Doors Mint.gg CC0, recolorée noir métal
   { key: 'sedan1',    label: 'Berline',            path: 'vehicules/sedan1.glb',      size: 312384 },
   { key: 'car2',      label: 'Voiture 2',          path: 'vehicules/car2.glb',        size: 378056 },
   { key: 'sportcar2', label: 'Sportive',           path: 'vehicules/sportcar2.glb',   size: 270948 },
@@ -1397,6 +1398,28 @@ function applyAsset(key, gltf) {
     // éléments de vraie maison ajoutés en code (voir buildHouseExterior).
     textureHouseExterior(sc);
     buildHouseExterior();
+    /* ?v=33 : les deux anciens battants vitrés centraux sont remplacés
+       par la vraie porte d'entrée (modèle Mint.gg CC0 chargé à part,
+       voir applyAsset 'porte'). Déclencheur d'entrée, ancre de sortie
+       et collisions inchangés ; rien devant la porte des deux côtés. */
+    ['Door_glasswall1', 'Door_glasswall2'].forEach(function (n) {
+      var leaf = findNode(sc, n); if (leaf) leaf.visible = false;
+    });
+  } else if (key === 'porte') {
+    /* ?v=33 — PORTE D'ENTRÉE DE LA MAISON (demande de Naya : « va
+       chercher sur les sites 3d »). French Doors de Mint.gg, CC0 1.0,
+       prix 0 $ vérifié sur la page détail, recolorée noir métal pour
+       s'accorder aux murs pierre claire et aux encadrements métal de
+       cette passe (poignées laiton conservées), décimée à 8 843
+       triangles, textures 1024. Ouverture mesurée dans le GLB maison :
+       battants 1,94 x 2,30 m centrés x +0,02, z 2,90, cadre de baie
+       jusqu'à y 2,60. Modèle 1,37 x 1,87 m mis à l'échelle uniforme
+       x1,346 -> 1,85 x 2,52 m, seuil à y 0,02, face avant z ~3,06. */
+    sc.name = 'PorteEntreeMaison';
+    sc.scale.setScalar(1.346);
+    sc.position.set(HOUSE_POS.x + 0.023, 1.28, HOUSE_POS.z + 2.82);
+    setShadow(sc, true, true);
+    scene.add(sc);
   } else if (key === 'studio') {
     if (studioGroup) { scene.remove(studioGroup); }
     studioGroup = sc;
@@ -2178,6 +2201,7 @@ function buildHouseShell(sofaNode, bedNode) {
   var G = new THREE.Group();
   G.position.set(SHELL_HOUSE_POS.x, HOUSE_FLOOR_RDC, SHELL_HOUSE_POS.z);
   houseShellGroup = G;
+  addInteriorBackdrop(G, 0, 5, 0, 80, 26, 60, 'FondInterieurMaison');   // ?v=33 : jamais la map à travers le plafond
   shellRoofNode = null; // plafond procédural : il RESTE visible de l'intérieur (la caméra est contenue sous le plafond)
   /* PASSE DÉCO + AGRANDISSEMENT (2026-12-21, demande de Naya : intérieur
      « petit et étriqué », référence GTA) : la coque passe de 20 x 13 m /
@@ -2963,28 +2987,157 @@ function buildHouseShell(sofaNode, bedNode) {
    lanternes d'entrée éclairées, bornes d'allée, haies, arbustes,
    pots fleuris et mobilier de jardin — allée, porte et circulations
    laissées libres (colliders dédiés pour chaque élément fixe). */
+var houseFrameStats = null;
+/* ?v=33 — PIERRE EXTÉRIEURE UNIQUEMENT (retour de Naya sur la ?v=32 :
+   la pierre se voyait aussi sur les murs intérieurs par les fenêtres).
+   WhitePlaster est partagé par les murs extérieurs, les faces
+   intérieures, les cloisons, les cadres de portes intérieures, les
+   poteaux, les balcons et le plafond Floor2. Partition par triangle :
+   pierre seulement sur l'enveloppe extérieure des murs
+   (Walls_Main / Walls_upstairs, |x| >= 5,95 ou |z| >= 2,90 en repère
+   maison, normale sortante — mesuré : 159 + 8 polygones) ; faces
+   intérieures des murs en bleu de la palette validée (0x465f80,
+   stucco d'origine teinté, comme la coque intérieure) ; le reste
+   (cadres intérieurs, poteaux, balcons, plafond) en plâtre blanc
+   d'origine. */
+var houseWallMats = null;
+var houseStoneStats = null;
+function ensureHouseWallMats() {
+  if (houseWallMats) return houseWallMats;
+  var T = ensureExtTex();
+  function wallMat(name, diff, nor, arm, color, normalScale) {
+    var m = new THREE.MeshStandardMaterial({
+      name: name, map: diff, normalMap: nor,
+      aoMap: arm, aoMapIntensity: 0.7,
+      roughnessMap: arm, roughness: 1.0, metalness: 0.0,
+      color: color, side: THREE.DoubleSide
+    });
+    m.normalScale.set(normalScale, normalScale);
+    return m;
+  }
+  houseWallMats = {
+    stone: wallMat('PierreExterieurNaya', T.pierreDiff, T.pierreNor, T.pierreArm, 0xffffff, 0.7),
+    innerBlue: wallMat('MurInterieurBleuNaya', T.stuccoDiff, T.stuccoNor, T.stuccoArm, 0x465f80, 0.35),
+    white: wallMat('PlatreBlancOrigine', T.stuccoDiff, T.stuccoNor, T.stuccoArm, 0xf2ede2, 0.35)
+  };
+  return houseWallMats;
+}
+function partitionWhitePlaster(o, nodeName, mi) {
+  var mats = ensureHouseWallMats();
+  var isWall = nodeName === 'Walls_Main' || nodeName === 'Walls_lower' || nodeName === 'Walls_upstairs';
+  var restMat = isWall ? mats.innerBlue : mats.white;
+  if (!houseStoneStats) houseStoneStats = { stoneTriangles: 0, innerBlueTriangles: 0, whiteTriangles: 0, byNode: {} };
+  var geo = o.geometry;
+  function assignRest() {
+    boxProjectUVs(geo, 1 / 2.6); ensureUV2(geo);
+    if (Array.isArray(o.material)) o.material[mi] = restMat; else o.material = restMat;
+  }
+  if (!isWall || !geo.index || !geo.attributes.position || !geo.attributes.normal) {
+    assignRest();
+    var n0 = geo.index ? geo.index.count / 3 : geo.attributes.position.count / 3;
+    if (isWall) houseStoneStats.innerBlueTriangles += n0; else houseStoneStats.whiteTriangles += n0;
+    return;
+  }
+  o.updateWorldMatrix(true, false);
+  var e = o.matrixWorld.elements;
+  var pos = geo.attributes.position.array;
+  var nor = geo.attributes.normal.array;
+  var idx = geo.index.array;
+  var remaining = [], stonePos = [], stoneNor = [], stoneCount = 0;
+  for (var t = 0; t < idx.length; t += 3) {
+    var i0 = idx[t], i1 = idx[t + 1], i2 = idx[t + 2];
+    var lx = (pos[i0 * 3] + pos[i1 * 3] + pos[i2 * 3]) / 3;
+    var ly = (pos[i0 * 3 + 1] + pos[i1 * 3 + 1] + pos[i2 * 3 + 1]) / 3;
+    var lz = (pos[i0 * 3 + 2] + pos[i1 * 3 + 2] + pos[i2 * 3 + 2]) / 3;
+    var hx = e[0] * lx + e[4] * ly + e[8] * lz + e[12] - HOUSE_POS.x;
+    var hz = e[2] * lx + e[6] * ly + e[10] * lz + e[14] - HOUSE_POS.z;
+    var nx = (nor[i0 * 3] + nor[i1 * 3] + nor[i2 * 3]) / 3;
+    var nz = (nor[i0 * 3 + 2] + nor[i1 * 3 + 2] + nor[i2 * 3 + 2]) / 3;
+    var exterior = (Math.abs(hx) >= 5.95 && nx * hx > 0) || (Math.abs(hz) >= 2.90 && nz * hz > 0);
+    if (!exterior) { remaining.push(i0, i1, i2); continue; }
+    stoneCount++;
+    [i0, i1, i2].forEach(function (vi) {
+      stonePos.push(pos[vi * 3], pos[vi * 3 + 1], pos[vi * 3 + 2]);
+      stoneNor.push(nor[vi * 3], nor[vi * 3 + 1], nor[vi * 3 + 2]);
+    });
+  }
+  houseStoneStats.stoneTriangles += stoneCount;
+  houseStoneStats.innerBlueTriangles += remaining.length / 3;
+  houseStoneStats.byNode[nodeName] = { stone: stoneCount, innerBlue: remaining.length / 3 };
+  if (!stoneCount) { assignRest(); return; }
+  geo.setIndex(remaining);
+  assignRest();
+  var stoneGeo = new THREE.BufferGeometry();
+  stoneGeo.setAttribute('position', new THREE.Float32BufferAttribute(stonePos, 3));
+  stoneGeo.setAttribute('normal', new THREE.Float32BufferAttribute(stoneNor, 3));
+  boxProjectUVs(stoneGeo, 1 / 2.6); ensureUV2(stoneGeo);
+  stoneGeo.computeBoundingSphere();
+  var stoneMesh = new THREE.Mesh(stoneGeo, mats.stone);
+  stoneMesh.name = 'PierreExterieur-' + nodeName;
+  stoneMesh.castShadow = true; stoneMesh.receiveShadow = true;
+  (o.parent || o).add(stoneMesh);
+}
 function textureHouseExterior(sc) {
   /* ?v=26 : les textures procédurales canvas de la passe déco sont
      remplacées par de vraies textures PBR CC0 (voir le bloc ?v=26
      ci-dessous) ; palette validée inchangée (murs blancs, toit noir
      ardoise, pelouse verte). UV projetées en boîte à l'échelle
-     réelle, comme avant. */
+     réelle, comme avant.
+     ?v=33 : encadrements extérieurs fenêtres + portes en métal sombre
+     brossé (texture de Naya). Isolation mesurée dans maison-joueur.glb :
+     - FrameWarm = 9 meshes / 288 triangles, uniquement les 9 fenêtres ;
+     - DoorBlue = 16 meshes / 1 116 triangles, mais Gate1 (68 triangles,
+       serrure du portail) est EXCLU : restent 15 meshes / 1 048 triangles
+       de portes extérieures (baie d'entrée, portes terrasse, portes
+       latérales, cadres et poignées associées) ;
+     - Door_1frame / Door_2frame = 2 meshes / 64 triangles en Wood1,
+       isolés par NOM DE NŒUD et rematériés seuls : les clôtures Wood1
+       gardent leur bois ?v=26.
+     Le parcours récursif transmet le nom du nœud glTF aux primitives
+     et ce nom PRIME sur celui de la primitive (dans three, un mesh
+     multi-primitives devient un groupe nommé comme le nœud, ses
+     enfants portent le nom du mesh : « Mesh », « Cube.055 »…).
+     Murs pierre ?v=32,
+     toit, verre, intérieur et portail : inchangés. */
   var T = ensureExtTex();
-  sc.traverse(function (o) {
-    if (!o.isMesh) return;
+  var frameMat = ensureHouseFrameMat();
+  var stats = { windowMeshes: 0, windowTriangles: 0, doorMeshes: 0, doorTriangles: 0,
+                sideDoorFrameMeshes: 0, sideDoorFrameTriangles: 0, gateExcludedMeshes: 0 };
+  function triCount(o) {
+    if (!o.geometry) return 0;
+    if (o.geometry.index) return o.geometry.index.count / 3;
+    return o.geometry.attributes.position ? o.geometry.attributes.position.count / 3 : 0;
+  }
+  function isExteriorDoorNode(name) {
+    return /^(Door_glasswall[12]|Ground_floor_glasswall|Door_teracce[1-4](\.1)?|Door_[12](\.001)?)$/.test(name || '');
+  }
+  function walk(o, parentName) {
+    var nodeName = parentName || o.name || '';
+    if (o.isMesh) {
     var ms = Array.isArray(o.material) ? o.material : [o.material];
-    ms.forEach(function (mt) {
+    ms.forEach(function (mt, mi) {
       if (!mt) return;
       var nm = mt.name || '';
+      var isWindowFrame = nm === 'FrameWarm';
+      var isDoorFrame = nm === 'DoorBlue' && isExteriorDoorNode(nodeName);
+      var isSideDoorFrame = nodeName === 'Door_1frame' || nodeName === 'Door_2frame';
+      if (nm === 'DoorBlue' && nodeName === 'Gate1') stats.gateExcludedMeshes++;
+      if (isWindowFrame || isDoorFrame || isSideDoorFrame) {
+        boxProjectUVs(o.geometry, 1 / 0.6); ensureUV2(o.geometry);
+        if (Array.isArray(o.material)) o.material[mi] = frameMat; else o.material = frameMat;
+        var tris = triCount(o);
+        if (isWindowFrame) { stats.windowMeshes++; stats.windowTriangles += tris; }
+        else if (isSideDoorFrame) { stats.sideDoorFrameMeshes++; stats.sideDoorFrameTriangles += tris; }
+        else { stats.doorMeshes++; stats.doorTriangles += tris; }
+        return;
+      }
       if (nm === 'WhitePlaster') {
         // ?v=32 : murs extérieurs en moellons de pierre claire,
-        // texture fournie par Naya (remplace le stucco blanc ?v=26).
-        // Tuile physique 2,6 m : assises ~12 cm, moellons ~20-25 cm.
-        // Toit, allée, clôtures, intérieur : inchangés.
-        boxProjectUVs(o.geometry, 1 / 2.6); ensureUV2(o.geometry);
-        mt.map = T.pierreDiff; mt.normalMap = T.pierreNor; mt.normalScale.set(0.7, 0.7);
-        mt.aoMap = T.pierreArm; mt.aoMapIntensity = 0.7; mt.roughnessMap = T.pierreArm;
-        mt.roughness = 1.0; mt.metalness = 0.0; mt.color.set(0xffffff); mt.needsUpdate = true;
+        // texture fournie par Naya. Tuile physique 2,6 m.
+        // ?v=33 : partition — pierre sur l'enveloppe extérieure
+        // seulement, intérieur bleu palette / plâtre blanc d'origine
+        // (voir partitionWhitePlaster ci-dessus).
+        partitionWhitePlaster(o, nodeName, mi);
       } else if (nm === 'SlateRoof') {
         boxProjectUVs(o.geometry, 1 / 3.0); ensureUV2(o.geometry);
         mt.map = T.toitDiff; mt.normalMap = T.toitNor; mt.normalScale.set(0.8, 0.8);
@@ -3024,7 +3177,12 @@ function textureHouseExterior(sc) {
         mt.map = T.herbeDiff; mt.color.setRGB(0.63, 0.80, 0.44); mt.needsUpdate = true;
       } else if (nm === 'Concrete') { mt.map = concreteTexture(); mt.needsUpdate = true; }
     });
-  });
+    }
+    (o.children || []).forEach(function (c) { walk(c, nodeName); });
+  }
+  (sc.children || []).forEach(function (c) { walk(c, ''); });
+  houseFrameStats = stats;
+  return stats;
 }
 /* =====================================================================
    PASSE ?v=26 — TEXTURES RÉELLES POUR TOUT L'EXTÉRIEUR (demande de
@@ -3122,11 +3280,40 @@ function ensureExtTex() {
     pierreDiff: houseTex('ext-maison-pierre-naya-diff.jpg', true, 1, 1, extSolid('#d0b89b')), // ?v=32 : moellons fournis par Naya
     pierreNor: houseTex('ext-maison-pierre-naya-nor.jpg', false, 1, 1, flatNorImg),
     pierreArm: houseTex('ext-maison-pierre-naya-arm.jpg', false, 1, 1, midArmImg),
+    encadrementDiff: houseTex('ext-maison-encadrements-naya-diff.jpg', true, 1, 1, extSolid('#191b1f')), // ?v=33 : métal sombre brossé fourni par Naya
+    encadrementNor: houseTex('ext-maison-encadrements-naya-nor.jpg', false, 1, 1, flatNorImg),
+    encadrementArm: houseTex('ext-maison-encadrements-naya-arm.jpg', false, 1, 1, extSolid('#f863ff')),
+    stuccoDiff: houseTex('maison-mur-diff.jpg', true, 1, 1, extSolid('#e8e2d4')), // ?v=33 : stucco d'origine, intérieur maison
+    stuccoNor: houseTex('maison-mur-nor.jpg', false, 1, 1, flatNorImg),
+    stuccoArm: houseTex('maison-mur-arm.jpg', false, 1, 1, midArmImg),
     marbreDiff: houseTex('maison-marbre-diff.jpg', true, 1, 1, extSolid('#cfc8ba')),
     marbreNor: houseTex('maison-marbre-nor.jpg', false, 1, 1, flatNorImg),
     marbreArm: houseTex('maison-marbre-arm.jpg', false, 1, 1, midArmImg)
   };
   return extMats;
+}
+/* ?v=33 — ENCADREMENTS EXTÉRIEURS DE LA MAISON (texture métal sombre
+   brossé fournie par Naya). Un seul matériau PBR dédié, partagé par les
+   encadrements du GLB isolés dans textureHouseExterior et par les
+   encadrements procéduraux de buildHouseExterior : diff/nor/ARM de sa
+   texture, métal 1,0 (canal B de l'ARM), rugosité ~0,36..0,42 (canal
+   G), reflets d'environnement ciel conservés. Tuile physique 0,60 m
+   (UV projetées en boîte dans les deux cas). */
+var houseFrameMat = null;
+function ensureHouseFrameMat() {
+  if (houseFrameMat) return houseFrameMat;
+  var T = ensureExtTex();
+  var env = ensureSkyEnv() || ensureHouseEnv();
+  houseFrameMat = new THREE.MeshStandardMaterial({
+    name: 'EncadrementsMetalNaya',
+    map: T.encadrementDiff, normalMap: T.encadrementNor,
+    aoMap: T.encadrementArm, aoMapIntensity: 0.55,
+    roughnessMap: T.encadrementArm, metalnessMap: T.encadrementArm,
+    roughness: 1.0, metalness: 1.0,
+    envMap: env, envMapIntensity: 0.95
+  });
+  houseFrameMat.normalScale.set(0.35, 0.35);
+  return houseFrameMat;
 }
 /* Injection shader « détail extérieur » : grain réel multiplié sur
    la couleur d'origine, projeté en coordonnées monde (axe dominant
@@ -3265,7 +3452,17 @@ function ensureUV2(geo) {
    ===================================================================== */
 var TOWER_FACADE = {
   cx: 39.8, cz: 60.0, radius: 16.5, hMin: 0.5, hMax: 55.5,
-  uMin: 0.20, uMax: 0.34, vMin: 0.18, vMax: 0.29,
+  /* ?v=33 — CORRECTIF du bug vu par Naya en jeu réel sur la ?v=32
+     (« la tour a toujours son ancienne texture ») : la zone bleue
+     avait été mesurée dans Blender (v 0,18..0,29, origine en bas),
+     mais GLTFLoader livre les UV en convention glTF (origine en
+     haut, v = 1 - v_blender). Les 768 triangles de la façade ont
+     donc v 0,742..0,792 en jeu : avec les anciennes bornes, la
+     sélection runtime trouvait ZÉRO triangle. Bornes corrigées en
+     convention glTF ci-dessous, prouvées en rejouant la vraie
+     fonction sur les triangles réels de ville-grande.glb
+     (harnais-v33 : 384 Color + 384 Glass sélectionnés). */
+  uMin: 0.20, uMax: 0.34, vMin: 0.71, vMax: 0.82,
   repeatAround: 3, tileHeight: 24.0
 };
 var towerFacadeStats = null;
@@ -3603,17 +3800,36 @@ function buildHouseExterior() {
     var ds = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 6.1, 8), metalDark);
     ds.position.set(c[0], 3.05, c[1]); ds.receiveShadow = true; G.add(ds);
   });
-  /* Encadrements anthracite des fenêtres (baies mesurées sur le GLB :
-     2,04 m de large ; étage h 1,48 m, RDC nord h 0,78 m) */
+  /* Encadrements des fenêtres (baies mesurées sur le GLB : 2,04 m de
+     large ; étage h 1,48 m, RDC nord h 0,78 m). ?v=33 : même métal
+     sombre brossé de Naya que les encadrements du GLB (matériau dédié
+     partagé, tuile physique 0,60 m), au lieu de l'anthracite uni. */
   function winFrame(x, y, z, hgt) {
-    var fm = lam(0x2b2f36);
-    pbox(2.26, 0.09, 0.07, fm, x, y + hgt / 2 + 0.045, z, G);
-    pbox(2.26, 0.09, 0.07, fm, x, y - hgt / 2 - 0.045, z, G);
-    pbox(0.09, hgt + 0.18, 0.07, fm, x - 1.085, y, z, G);
-    pbox(0.09, hgt + 0.18, 0.07, fm, x + 1.085, y, z, G);
+    var fm = ensureHouseFrameMat();
+    function frameBox(w, h, d, bx, by, bz) {
+      var ms = pbox(w, h, d, fm, bx, by, bz, G);
+      ms.name = 'EncadrementFenetreMetalNaya';
+      boxProjectUVs(ms.geometry, 1 / 0.6); ensureUV2(ms.geometry);
+      return ms;
+    }
+    frameBox(2.26, 0.09, 0.07, x, y + hgt / 2 + 0.045, z);
+    frameBox(2.26, 0.09, 0.07, x, y - hgt / 2 - 0.045, z);
+    frameBox(0.09, hgt + 0.18, 0.07, x - 1.085, y, z);
+    frameBox(0.09, hgt + 0.18, 0.07, x + 1.085, y, z);
   }
   [-4.04, 0.01, 4.04].forEach(function (x) { winFrame(x, 5.06, -3.04, 1.48); winFrame(x, 2.19, -3.04, 0.78); });
   [-4.04, 0.0, 4.03].forEach(function (x) { winFrame(x, 5.06, 3.04, 1.48); });
+  /* ?v=33 : habillage métal noir autour de la nouvelle porte d'entrée
+     (1,85 m de large dans l'ouverture de 1,94 m : jours latéraux de
+     ~4,5 cm comblés, linteau sous le cadre de baie y 2,60). */
+  [-0.945, 0.991].forEach(function (x) {
+    var trim = pbox(0.09, 2.52, 0.08, ensureHouseFrameMat(), x, 1.28, 2.96, G);
+    trim.name = 'HabillagePorteEntreeMetalNaya';
+    boxProjectUVs(trim.geometry, 1 / 0.6); ensureUV2(trim.geometry);
+  });
+  var lintel = pbox(2.02, 0.09, 0.08, ensureHouseFrameMat(), 0.023, 2.565, 2.96, G);
+  lintel.name = 'HabillagePorteEntreeMetalNaya';
+  boxProjectUVs(lintel.geometry, 1 / 0.6); ensureUV2(lintel.geometry);
   /* Lanternes d'entrée chaudes + halo, et vraie lumière d'accueil */
   [-1.85, 1.85].forEach(function (x) {
     pbox(0.12, 0.3, 0.1, metalDark, x, 2.35, 3.1, G);
@@ -3791,6 +4007,8 @@ function buildStudioDeco() {
   var G = new THREE.Group();
   scene.add(G);
   var FR = STUDIO_FLOOR_RDC;
+  addInteriorBackdrop(G, SX(8.75), FR + 5, SZ(0), 60, 26, 80, 'FondInterieurHall');       // ?v=33
+  addInteriorBackdrop(G, cellX(0), FR + 5, cellZ(0), 50, 26, 50, 'FondInterieurCellule'); // ?v=33
   /* Écran vivant du poste d'émission, plaqué sur la face mesurée du
      moniteur du bureau (1,38 x 0,75 m). ?v=27 : le bureau est contre
      le mur EST de la cellule quinconce, centre local (4,38 ; -0,55) ;
@@ -5022,6 +5240,20 @@ function playerZone() {
    matériaux sont CLONÉS par mesh à l'enregistrement, pour ne jamais
    rendre transparent un mur qui partage son matériau avec un autre. */
 var fadeWalls = [];
+/* ?v=33 (défaut test réel Naya : « parfois plus de plafond, on voit la
+   map au-dessus ») — FOND OPAQUE de coque intérieure : grande boîte
+   BackSide autour de chaque intérieur déporté. Depuis l'intérieur,
+   tout rayon qui dépasse le plafond/murs fondus rencontre ce fond
+   sombre opaque, jamais la ville ni le ciel. Invisible de l'extérieur
+   (BackSide) et jamais enregistré dans le fondu caméra. */
+function addInteriorBackdrop(parent, cx, cy, cz, w, h, d, name) {
+  var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
+    new THREE.MeshBasicMaterial({ color: 0x141a22, side: THREE.BackSide, fog: false }));
+  m.position.set(cx, cy, cz);
+  m.name = name;
+  parent.add(m);
+  return m;
+}
 /* PASSE ?v=22 : registerFadeWall prend désormais l'emprise 3D COMPLÈTE
    (y0/y1 monde en plus du rectangle XZ) et un « kind » :
    'wall' (défaut), 'beam' (poutre), 'ceil-house' (dalle de toit de la
@@ -5186,11 +5418,16 @@ function updateWallFade(dt) {
        transparent pendant l'action qui l'utilise (voir plus bas) ;
        les props non enregistrés (bulles, marqueur d'objectif…)
        ne sont jamais touchés. */
+    /* ?v=33 — PLUS DE FONDU EN BLOC PAR PIÈCE (cause du défaut vu par
+       Naya : plafond à 0,12 dès l'entrée dans la maison, même caméra
+       DESSOUS regardant vers le haut -> map visible au-dessus). Un
+       plafond ne fond désormais QUE si le segment caméra ->
+       personnage le traverse réellement (occluded ci-dessous), et
+       son plancher d'opacité passe de 0,12 à 0,45 : il se lit comme
+       un vrai plafond fantôme, le personnage reste visible dessous,
+       et le fond opaque de coque (addInteriorBackdrop) interdit de
+       voir la ville/le ciel à travers. Caméra maison inchangée. */
     e.forceHide = false;
-    if (indoor) {
-      if (e.kind === 'ceil-house') e.forceHide = S.isInside === 'maison';
-      else if (e.kind === 'ceil-mid') e.forceHide = (e.z0 > 150) ? zone === 'studio' : zone === 'hall';   // ?v=27 : plafond cellule vs plafond hall
-    }
     /* PASSE ?v=23 (point 4, retour réel de Naya : « plafond
        transparent ≠ ciel visible ») — les plafonds/dalles ne sont
        PLUS JAMAIS rendus invisibles : là où la ?v=22 les masquait
@@ -5215,9 +5452,9 @@ function updateWallFade(dt) {
        l'objet même qu'il utilise. */
     var furnExempt = e.kind === 'furn' && ((e.act === 'lit' && S.lying) || (e.act === 'canape' && S.sitting === 'canape') || (e.act === 'bureau-maison' && S.deskSit) || (e.act && S.poseAction === e.act));
     var occluded = indoor && (segHitsBox(cx, cy, cz, px, pyChest, pz, e) || segHitsBox(cx, cy, cz, px, pyHead, pz, e));
-    if (e.forceHide) e.target = 0.12;
+    if (e.forceHide) e.target = 0.45;
     else if (furnExempt) e.target = 1;
-    else if (occluded) e.target = isCeil ? 0.12 : 0;
+    else if (occluded) e.target = isCeil ? 0.45 : 0;   // ?v=33 : plancher plafond 0,45 (était 0,12)
     else e.target = 1;
     if (e.cur !== e.target) {
       e.cur += (e.target - e.cur) * k;
