@@ -753,7 +753,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '45';
+var ASSET_VERSION = '46';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -777,7 +777,8 @@ var FILES = [
   { key: 'sportcar2', label: 'Sportive',           path: 'vehicules/sportcar2.glb',   size: 270948 },
   { key: 'jeep2',     label: 'Jeep',               path: 'vehicules/jeep2.glb',       size: 323056 },
   { key: 'microbus4', label: 'Microbus',           path: 'vehicules/microbus4.glb',   size: 281152 },
-  { key: 'population', label: 'Population de la ville', path: 'population-v44b.glb', size: 2795596 } // ?v=44b : PNJ réalistes Grab3D CC0 + bancs
+  { key: 'population', label: 'Population de la ville', path: 'population-v44b.glb', size: 2795596 }, // ?v=44b : PNJ réalistes Grab3D CC0 + bancs
+  { key: 'portes-bois', label: 'Portes en bois', path: 'portes-bois.glb', size: 248512 } // ?v=46 : Wooden Interior Door Mint.gg CC0 0 $, toutes les portes sauf l'entrée maison
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
 var loaded = {};   // key -> { status, gltf, loadedBytes }
@@ -2178,6 +2179,122 @@ function registerShellFurniture(root, spaceFn, exemptFn) {
     o.matrixAutoUpdate = false;
   });
 }
+
+/* =====================================================================
+   PASSE ?v=46 — TOUTES LES PORTES EN BOIS (demande de Naya), SAUF la
+   porte d'entrée de la maison (noire ?v=33, inchangée, battants
+   vitrés coulissants de la coque maison compris : c'est la même
+   entrée, vue de l'intérieur).
+   Modèle unique cohérent : « Wooden Interior Door » Mint.gg, CC0 1.0,
+   0 $ vérifié sur la page détail
+   (https://mint.gg/free-3d-models/wooden-interior-door) : porte bois
+   clair 2 panneaux, cadre blanc, poignée argentée des deux côtés,
+   charnières ; 0,897 x 1,887 m d'origine, décimée 19 164 -> 6 707
+   triangles, textures 1024, origine au sol centrée, face +Z.
+   Clones mis à l'échelle de chaque ouverture existante ; mécanique
+   inchangée (coulissantes tour, fondus quinconce, déclencheurs,
+   collisions, orientations de sortie, écriteaux).
+   Portes remplacées : chambre + salle de bain (paires ouvertes
+   plaquées contre la cloison, passage 1,6 m libre), porte STUDIO du
+   hall + porte de la cellule (fermées, fondu au contact), battants
+   coulissants de l'entrée de la tour (sas vitré structurel conservé,
+   seuls les battants deviennent bois), double porte du Local
+   MadRidaz côté façade ET côté showroom (porte bois double centrée +
+   panneaux bois latéraux/imposte pour remplir la baie vitrée
+   3,6 m). Portes terrasse/latérales de la maison en ville : cadres
+   retexturés bois dans textureHouseExterior (vitres conservées).
+   Non concernés : portail coulissant voiture (portail, pas porte),
+   portes peintes dans les textures des bâtiments du pack ville
+   (aucun mesh de porte individuel), ascenseur supprimé ?v=27.
+   Les anciennes portes procédurales/vitrées sont nommées
+   « AnciennePorte* » et masquées ici ; si un GLB arrive après,
+   son applyAsset masque aussi (drapeau portesBoisReady). */
+var portesBoisReady = false;
+function hideOldDoors() {
+  if (!scene) return;
+  scene.traverse(function (o) {
+    if (/^AnciennePorte/.test(o.name || '')) o.visible = false;
+    if (o.name === 'Porte_Entree_Gauche' || o.name === 'Porte_Entree_Droite') o.visible = false;
+    if (/^MadRidazFacade_(PorteG|PorteD|PoigneeG|PoigneeD)$/.test(o.name || '')) o.visible = false;
+  });
+}
+function buildWoodDoors(gltf) {
+  if (!scene || portesBoisReady) return;
+  portesBoisReady = true;
+  var tpl = gltf.scene;
+  var env = ensureHouseEnv();
+  tpl.traverse(function (o) {
+    if (o.isMesh) {
+      o.castShadow = true; o.receiveShadow = true;
+      if (o.material && env) { o.material.envMap = env; o.material.envMapIntensity = 0.35; }
+    }
+  });
+  var G = new THREE.Group(); G.name = 'PortesBoisV46'; scene.add(G);
+  /* Clone à l'ouverture : largeur/hauteur cibles, face +Z pivotée ry,
+     base au sol yBase, centre (cx, cz) monde. */
+  function door(cx, yBase, cz, ry, w, h, name) {
+    var c = tpl.clone(true);
+    c.name = name;
+    c.scale.set(w / 0.897, h / 1.887, Math.min(w / 0.897, h / 1.887));
+    c.rotation.y = ry;
+    c.position.set(cx, yBase, cz);
+    G.add(c);
+    return c;
+  }
+  /* Panneau bois de remplissage (baies MadRidaz) : texture bois
+     extérieure existante, jamais de couleur plate. */
+  var boisMat = new THREE.MeshStandardMaterial({
+    map: houseTex('ext-bois-diff.jpg', true, 1, 1, function () {
+      var cv = document.createElement('canvas'); cv.width = cv.height = 64;
+      var c2 = cv.getContext('2d'); c2.fillStyle = '#9a6b3f'; c2.fillRect(0, 0, 64, 64); return cv;
+    }),
+    normalMap: houseTex('ext-bois-nor.jpg', false, 1, 1, flatNorImg),
+    roughness: 0.8, metalness: 0.0, envMap: env, envMapIntensity: 0.3
+  });
+  function panel(w, h, d, x, y, z, name) {
+    var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), boisMat);
+    m.position.set(x, y, z); m.name = name;
+    m.castShadow = true; m.receiveShadow = true; G.add(m); return m;
+  }
+  /* 1) Maison, chambre + salle de bain : paires OUVERTES plaquées
+     contre la face ouest de la cloison P3 (x local 4,80), de chaque
+     côté des seuils z[-5,8;-4,2] et z[3,4;5,0] ; passage libre. */
+  [[-6.20, 'BainNord'], [-3.80, 'BainSud'], [3.00, 'ChambreNord'], [5.40, 'ChambreSud']].forEach(function (d) {
+    door(HX(4.80), HOUSE_FLOOR_RDC, HZ(d[0]), -Math.PI / 2, 0.78, 2.28, 'PorteBoisMaison' + d[1]);
+  });
+  /* 2) Porte STUDIO (hall, face est vers le hall) + porte cellule
+     (face ouest vers la cellule), fermées, fondu quinconce inchangé.
+     Emprise de fondu caméra équivalente aux anciens panneaux. */
+  var dStudio = door(SX(3.72), STUDIO_FLOOR_RDC, SZ(STUDIO_DOOR.z), Math.PI / 2, 1.24, 2.60, 'PorteBoisStudio');
+  registerFadeWall(dStudio, SX(3.60), SZ(STUDIO_DOOR.z - 0.67), SX(3.84), SZ(STUDIO_DOOR.z + 0.67),
+    'studio', STUDIO_FLOOR_RDC, STUDIO_FLOOR_RDC + 2.72, 'wall');
+  var dCell = door(cellX(4.80), STUDIO_FLOOR_RDC, cellZ(1.85), -Math.PI / 2, 1.24, 2.60, 'PorteBoisCellule');
+  registerFadeWall(dCell, cellX(4.68), cellZ(1.18), cellX(4.92), cellZ(2.52),
+    'studio', STUDIO_FLOOR_RDC, STUDIO_FLOOR_RDC + 2.72, 'wall');
+  /* 3) Entrée de la tour : battants coulissants bois dans le sas
+     vitré conservé, même course/rayon que les anciens battants. */
+  var leafG = door(SX(13.98), STUDIO_FLOOR_RDC, SZ(0.525), Math.PI / 2, 1.03, 2.60, 'PorteBoisTourGauche');
+  var leafD = door(SX(13.98), STUDIO_FLOOR_RDC, SZ(-0.525), Math.PI / 2, 1.03, 2.60, 'PorteBoisTourDroite');
+  slidingDoors.push({ node: leafG, axis: 'z', closed: leafG.position.z, open: leafG.position.z + 1.05, cx: SX(14.1), cz: SZ(0), radius: 2.6, t: 0 });
+  slidingDoors.push({ node: leafD, axis: 'z', closed: leafD.position.z, open: leafD.position.z - 1.05, cx: SX(14.1), cz: SZ(0), radius: 2.6, t: 0 });
+  /* 4) Local MadRidaz, façade ville (face ouest, boulevard) : double
+     porte bois centrée 1,90 x 2,30 + panneaux bois latéraux et
+     imposte pour remplir la baie 3,6 x 3,4 ; cadre chrome et
+     imposte vitrée du GLB conservés au-dessus. */
+  door(96.38, 0, -72.475, -Math.PI / 2, 0.95, 2.30, 'PorteBoisMadRidazFacadeG');
+  door(96.38, 0, -71.525, -Math.PI / 2, 0.95, 2.30, 'PorteBoisMadRidazFacadeD');
+  panel(0.08, 3.40, 0.85, 96.40, 1.70, -73.375, 'PanneauBoisMadRidazFacadeG');
+  panel(0.08, 3.40, 0.85, 96.40, 1.70, -70.625, 'PanneauBoisMadRidazFacadeD');
+  panel(0.08, 1.10, 1.90, 96.40, 2.85, -72, 'ImposteBoisMadRidazFacade');
+  /* 5) Local MadRidaz, showroom (face nord, vers les lowriders) :
+     même composition dans la baie sud 3,6 x 3,2, SORTIE inchangée. */
+  door(mX(-0.475), MADRIDAZ_FLOOR, mZ(9.15), Math.PI, 0.95, 2.30, 'PorteBoisMadRidazShowroomG');
+  door(mX(0.475), MADRIDAZ_FLOOR, mZ(9.15), Math.PI, 0.95, 2.30, 'PorteBoisMadRidazShowroomD');
+  panel(0.85, 3.20, 0.08, mX(-1.375), MADRIDAZ_FLOOR + 1.60, mZ(9.15), 'PanneauBoisMadRidazShowroomG');
+  panel(0.85, 3.20, 0.08, mX(1.375), MADRIDAZ_FLOOR + 1.60, mZ(9.15), 'PanneauBoisMadRidazShowroomD');
+  panel(1.90, 0.90, 0.08, mX(0), MADRIDAZ_FLOOR + 2.75, mZ(9.15), 'ImposteBoisMadRidazShowroom');
+  hideOldDoors();
+}
 var citySceneRef = null, vegetationReady = false;
 function applyAsset(key, gltf) {
   if (!scene) return;
@@ -2313,14 +2430,9 @@ function applyAsset(key, gltf) {
       lg.position.y += (STUDIO_FLOOR_RDC + 2.62) - c1.y;
       lg.position.z += cellZ(-0.55) - c1.z;
     })();
-    // Portes coulissantes automatiques : uniquement l'entrée du hall.
-    function sDoor(name, axis, delta, cx, cz, radius) {
-      var nd = studioNodes[name];
-      if (!nd) return;
-      slidingDoors.push({ node: nd, axis: axis, closed: nd.position[axis], open: nd.position[axis] + delta, cx: cx, cz: cz, radius: radius, t: 0 });
-    }
-    sDoor('Porte_Entree_Gauche', 'z', 1.05, SX(14.1), SZ(0), 2.6);
-    sDoor('Porte_Entree_Droite', 'z', -1.05, SX(14.1), SZ(0), 2.6);
+    // ?v=46 : battants d'entrée tour remplacés par les portes bois
+    // coulissantes de buildWoodDoors (même course) ; anciens masqués.
+    if (portesBoisReady) hideOldDoors();
     // Plafond du hall (dalle Sol_Palier) : fondu caméra, plancher 0,12.
     ceilings = [
       { node: studioNodes['Sol_Palier'], x0: SX(3.35), x1: SX(14.15), z0: SZ(-18.15), z1: SZ(18.15) }
@@ -2600,6 +2712,7 @@ function applyAsset(key, gltf) {
       o.material = o.name.indexOf('NeonAngle') >= 0 ? lisereV : lisereH;
     });
     scene.add(sc);
+    if (portesBoisReady) hideOldDoors();   // ?v=46 : portes vitrées façade -> bois
     var envF = ensureSkyEnv();
     sc.traverse(function (o) {
       if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.matrixAutoUpdate = false; }
@@ -2640,6 +2753,8 @@ function applyAsset(key, gltf) {
       }
     });
     registerShellFurniture(sc, function () { return 'madridaz'; }, null);
+  } else if (key === 'portes-bois') {
+    buildWoodDoors(gltf);   // ?v=46 : toutes les portes en bois sauf l'entrée maison
   } else if (key === 'population') {
     buildPopulation(gltf);   // ?v=44 : 90 PNJ (piétons, téléphone, assis, discussion)
   } else if (key === 'vegetation') {
@@ -3442,8 +3557,13 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
      (Plaqué à x = 4,85 : la face ouest de P3 est à 4,88.) */
   var doorLeafMat = lam(0x3a3f46);
   function doorLeaf(zc, handleZ) {
-    pbox(0.05, 2.28, 1.56, doorLeafMat, 4.85, 1.14, zc, G);
-    pbox(0.04, 0.04, 0.20, trimGold, 4.81, 1.05, handleZ, G);
+    // ?v=46 : anciens battants ardoise, masqués quand les portes bois
+    // sont là (buildWoodDoors) ; repli propre si le GLB échoue.
+    var lf = pbox(0.05, 2.28, 1.56, doorLeafMat, 4.85, 1.14, zc, G);
+    lf.name = 'AnciennePorteMaison';
+    var hd = pbox(0.04, 0.04, 0.20, trimGold, 4.81, 1.05, handleZ, G);
+    hd.name = 'AnciennePorteMaisonPoignee';
+    if (portesBoisReady) { lf.visible = false; hd.visible = false; }
   }
   doorLeaf(-6.62, -5.98);   // porte de la SALLE DE BAIN (seuil z[-5,8 ; -4,2], battant au nord du seuil)
   doorLeaf(5.82, 5.18);     // porte de la CHAMBRE (seuil z[3,4 ; 5,0], battant au sud du seuil)
@@ -3986,6 +4106,10 @@ function textureHouseExterior(sc) {
      toit, verre, intérieur et portail : inchangés. */
   var T = ensureExtTex();
   var frameMat = ensureHouseFrameMat();
+  var woodDoorFrameMat = new THREE.MeshStandardMaterial({
+    name: 'PorteBoisCadreV46', map: T.boisDiff, normalMap: T.boisNor,
+    normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.8, metalness: 0.0
+  });
   var stats = { windowMeshes: 0, windowTriangles: 0, doorMeshes: 0, doorTriangles: 0,
                 sideDoorFrameMeshes: 0, sideDoorFrameTriangles: 0, gateExcludedMeshes: 0 };
   function triCount(o) {
@@ -4006,10 +4130,14 @@ function textureHouseExterior(sc) {
       var isWindowFrame = nm === 'FrameWarm';
       var isDoorFrame = nm === 'DoorBlue' && isExteriorDoorNode(nodeName);
       var isSideDoorFrame = nodeName === 'Door_1frame' || nodeName === 'Door_2frame';
+      // ?v=46 : portes terrasse/latérales en bois (cadres retexturés
+      // bois, vitres conservées) ; baie d'entrée maison exclue.
+      var isWoodDoor = (isDoorFrame && !/^Door_glasswall/.test(nodeName) && nodeName !== 'Ground_floor_glasswall') || isSideDoorFrame;
       if (nm === 'DoorBlue' && nodeName === 'Gate1') stats.gateExcludedMeshes++;
       if (isWindowFrame || isDoorFrame || isSideDoorFrame) {
         boxProjectUVs(o.geometry, 1 / 0.6); ensureUV2(o.geometry);
-        if (Array.isArray(o.material)) o.material[mi] = frameMat; else o.material = frameMat;
+        var useMat = isWoodDoor ? woodDoorFrameMat : frameMat;
+        if (Array.isArray(o.material)) o.material[mi] = useMat; else o.material = useMat;
         var tris = triCount(o);
         if (isWindowFrame) { stats.windowMeshes++; stats.windowTriangles += tris; }
         else if (isSideDoorFrame) { stats.sideDoorFrameMeshes++; stats.sideDoorFrameTriangles += tris; }
@@ -5286,11 +5414,16 @@ function buildTowerGroundFloor() {
   hallBox(tm.hallBrick, 0.10, 2.68, 1.24, 3.70, 1.36, 16.72, 'wall', 1.4);
   /* Porte STUDIO fermée (fondu quinconce au contact) : panneau rouge,
      cadre doré, poignée — rien devant, des deux côtés. */
-  hallBox(gold, 0.10, 2.72, 1.34, 3.70, 1.38, STUDIO_DOOR.z, 'wall');
-  hallBox(red, 0.12, 2.60, 1.20, 3.72, 1.32, STUDIO_DOOR.z, 'wall');
-  hallBox(black, 0.05, 0.72, 0.28, 3.80, 1.72, STUDIO_DOOR.z);
+  // ?v=46 : ancien panneau rouge nommé, masqué par la porte bois.
+  var oldStudioDoor = [
+    hallBox(gold, 0.10, 2.72, 1.34, 3.70, 1.38, STUDIO_DOOR.z, 'wall'),
+    hallBox(red, 0.12, 2.60, 1.20, 3.72, 1.32, STUDIO_DOOR.z, 'wall'),
+    hallBox(black, 0.05, 0.72, 0.28, 3.80, 1.72, STUDIO_DOOR.z)
+  ];
   var handle = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), gold);
   handle.position.set(SX(3.84), FR + 1.05, SZ(STUDIO_DOOR.z + 0.44)); G.add(handle);
+  oldStudioDoor.push(handle);
+  oldStudioDoor.forEach(function (m, i) { m.name = 'AnciennePorteStudio' + i; if (portesBoisReady) m.visible = false; });
 
   /* PASSE ?v=29 — PARQUET SUR 100 % DU SOL DU HALL (photo de Naya :
      grande zone bleu clair au milieu = le ciel vu à travers le TROU
@@ -5343,10 +5476,14 @@ function buildTowerGroundFloor() {
      (2 vrais plafonniers globes du GLB tour — point à valider). */
   /* Porte de la cellule (mur est, sud) : panneau rouge + cadre doré,
      SORTIE au-dessus (buildStudioDeco), rien devant. */
-  cellBox(gold, 0.10, 2.72, 1.34, 4.84, 1.38, 1.85, 'wall');
-  cellBox(red, 0.12, 2.60, 1.20, 4.82, 1.32, 1.85, 'wall');
+  var oldCellDoor = [
+    cellBox(gold, 0.10, 2.72, 1.34, 4.84, 1.38, 1.85, 'wall'),
+    cellBox(red, 0.12, 2.60, 1.20, 4.82, 1.32, 1.85, 'wall')
+  ];
   var handle2 = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), gold);
   handle2.position.set(cellX(4.72), FR + 1.05, cellZ(1.41)); G.add(handle2);
+  oldCellDoor.push(handle2);
+  oldCellDoor.forEach(function (m, i) { m.name = 'AnciennePorteCellule' + i; if (portesBoisReady) m.visible = false; });
   /* Canapé 2 places, table basse et plantes de la cellule :
      vrais modèles 3D gratuits (mobilier-tour.glb, ?v=29), disque
      d'or au-dessus du canapé (GLB studio déplacé). Tapis seul ici. */
@@ -5693,12 +5830,16 @@ function buildMadRidazShowroom() {
     [-4.4, 0, 4.4].forEach(function (dx) { mbox(0.12, 2.3, 0.12, anth, cx + dx, 2.05, 9.15); });
   });
   mbox(3.6, 1.2, 0.3, wallBlue(3.6, 1.2), 0, 3.8, 9.15, 'wall');                   // linteau porte
-  [-0.9, 0.9].forEach(function (cx) {                                       // battants vitrés (le seuil fondu prend le relais)
-    mbox(1.76, 3.2, 0.06, glass, cx, 1.6, 9.15);
+  [-0.9, 0.9].forEach(function (cx, i) {                                    // ?v=46 : anciens battants vitrés nommés, masqués par la double porte bois
+    var gl = mbox(1.76, 3.2, 0.06, glass, cx, 1.6, 9.15);
+    gl.name = 'AnciennePorteMadRidazVitre' + i;
+    if (portesBoisReady) gl.visible = false;
     mbox(1.8, 0.1, 0.1, anth, cx, 3.16, 9.15);
     mbox(1.8, 0.1, 0.1, anth, cx, 0.05, 9.15);
   });
-  mbox(0.08, 0.7, 0.08, anth, -0.12, 1.05, 9.05); mbox(0.08, 0.7, 0.08, anth, 0.12, 1.05, 9.05);   // poignées
+  var mh1 = mbox(0.08, 0.7, 0.08, anth, -0.12, 1.05, 9.05); mh1.name = 'AnciennePorteMadRidazPoigneeG';
+  var mh2 = mbox(0.08, 0.7, 0.08, anth, 0.12, 1.05, 9.05); mh2.name = 'AnciennePorteMadRidazPoigneeD';
+  if (portesBoisReady) { mh1.visible = false; mh2.visible = false; }
   /* Bandeau du fond nord + cimaise : même texture bleue teintée
      bleu profond (?v=39, remplace l'accent rouge) + plinthes. */
   mbox(30, 1.0, 0.06, wallBlue(30, 1.0, 0x7d94b8), 0, 3.85, -8.97);
