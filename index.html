@@ -255,7 +255,7 @@
            fond bleu nuit. L'écran titre n'apparaît qu'après la fin de la
            vidéo ou son passage manuel (bouton, clic, Échap/Entrée). -->
       <div id="screen-intro">
-        <video id="intro-video" src="intro.mp4?v=39" autoplay muted playsinline preload="auto"></video>
+        <video id="intro-video" src="intro.mp4?v=40" autoplay muted playsinline preload="auto"></video>
         <button class="intro-btn" id="btn-intro-sound">🔊 Son</button>
         <button class="intro-btn" id="btn-intro-skip">Passer l'intro ▸</button>
       </div>
@@ -736,7 +736,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '39';
+var ASSET_VERSION = '40';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -2505,6 +2505,21 @@ function applyAsset(key, gltf) {
     if (key === 'madridaz-mobilier') {
       var gen = sc.getObjectByName('MadRidazMobilier_Distributeur');
       if (gen) gen.visible = false;
+      /* ?v=40 — tapis d'attente : velours rouge de Naya sur les
+         matériaux carpet / carpetDarker du GLB (teinte plus sombre
+         conservée pour le panneau central, effet bordure). */
+      var velSolid = function () { var cv = document.createElement('canvas'); cv.width = cv.height = 64; var c = cv.getContext('2d'); c.fillStyle = '#6e0f1c'; c.fillRect(0, 0, 64, 64); return cv; };
+      sc.traverse(function (o) {
+        if (!o.isMesh || !o.material) return;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
+          if (mt.name !== 'carpet' && mt.name !== 'carpetDarker') return;
+          mt.map = houseTex('madridaz-tapis-velours-naya-diff.jpg', true, 2, 1.2, velSolid);
+          mt.normalMap = houseTex('madridaz-tapis-velours-naya-nor.jpg', false, 2, 1.2, flatNorImg);
+          mt.roughnessMap = houseTex('madridaz-tapis-velours-naya-arm.jpg', false, 2, 1.2, midArmImg);
+          mt.color.setHex(mt.name === 'carpetDarker' ? 0xb0b0b0 : 0xffffff);
+          mt.roughness = 1.0; mt.metalness = 0.0; mt.needsUpdate = true;
+        });
+      });
     }
     sc.position.set(SHELL_MADRIDAZ_POS.x, MADRIDAZ_FLOOR, SHELL_MADRIDAZ_POS.z);
     scene.add(sc);
@@ -5463,6 +5478,8 @@ function playClipOnce(name, thenName) {
    quinconce 30 x 18 m sous la ville (z = 600) : sol marbre blanc
    veiné de Naya (?v=38, dalles 1,20 m, fini brillant),
    murs bleu grunge de Naya (?v=39, remplace rouge/anthracite),
+   tapis velours rouge profond de Naya (?v=40, couloir central +
+   tapis d'attente du GLB mobilier),
    vitrine sud,
    néons au plafond, enseigne alpha de Naya au fond, SORTIE au-dessus
    de la porte, fond opaque anti-map (?v=33), plafond en fondu
@@ -5495,11 +5512,15 @@ function buildMadRidazShowroom() {
   floorGeo.setAttribute('uv2', floorGeo.attributes.uv);
   var floor = new THREE.Mesh(floorGeo, floorMat);
   floor.position.set(0, -0.06, 0); floor.receiveShadow = true; G.add(floor);
-  /* Tapis rouge du couloir central (de la porte vers la vedette). */
+  /* ?v=40 — tapis velours rouge profond de Naya, couloir central
+     (de la porte vers la vedette) : tuile 1,80 x 1,80 m sur
+     3,6 x 15,5 m, fini velours mat (rugosité 0,94-1,00 via ARM). */
   var carpetMat = new THREE.MeshStandardMaterial({
-    map: houseTex('tour-mur-diff.jpg', true, 2, 8, solid('#7e1a22')),
-    normalMap: houseTex('tour-mur-nor.jpg', false, 2, 8, flatNorImg),
-    color: 0x9e2430, roughness: 0.95, metalness: 0.0, envMap: env, envMapIntensity: 0.25
+    map: houseTex('madridaz-tapis-velours-naya-diff.jpg', true, 2, 8.61, solid('#6e0f1c')),
+    normalMap: houseTex('madridaz-tapis-velours-naya-nor.jpg', false, 2, 8.61, flatNorImg),
+    aoMap: houseTex('madridaz-tapis-velours-naya-arm.jpg', false, 2, 8.61, midArmImg),
+    roughnessMap: houseTex('madridaz-tapis-velours-naya-arm.jpg', false, 2, 8.61, midArmImg),
+    color: 0xffffff, roughness: 1.0, metalness: 0.0, envMap: env, envMapIntensity: 0.15
   });
   var carpetGeo = new THREE.PlaneGeometry(3.6, 15.5);
   carpetGeo.setAttribute('uv2', carpetGeo.attributes.uv);
