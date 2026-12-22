@@ -255,7 +255,7 @@
            fond bleu nuit. L'écran titre n'apparaît qu'après la fin de la
            vidéo ou son passage manuel (bouton, clic, Échap/Entrée). -->
       <div id="screen-intro">
-        <video id="intro-video" src="intro.mp4?v=40" autoplay muted playsinline preload="auto"></video>
+        <video id="intro-video" src="intro.mp4?v=41" autoplay muted playsinline preload="auto"></video>
         <button class="intro-btn" id="btn-intro-sound">🔊 Son</button>
         <button class="intro-btn" id="btn-intro-skip">Passer l'intro ▸</button>
       </div>
@@ -736,7 +736,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '40';
+var ASSET_VERSION = '41';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -2527,7 +2527,7 @@ function applyAsset(key, gltf) {
     sc.traverse(function (o) {
       if (o.isMesh && o.material && envL) {
         o.material.envMap = envL;
-        o.material.envMapIntensity = key === 'madridaz-lowriders' ? 0.75 : 0.4;
+        o.material.envMapIntensity = key === 'madridaz-lowriders' ? 0.9 : 0.4; // ?v=41 : reflets carrosseries sous la grille LED
       }
     });
     registerShellFurniture(sc, function () { return 'madridaz'; }, null);
@@ -5481,7 +5481,9 @@ function playClipOnce(name, thenName) {
    tapis velours rouge profond de Naya (?v=40, couloir central +
    tapis d'attente du GLB mobilier),
    vitrine sud,
-   néons au plafond, enseigne alpha de Naya au fond, SORTIE au-dessus
+   plafond gris anthracite + grille de tubes LED hexagonaux blanc
+   froid façon detailing auto (?v=41, remplace les néons),
+   enseigne alpha de Naya au fond, SORTIE au-dessus
    de la porte, fond opaque anti-map (?v=33), plafond en fondu
    seulement si le segment caméra le traverse (même système que la
    maison, caméra intouchée). Lowriders + mobilier = GLB placés en
@@ -5506,7 +5508,7 @@ function buildMadRidazShowroom() {
     normalMap: houseTex('madridaz-sol-marbre-naya-nor.jpg', false, 25, 15, flatNorImg),
     aoMap: houseTex('madridaz-sol-marbre-naya-arm.jpg', false, 25, 15, midArmImg),
     roughnessMap: houseTex('madridaz-sol-marbre-naya-arm.jpg', false, 25, 15, midArmImg),
-    color: 0xffffff, roughness: 1.0, metalness: 0.0, envMap: env, envMapIntensity: 1.0
+    color: 0xffffff, roughness: 1.0, metalness: 0.0, envMap: env, envMapIntensity: 1.15
   });
   var floorGeo = new THREE.BoxGeometry(30, 0.12, 18);
   floorGeo.setAttribute('uv2', floorGeo.attributes.uv);
@@ -5577,14 +5579,71 @@ function buildMadRidazShowroom() {
   mbox(30, 1.0, 0.06, wallBlue(30, 1.0, 0x7d94b8), 0, 3.85, -8.97);
   mbox(30, 0.08, 0.05, wallBlue(30, 0.08, 0x7d94b8), 0, 1.05, -8.97); mbox(0.05, 0.08, 18, wallBlue(18, 0.08, 0x7d94b8), -14.97, 1.05, 0); mbox(0.05, 0.08, 18, wallBlue(18, 0.08, 0x7d94b8), 14.97, 1.05, 0);
   mbox(30, 0.14, 0.06, anth, 0, 0.07, -8.97); mbox(0.06, 0.14, 18, anth, -14.97, 0.07, 0); mbox(0.06, 0.14, 18, anth, 14.97, 0.07, 0);
-  /* Plafond (fondu seulement si traversé) + néons. */
-  mbox(30.6, 0.16, 18.6, tm.wallCream, 0, 4.48, 0, 'ceil-mid');
-  var neonW = new THREE.MeshBasicMaterial({ color: 0xfff3d6 });
-  var neonR = new THREE.MeshBasicMaterial({ color: 0xff3b30 });
-  [-6, -2, 2, 6].forEach(function (z, i) {
-    var strip = new THREE.Mesh(new THREE.BoxGeometry(24, 0.05, 0.18), i % 2 ? neonR : neonW);
-    strip.position.set(0, 4.36, z); G.add(strip);
+  /* ?v=41 — plafond gris anthracite (texture plâtre PBR de la tour
+     teintée anthracite, tuile ~3 m, pas de couleur plate) + grille
+     de tubes LED hexagonaux blanc froid façon detailing auto
+     (références de Naya), qui remplace les anciens néons (dont les
+     2 rouges). Plafond et grille en fondu seulement si le segment
+     caméra les traverse (même système que la maison). */
+  var ceilMat = new THREE.MeshStandardMaterial({
+    map: houseTex('tour-mur-diff.jpg', true, 10.2, 6.2, solid('#3a3d44')),
+    normalMap: houseTex('tour-mur-nor.jpg', false, 10.2, 6.2, flatNorImg),
+    aoMap: houseTex('tour-mur-arm.jpg', false, 10.2, 6.2, midArmImg),
+    roughnessMap: houseTex('tour-mur-arm.jpg', false, 10.2, 6.2, midArmImg),
+    color: 0x363a42, roughness: 1.0, metalness: 0.0, envMap: env, envMapIntensity: 0.25
   });
+  var ceilGeo = new THREE.BoxGeometry(30.6, 0.16, 18.6);
+  ceilGeo.setAttribute('uv2', ceilGeo.attributes.uv);
+  var ceilMesh = new THREE.Mesh(ceilGeo, ceilMat);
+  ceilMesh.position.set(0, 4.48, 0); ceilMesh.receiveShadow = true; G.add(ceilMesh);
+  registerFadeWall(ceilMesh, mX(-15.3), mZ(-9.3), mX(15.3), mZ(9.3),
+    'madridaz', MADRIDAZ_FLOOR + 4.40, MADRIDAZ_FLOOR + 4.56, 'ceil-mid');
+  /* Nid d'abeille : hexagones pointe aux côtés (R = 1,45 m, soit
+     2,90 m de large), colonnes décalées d'une demi-hauteur, arêtes
+     partagées dédupliquées, cadre rectangulaire de finition. Tubes
+     en InstancedMesh (1 draw call + 1 pour le halo), émissif blanc
+     froid, suspendus juste sous le plafond (y = 4,37 m). */
+  var ledSegs = {}, ledList = [];
+  function ledSeg(x0, z0, x1, z1) {
+    var a = x0.toFixed(2) + ',' + z0.toFixed(2), b = x1.toFixed(2) + ',' + z1.toFixed(2);
+    var k = a < b ? a + '|' + b : b + '|' + a;
+    if (ledSegs[k]) return;
+    ledSegs[k] = 1; ledList.push([x0, z0, x1, z1]);
+  }
+  var HR = 1.45, HDX = 1.5 * HR, HDZ = Math.sqrt(3) * HR;
+  for (var col = 0; col < 13; col++) {
+    var cx = -13.05 + col * HDX;
+    var z0 = -6.28 + (col % 2) * HDZ / 2;
+    for (var cz = z0; cz <= 6.29; cz += HDZ) {
+      for (var v = 0; v < 6; v++) {
+        var a0 = v * Math.PI / 3, a1 = (v + 1) * Math.PI / 3;
+        ledSeg(cx + HR * Math.cos(a0), cz + HR * Math.sin(a0),
+               cx + HR * Math.cos(a1), cz + HR * Math.sin(a1));
+      }
+    }
+  }
+  ledSeg(-14.5, -7.9, 14.5, -7.9); ledSeg(-14.5, 7.9, 14.5, 7.9);
+  ledSeg(-14.5, -7.9, -14.5, 7.9); ledSeg(14.5, -7.9, 14.5, 7.9);
+  function ledMesh(width, mat, name) {
+    var im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.05, 1), mat, ledList.length);
+    var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    var pos = new THREE.Vector3(), scl = new THREE.Vector3();
+    ledList.forEach(function (sg, i) {
+      var dx = sg[2] - sg[0], dz = sg[3] - sg[1];
+      var len = Math.sqrt(dx * dx + dz * dz);
+      e.set(0, -Math.atan2(dz, dx), 0); q.setFromEuler(e);
+      pos.set((sg[0] + sg[2]) / 2, 4.37, (sg[1] + sg[3]) / 2);
+      scl.set(len + width * 0.6, 1, width);
+      m4.compose(pos, q, scl); im.setMatrixAt(i, m4);
+    });
+    im.instanceMatrix.needsUpdate = true;
+    im.name = name; G.add(im);
+    registerFadeWall(im, mX(-14.6), mZ(-8.0), mX(14.6), mZ(8.0),
+      'madridaz', MADRIDAZ_FLOOR + 4.30, MADRIDAZ_FLOOR + 4.44, 'ceil-mid');
+    return im;
+  }
+  ledMesh(0.24, new THREE.MeshBasicMaterial({ color: 0xdceaff, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false }), 'MadRidazPlafondLEDHalo');
+  ledMesh(0.07, new THREE.MeshBasicMaterial({ color: 0xf4f8ff }), 'MadRidazPlafondLED');
   /* Enseigne alpha de Naya au fond nord, au-dessus de la vedette. */
   var signMat = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.05, side: THREE.DoubleSide });
   var enseigne = new THREE.Mesh(new THREE.PlaneGeometry(7.0, 3.35), signMat);
@@ -8753,8 +8812,8 @@ function initScene() {
   /* Éclairage propre aux coques intérieures SOUS la ville : chaque coque a ses
      lumières chaudes pour des pièces bien lisibles (le ciel de la scène
      reste visible par les fenêtres). */
-  function shellLight(x, y, z, intensity, dist, decay) {
-    var pl = new THREE.PointLight(0xffe2b0, intensity, dist, decay === undefined ? 1.6 : decay);
+  function shellLight(x, y, z, intensity, dist, decay, color) {
+    var pl = new THREE.PointLight(color === undefined ? 0xffe2b0 : color, intensity, dist, decay === undefined ? 1.6 : decay);
     pl.position.set(x, y, z);
     scene.add(pl);
   }
@@ -8783,10 +8842,12 @@ function initScene() {
   shellLight(SX(8.75), STUDIO_FLOOR_RDC + 3.1, SZ(-11), 0.48, 18);    // nord du hall (porte STUDIO)
   shellLight(cellX(0), STUDIO_FLOOR_RDC + 2.9, cellZ(-0.55), 0.66, 16); // cellule studio
   shellLight(cellX(-3.6), STUDIO_FLOOR_RDC + 2.1, cellZ(-0.55), 0.38, 10); // disque d'or / canapé
-  /* ?v=36 : lumières chaudes du showroom MadRidaz (30 x 18 m). */
-  shellLight(mX(-7.5), MADRIDAZ_FLOOR + 4.0, mZ(0), 0.85, 24);
-  shellLight(mX(7.5), MADRIDAZ_FLOOR + 4.0, mZ(0), 0.85, 24);
-  shellLight(mX(0), MADRIDAZ_FLOOR + 4.0, mZ(-5.5), 0.55, 18);
+  /* ?v=41 : éclairage du showroom MadRidaz renforcé en blanc froid
+     sous la grille LED hexagonale (mêmes 3 lumières, pas de coût
+     supplémentaire : intensités relevées, portée élargie). */
+  shellLight(mX(-7.5), MADRIDAZ_FLOOR + 4.0, mZ(0), 1.55, 27, 1.6, 0xf2f6ff);
+  shellLight(mX(7.5), MADRIDAZ_FLOOR + 4.0, mZ(0), 1.55, 27, 1.6, 0xf2f6ff);
+  shellLight(mX(0), MADRIDAZ_FLOOR + 4.0, mZ(-5.5), 1.0, 21, 1.6, 0xf2f6ff);
 
   window.addEventListener('resize', function () {
     camera.aspect = window.innerWidth / window.innerHeight;
