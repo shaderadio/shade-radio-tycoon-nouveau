@@ -922,7 +922,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '64';
+var ASSET_VERSION = '65';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -955,7 +955,7 @@ var FILES = [
   { key: 'mobilier-hopital', label: 'Mobilier de l\'hôpital', path: 'mobilier-hopital.glb', size: 975560 }, // ?v=57 : Reception Desk + Hospital Waiting Room Chairs + Steel Wheelchair Mint.gg CC0 0 $ vérifiés
   { key: 'aire-jeux', label: 'Aire de jeux enfants', path: 'aire-jeux.glb', size: 174852 }, // ?v=57 : Children's Playground Set Mint.gg CC0 0 $ vérifié page détail (Relebook ggach808741 0 $ mais 2,6 M polys/112 Mo, non téléchargeable ici)
   { key: 'mairie', label: 'Mairie', path: 'mairie.glb', size: 1348164 }, // ?v=58 : fichier Drive de Naya « Mairie.zip » (FBX Relebook ggajh618080), 21 913 tris, textures 1024, Draco, échelle réelle 38 x 29,4 x 26,2 m
-  { key: 'cinema', label: 'Cinéma', path: 'cinema.glb', size: 3106936 } // ?v=60 : fichier Drive de Naya « Cinema.zip » (FBX Relebook ggajh293307), 109 371 tris, fusion par matériau (40 maillages), textures 512, Draco, échelle réelle 40 x 25 x 17,6 m
+  { key: 'cinema', label: 'Cinéma', path: 'cinema.glb', size: 5123564 } // ?v=65 : modèle COMPLET réintégré (FBX Relebook ggajh293307 de Naya), 109 371 tris, 40 maillages, textures 768, Draco, matériaux corrigés (métallique 1.0->0, cause du rendu noir), échelle 40 x 25 x 17,6 m
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
 var loaded = {};   // key -> { status, gltf, loadedBytes }
@@ -4047,7 +4047,29 @@ function applyAsset(key, gltf) {
        vers l'ouest (-X, boulevard). */
     sc.rotation.y = -Math.PI / 2;
     sc.position.set(CINEMA_POS.x, 0, CINEMA_POS.z);
-    sc.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    /* ?v=65 (retour Naya : cinéma sombre, « truc noir autour »,
+       modèle incomplet) : le FBX d'origine a TOUS ses matériaux
+       métalliques à 100 % + teinte grise, aucune émission — en
+       three.js sans envMap, métallique = noir. Le modèle était
+       complet (toit végétal, affiches rez-de-chaussée tout le
+       tour, arrière décoré) mais rendu noir. Correction :
+       métallique 0, émission = texture de base (néons fuchsia/
+       bleuté éclairés comme l'original Relebook). */
+    sc.traverse(function (o) {
+      if (!o.isMesh) return;
+      o.castShadow = true; o.receiveShadow = true;
+      (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
+        if (!mt) return;
+        mt.metalness = 0; mt.roughness = Math.min(mt.roughness || 0.55, 0.6);
+        if (mt.map && mt.emissive) {
+          mt.emissiveMap = mt.map;
+          mt.emissive.setHex(0xffffff);
+          mt.emissiveIntensity = 0.55;   // suite ?v=65 : couleurs d'origine bien éclairées, plus sombre
+          if (mt.color) mt.color.setHex(0xffffff);
+        }
+        mt.needsUpdate = true;
+      });
+    });
     scene.add(sc);
   } else if (key === 'aire-jeux') {
     /* ?v=57 : structure toboggans/balançoires Mint CC0, échelle
@@ -6291,7 +6313,7 @@ function curvedBuildings64(sc, T, sky) {
   });
   var zones = Object.keys(cells).map(function (k) { return cells[k]; })
     .filter(function (c) { return c.n >= 60; })
-    .map(function (c) { return { x0: c.x0 - 2.5, x1: c.x1 + 2.5, z0: c.z0 - 2.5, z1: c.z1 + 2.5 }; });
+    .map(function (c) { return { x0: c.x0 - 5, x1: c.x1 + 5, z0: c.z0 - 5, z1: c.z1 + 5 }; });   // suite ?v=65 : marge élargie, piliers blancs de bord inclus
   var merged = true;
   while (merged) {
     merged = false;
@@ -6322,10 +6344,15 @@ function curvedBuildings64(sc, T, sky) {
       var start = newIndex.length;
       for (var t = g.start; t + 2 < g.start + g.count; t += 3) {
         var inf = triInfo(mesh, t);
-        var isGlass = (nm === 'Glass' || nm === 'Glass.001') &&
-          inf.cu >= 0.88 && inf.cu <= 0.93 && inf.cv >= 0.65 && inf.cv <= 0.72;
-        var isWall = (nm === 'Color' || nm === 'Color.001') && inf.cu >= 0.85;
-        if ((!isGlass && !isWall) || inf.cy < 2.5 || inf.cy > 28 || !inZone(inf.cx, inf.cz)) {
+        /* Suite ?v=65 (retour Naya : moitié bétonnée, blanc restant,
+           vitres encore bleues) : partition COMPLÈTE dans la zone —
+           tout Glass devient anthracite opaque, tout Color/Color_Glossy
+           devient béton, sauf végétation verte du pack (arbres toit). */
+        var isGlass = (nm === 'Glass' || nm === 'Glass.001');
+        var isVeg = inf.cu > 0.40 && inf.cu < 0.60 && inf.cv > 0.80;
+        var isWall = (nm === 'Color' || nm === 'Color.001' ||
+                      nm === 'Color_Glossy' || nm === 'Color_Glossy.001') && !isVeg;
+        if ((!isGlass && !isWall) || inf.cy < 0.3 || inf.cy > 32 || !inZone(inf.cx, inf.cz)) {
           newIndex.push(inf.ids[0], inf.ids[1], inf.ids[2]); continue;
         }
         if (isGlass) stats.vitres++; else stats.beton++;
@@ -6372,13 +6399,14 @@ function curvedBuildings64(sc, T, sky) {
   var betonMat = new THREE.MeshStandardMaterial({
     name: 'BetonCourbe64', map: T.bordureDiff, normalMap: T.bordureNor,
     aoMap: T.bordureArm, aoMapIntensity: 0.7, roughnessMap: T.bordureArm,
-    color: 0xb8b4ac, roughness: 0.95, metalness: 0.0
+    color: 0x9a968e, roughness: 0.95, metalness: 0.0   // suite ?v=65 : béton franc, plus blanc
   });
   betonMat.normalScale.set(0.5, 0.5);
+  /* Suite ?v=65 : anthracite/noir OPAQUE demandé — l'ancien matériau
+     métallique + envMap ciel reflétait le bleu, d'où vitres bleues. */
   var vitreMat = new THREE.MeshStandardMaterial({
-    name: 'VitresFumees64', color: 0x11161d, roughness: 0.12, metalness: 0.55
+    name: 'VitresFumees64', color: 0x14171c, roughness: 0.38, metalness: 0.0
   });
-  if (sky) { vitreMat.envMap = sky; vitreMat.envMapIntensity = 1.0; }
   addMesh('BetonCourbe64', betonPos, betonNor, betonUv, betonMat);
   addMesh('VitresFumees64', vitrePos, vitreNor, vitreUv, vitreMat);
   curved64Stats = stats;
@@ -6540,7 +6568,7 @@ function auditRoadParasites64(cityScene, roadIndex, removals) {
     if (!list) return false;
     for (var i = 0; i < list.length; i++) {
       var r = list[i];
-      if (c.cx > r.x0 + 0.30 && c.cx < r.x1 - 0.30 && c.cz > r.z0 + 0.30 && c.cz < r.z1 - 0.30) return true;
+      if (c.cx > r.x0 + 1.80 && c.cx < r.x1 - 1.80 && c.cz > r.z0 + 1.80 && c.cz < r.z1 - 1.80) return true;   // suite ?v=65 : seulement VRAIMENT au milieu de la chaussée, feux/panneaux de bord de trottoir conservés entiers
     }
     return false;
   }
@@ -6573,6 +6601,46 @@ function auditRoadParasites64(cityScene, roadIndex, removals) {
       removedSet[i] = true;
     });
   });
+  /* Suite ?v=65 (photo Naya : moitiés d'armatures/panneaux disparues,
+     bras flottants) : les longs triangles d'armature (> 2,5 m) étaient
+     exclus des candidats et restaient en l'air. On étend le retrait à
+     tout triangle connecté par un sommet aux composants retirés,
+     deux rondes, pour ne jamais laisser un bras orphelin. */
+  var removedKeys65 = {};
+  Object.keys(comps).forEach(function (root) {
+    comps[root].forEach(function (i) { if (removedSet[i]) cand[i].keys.forEach(function (k) { removedKeys65[k] = true; }); });
+  });
+  for (var round65 = 0; round65 < 2; round65++) {
+    var added65 = 0;
+    cityScene.traverse(function (o) {
+      if (!o.isMesh || !o.material || Array.isArray(o.material) || !mats64[o.material.name] ||
+          !o.geometry || !o.geometry.index || !o.geometry.attributes.position) return;
+      o.updateWorldMatrix(true, false);
+      var pos65 = o.geometry.attributes.position.array, idx65 = o.geometry.index.array;
+      var e65 = o.matrixWorld.elements;
+      for (var t65 = 0; t65 < idx65.length; t65 += 3) {
+        var keys65 = [], maxY65 = -1e9;
+        for (var k65 = 0; k65 < 3; k65++) {
+          var vi65 = idx65[t65 + k65];
+          var lx65 = pos65[vi65 * 3], ly65 = pos65[vi65 * 3 + 1], lz65 = pos65[vi65 * 3 + 2];
+          var wx65 = e65[0] * lx65 + e65[4] * ly65 + e65[8] * lz65 + e65[12];
+          var wy65 = e65[1] * lx65 + e65[5] * ly65 + e65[9] * lz65 + e65[13];
+          var wz65 = e65[2] * lx65 + e65[6] * ly65 + e65[10] * lz65 + e65[14];
+          if (wy65 > maxY65) maxY65 = wy65;
+          keys65.push(Math.round(wx65 * 50) + ',' + Math.round(wy65 * 50) + ',' + Math.round(wz65 * 50));
+        }
+        if (maxY65 > 14) continue;
+        if (!keys65.some(function (k) { return removedKeys65[k]; })) continue;
+        var key65 = o.uuid;
+        if (!removals[key65]) removals[key65] = { mesh: o, tris: {} };
+        if (!removals[key65].tris[t65]) {
+          removals[key65].tris[t65] = true; removedTris++; added65++;
+          keys65.forEach(function (k) { removedKeys65[k] = true; });
+        }
+      }
+    });
+    if (!added65) break;
+  }
   var after = rejected64;   // composants ensemencés épargnés par les gardes (bâtiments/voitures)
   if (window.console) console.log('[SRT] suite ?v=64 audit parasites chaussée :',
     components, 'composants,', removedTris, 'triangles retirés, restants', after);
@@ -8801,10 +8869,9 @@ function buildCinema60() {
      devanture sont remplacées par ses 4 affiches, même emplacement
      (panneau sous l'écriteau, centres z -43,9..-35,1, y 8,8,
      format 2,7 x 5,0 m), fond noir couvrant l'ancien panneau. */
-  var panel64 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 5.7, 12.6),
-    new THREE.MeshStandardMaterial({ color: 0x0b0b10, roughness: 0.85 }));
-  panel64.name = 'CinemaDevantureFond64';
-  panel64.position.set(121.86, 8.8, -39.5); scene.add(panel64);
+  /* ?v=65 : fond noir de devanture RETIRÉ (« truc noir autour »
+     signalé par Naya) — ses 4 affiches plaquées directement sur
+     le panneau éclairé du modèle d'origine. */
   ['cinema-devanture-01-how-high.jpg', 'cinema-devanture-02-scarface.jpg',
    'cinema-devanture-03-notorious.jpg', 'cinema-devanture-04-all-eyez.jpg'].forEach(function (file, pi) {
     var poster = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 5.0),
@@ -10480,12 +10547,19 @@ function maybeBuildTraffic() {
   attachTrafficDrivers();
 }
 function recolorSedanBlue64(v) {
-    var blueMat = new THREE.MeshStandardMaterial({ name: 'SedanBleuRoi64', color: 0x1447c8, roughness: 0.35, metalness: 0.25 });
+    /* Micro-ajustement ?v=65 (Naya) : bleu plus foncé, teinte
+       échantillonnée sur la texture murs bleu grunge du Local
+       MadRidaz (madridaz-murs-bleu-naya-diff.jpg, moyenne mesurée
+       #074f9b, cluster dominant #0050a0), toit blanc conservé. */
+    var blueMat = new THREE.MeshStandardMaterial({ name: 'SedanBleuMadRidaz65', color: 0x074f9b, roughness: 0.35, metalness: 0.25 });
     var whiteMat = new THREE.MeshStandardMaterial({ name: 'SedanToitBlanc64', color: 0xf5f6f8, roughness: 0.4, metalness: 0.15 });
     var skyEnv = ensureSkyEnv();
-    if (skyEnv) { blueMat.envMap = skyEnv; blueMat.envMapIntensity = 0.7; whiteMat.envMap = skyEnv; whiteMat.envMapIntensity = 0.6; }
+    if (skyEnv) { blueMat.envMap = skyEnv; blueMat.envMapIntensity = 0.45; /* ?v=65 : reflet ciel réduit, bleu foncé gardé */ whiteMat.envMap = skyEnv; whiteMat.envMapIntensity = 0.6; }
+    var targets65 = [];
     v.group.traverse(function (o) {
-      if (!o.isMesh || !/^(Carrosserie|Porte_)/.test(o.name || '')) return;
+      if (o.isMesh && /^(Carrosserie|Porte_)/.test(o.name || '') && !/-64$/.test(o.name || '')) targets65.push(o);
+    });
+    targets65.forEach(function (o) {
       var geo = o.geometry;
       if (!geo || !geo.attributes.position || !geo.attributes.uv) return;
       var pos = geo.attributes.position.array;
@@ -10509,7 +10583,7 @@ function recolorSedanBlue64(v) {
         var px = Math.min(img.width - 1, Math.max(0, Math.floor(cu * img.width)));
         var py = Math.min(img.height - 1, Math.max(0, Math.floor(cvv * img.height)));
         var d = ictx.getImageData(px, py, 1, 1).data;
-        return d[0] > 140 && d[1] > 100 && d[0] > d[2] + 35;   // beige de la capture
+        return d[0] > 85 && d[0] > d[2] + 25 && d[1] > d[2] + 8;   // suite ?v=65 : beige mesuré atlas (131,107,81) etc., ancien seuil >140 ratait la peinture
       }
       var buckets = { orig: [], blue: [], white: [] };
       var groups = (geo.groups && geo.groups.length) ? geo.groups : [{ start: 0, count: triCount * 3, materialIndex: 0 }];
@@ -10525,7 +10599,7 @@ function recolorSedanBlue64(v) {
           });
           var bucket = 'orig';
           if (!keepOrig && isPaint(cu, cvv, cy))
-            bucket = (cy > 1.62 && ny > 0.35) ? 'white' : 'blue';
+            bucket = ((cy + o.position.y) > 1.62 && ny > 0.35) ? 'white' : 'blue';   // suite ?v=65 : hauteur monde du toit, pas locale
           ids.forEach(function (vi) { buckets[bucket].push(vi); });
         }
       });
@@ -12855,11 +12929,14 @@ function updateCar(dt) {
   var rKey = (keys['ArrowRight'] ? 1 : 0) - (keys['ArrowLeft'] ? 1 : 0);
   var steerTarget = -(rKey + inp.r) * 0.5;
   v.steer = lerp(v.steer, steerTarget, 1 - Math.exp(-10 * dt));
-  if (inp.f > 0.05) v.speed += 9 * inp.f * dt;
-  else if (inp.f < -0.05) v.speed += (v.speed > 0.2 ? 16 : 7) * inp.f * dt;
-  else v.speed *= Math.max(0, 1 - 0.7 * dt);
-  if (!inp.f) v.speed *= Math.max(0, 1 - 0.4 * dt);
-  v.speed = clamp(v.speed, -5.5, 16);
+  /* Suite ?v=65 (demande Naya) : plus vite à fond (24 m/s ~86 km/h),
+     accélération progressive tant qu'on maintient la touche (forte au
+     départ, douce en approchant le max), relâcher = ralentit. */
+  if (inp.f > 0.05) v.speed += (10.5 * Math.max(0.18, 1 - Math.max(0, v.speed) / 27)) * inp.f * dt;
+  else if (inp.f < -0.05) v.speed += (v.speed > 0.2 ? 18 : 8) * inp.f * dt;
+  else v.speed *= Math.max(0, 1 - 0.85 * dt);
+  if (!inp.f) v.speed *= Math.max(0, 1 - 0.45 * dt);
+  v.speed = clamp(v.speed, -7, 24);
   if (Math.abs(v.speed) < 0.02 && !inp.f) v.speed = 0;
   var wheelbase = 3.54;
   v.heading += (v.speed / wheelbase) * Math.tan(v.steer) * dt;
@@ -14439,16 +14516,16 @@ function buildSky() {
      il reste toujours visible, au pire légèrement voilé.
      Même texture partagée, aucun téléchargement ajouté ;
      240 sprites transparents restent raisonnables sur PC. */
-  var cloudTones = [0xffffff, 0xdfe6ec, 0xb9c3cd];   // blanc / gris clair / gris
-  for (var i = 0; i < 240; i++) {
+  var cloudTones = [0xffffff, 0xdfe6ec, 0xaeb9c4, 0x8d99a6];   // suite ?v=65 : blanc / gris clair / gris / gris soutenu
+  for (var i = 0; i < 400; i++) {   // suite ?v=65 : ciel étoffé, gros et petits
     var sizeClass = i % 12;                    // 5 petits / 5 moyens / 2 grands sur 12
     var tonePick = (i * 7) % 20;               // décorrélé de la taille
-    var tone = tonePick < 11 ? 0 : (tonePick < 17 ? 1 : 2);   // ~55 % blanc, 30 % gris clair, 15 % gris
+    var tone = tonePick < 9 ? 0 : (tonePick < 14 ? 1 : (tonePick < 18 ? 2 : 3));   // suite ?v=65 : ~45 % blanc, 25 % gris clair, 30 % gris
     var w, opacity;
     if (sizeClass < 5)      { w = 26 + Math.random() * 52;  opacity = 0.30 + Math.random() * 0.32; }
     else if (sizeClass < 10){ w = 78 + Math.random() * 107; opacity = 0.24 + Math.random() * 0.26; }
     else                    { w = 185 + Math.random() * 155; opacity = 0.16 + Math.random() * 0.20; }
-    if (tone === 2) opacity *= 0.92;
+    if (tone >= 2) opacity *= 0.95;
     var m = new THREE.SpriteMaterial({ map: cloudTex, color: cloudTones[tone], transparent: true, opacity: opacity, depthWrite: false, fog: false });
     var sp = new THREE.Sprite(m);
     sp.renderOrder = 10;
