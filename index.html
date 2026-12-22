@@ -255,7 +255,7 @@
            fond bleu nuit. L'écran titre n'apparaît qu'après la fin de la
            vidéo ou son passage manuel (bouton, clic, Échap/Entrée). -->
       <div id="screen-intro">
-        <video id="intro-video" src="intro.mp4?v=38" autoplay muted playsinline preload="auto"></video>
+        <video id="intro-video" src="intro.mp4?v=39" autoplay muted playsinline preload="auto"></video>
         <button class="intro-btn" id="btn-intro-sound">🔊 Son</button>
         <button class="intro-btn" id="btn-intro-skip">Passer l'intro ▸</button>
       </div>
@@ -736,7 +736,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '38';
+var ASSET_VERSION = '39';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -5462,7 +5462,8 @@ function playClipOnce(name, thenName) {
    Façade GLB en ville à (96,4 ; -72) face au boulevard ; intérieur
    quinconce 30 x 18 m sous la ville (z = 600) : sol marbre blanc
    veiné de Naya (?v=38, dalles 1,20 m, fini brillant),
-   murs anthracite texturés, accent rouge au fond nord, vitrine sud,
+   murs bleu grunge de Naya (?v=39, remplace rouge/anthracite),
+   vitrine sud,
    néons au plafond, enseigne alpha de Naya au fond, SORTIE au-dessus
    de la porte, fond opaque anti-map (?v=33), plafond en fondu
    seulement si le segment caméra le traverse (même système que la
@@ -5506,7 +5507,23 @@ function buildMadRidazShowroom() {
   carpet.rotation.x = -Math.PI / 2; carpet.position.set(0, 0.015, 0.6);
   carpet.receiveShadow = true; G.add(carpet);
   var anth = new THREE.MeshLambertMaterial({ color: 0x23262b });
-  var red = new THREE.MeshStandardMaterial({ color: 0x8e1620, roughness: 0.6, metalness: 0.1, envMap: env, envMapIntensity: 0.4 });
+  /* ?v=39 — murs intérieurs bleu grunge / béton teinté de Naya
+     (remplace le rouge/anthracite) : tuile 4,40 x 4,40 m, repeat
+     calculé selon la taille de chaque pan pour garder l'échelle
+     réelle partout ; teinte optionnelle pour le bandeau/cimaise. */
+  var blueMats = {};
+  function wallBlue(len, h, tint) {
+    var rx = Math.max(0.1, len / 4.4), ry = Math.max(0.05, h / 4.4);
+    var key = rx.toFixed(2) + 'x' + ry.toFixed(2) + '|' + (tint || 0);
+    if (!blueMats[key]) blueMats[key] = new THREE.MeshStandardMaterial({
+      map: houseTex('madridaz-murs-bleu-naya-diff.jpg', true, rx, ry, solid('#0d4d9e')),
+      normalMap: houseTex('madridaz-murs-bleu-naya-nor.jpg', false, rx, ry, flatNorImg),
+      aoMap: houseTex('madridaz-murs-bleu-naya-arm.jpg', false, rx, ry, midArmImg),
+      roughnessMap: houseTex('madridaz-murs-bleu-naya-arm.jpg', false, rx, ry, midArmImg),
+      color: tint || 0xffffff, roughness: 1.0, metalness: 0.0, envMap: env, envMapIntensity: 0.35
+    });
+    return blueMats[key];
+  }
   var glass = new THREE.MeshStandardMaterial({ color: 0x9fc8dc, transparent: true, opacity: 0.28, roughness: 0.12, metalness: 0.4, envMap: env, envMapIntensity: 0.9, depthWrite: false });
   function mbox(w, h, d, mat, x, y, z, kind) {
     var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -5515,28 +5532,29 @@ function buildMadRidazShowroom() {
       'madridaz', MADRIDAZ_FLOOR + y - h / 2, MADRIDAZ_FLOOR + y + h / 2, kind);
     return m;
   }
-  /* Murs anthracite texturés (tm.wallAnth), plafond 4,40 m. */
-  mbox(30.6, 4.4, 0.3, tm.wallAnth, 0, 2.2, -9.15, 'wall');                 // fond nord
-  mbox(0.3, 4.4, 18.6, tm.wallAnth, -15.15, 2.2, 0, 'wall');                // ouest
-  mbox(0.3, 4.4, 18.6, tm.wallAnth, 15.15, 2.2, 0, 'wall');                 // est
+  /* Murs bleu grunge de Naya (?v=39), plafond 4,40 m. */
+  mbox(30.6, 4.4, 0.3, wallBlue(30.6, 4.4), 0, 2.2, -9.15, 'wall');                 // fond nord
+  mbox(0.3, 4.4, 18.6, wallBlue(18.6, 4.4), -15.15, 2.2, 0, 'wall');                // ouest
+  mbox(0.3, 4.4, 18.6, wallBlue(18.6, 4.4), 15.15, 2.2, 0, 'wall');                 // est
   /* Mur sud vitrine : segments pleins bas/haut + vitres, porte 3,6 m. */
   [-8.4, 8.4].forEach(function (cx) {
-    mbox(13.2, 0.9, 0.3, tm.wallAnth, cx, 0.45, 9.15, 'wall');
-    mbox(13.2, 1.2, 0.3, tm.wallAnth, cx, 3.8, 9.15, 'wall');
+    mbox(13.2, 0.9, 0.3, wallBlue(13.2, 0.9), cx, 0.45, 9.15, 'wall');
+    mbox(13.2, 1.2, 0.3, wallBlue(13.2, 1.2), cx, 3.8, 9.15, 'wall');
     var vit = mbox(13.2, 2.3, 0.06, glass, cx, 2.05, 9.15, 'wall');
     vit.castShadow = false;
     [-4.4, 0, 4.4].forEach(function (dx) { mbox(0.12, 2.3, 0.12, anth, cx + dx, 2.05, 9.15); });
   });
-  mbox(3.6, 1.2, 0.3, tm.wallAnth, 0, 3.8, 9.15, 'wall');                   // linteau porte
+  mbox(3.6, 1.2, 0.3, wallBlue(3.6, 1.2), 0, 3.8, 9.15, 'wall');                   // linteau porte
   [-0.9, 0.9].forEach(function (cx) {                                       // battants vitrés (le seuil fondu prend le relais)
     mbox(1.76, 3.2, 0.06, glass, cx, 1.6, 9.15);
     mbox(1.8, 0.1, 0.1, anth, cx, 3.16, 9.15);
     mbox(1.8, 0.1, 0.1, anth, cx, 0.05, 9.15);
   });
   mbox(0.08, 0.7, 0.08, anth, -0.12, 1.05, 9.05); mbox(0.08, 0.7, 0.08, anth, 0.12, 1.05, 9.05);   // poignées
-  /* Accent rouge du fond nord + cimaise rouge + plinthes. */
-  mbox(30, 1.0, 0.06, red, 0, 3.85, -8.97);
-  mbox(30, 0.08, 0.05, red, 0, 1.05, -8.97); mbox(0.05, 0.08, 18, red, -14.97, 1.05, 0); mbox(0.05, 0.08, 18, red, 14.97, 1.05, 0);
+  /* Bandeau du fond nord + cimaise : même texture bleue teintée
+     bleu profond (?v=39, remplace l'accent rouge) + plinthes. */
+  mbox(30, 1.0, 0.06, wallBlue(30, 1.0, 0x7d94b8), 0, 3.85, -8.97);
+  mbox(30, 0.08, 0.05, wallBlue(30, 0.08, 0x7d94b8), 0, 1.05, -8.97); mbox(0.05, 0.08, 18, wallBlue(18, 0.08, 0x7d94b8), -14.97, 1.05, 0); mbox(0.05, 0.08, 18, wallBlue(18, 0.08, 0x7d94b8), 14.97, 1.05, 0);
   mbox(30, 0.14, 0.06, anth, 0, 0.07, -8.97); mbox(0.06, 0.14, 18, anth, -14.97, 0.07, 0); mbox(0.06, 0.14, 18, anth, 14.97, 0.07, 0);
   /* Plafond (fondu seulement si traversé) + néons. */
   mbox(30.6, 0.16, 18.6, tm.wallCream, 0, 4.48, 0, 'ceil-mid');
