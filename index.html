@@ -753,7 +753,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '44';
+var ASSET_VERSION = '45';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -2441,6 +2441,52 @@ function applyAsset(key, gltf) {
     sc.position.set(SHELL_STUDIO_POS.x, SHELL_STUDIO_POS.y + STUDIO_LIFT, SHELL_STUDIO_POS.z);
     setShadow(sc, true, true);
     var envS = ensureHouseEnv();
+    /* PASSE ?v=45 — DISQUE D'OR SUPRÊME NTM (image fournie par Naya) :
+       l'ancienne plaque construite en 3D (nœuds PlaqueOr_* du GLB,
+       au-dessus du canapé, mur ouest de la cellule) est masquée et
+       remplacée par un cadre bois clair en relief portant son image
+       telle quelle (textures/studio-disque-or-ntm-naya.jpg, cadre de
+       la photo recadré). Même emplacement et même centre que
+       l'ancienne plaque (x mur ouest, y 2,09, z 299,45 local coque),
+       grand format 0,87 x 1,27 m. */
+    sc.traverse(function (o) {
+      if (/^PlaqueOr_/.test(o.name || '')) o.visible = false;
+    });
+    (function () {
+      var grp = new THREE.Group();
+      grp.name = 'CadreDisqueOrNTM';
+      var imgW = 0.80, imgH = 1.20, bar = 0.035, depth = 0.05;
+      var outW = imgW + bar * 2, outH = imgH + bar * 2;
+      var woodMat = new THREE.MeshStandardMaterial({
+        map: houseTex('ext-bois-diff.jpg', true, 1, 1),
+        normalMap: houseTex('ext-bois-nor.jpg', false, 1, 1),
+        color: 0xd8b98a, roughness: 0.55, metalness: 0.0
+      });
+      var backMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9, metalness: 0.0 });
+      var imgMat = new THREE.MeshStandardMaterial({
+        map: houseTex('studio-disque-or-ntm-naya.jpg', true, 1, 1),
+        roughness: 0.35, metalness: 0.0
+      });
+      if (envS) { woodMat.envMap = envS; woodMat.envMapIntensity = 0.4; imgMat.envMap = envS; imgMat.envMapIntensity = 0.35; }
+      var back = new THREE.Mesh(new THREE.BoxGeometry(0.02, imgH, imgW), backMat);
+      back.position.set(-0.02, 0, 0);
+      grp.add(back);
+      var img = new THREE.Mesh(new THREE.PlaneGeometry(imgW, imgH), imgMat);
+      img.rotation.y = Math.PI / 2;   // face vers +x (la pièce), image non inversée
+      img.position.set(0.012, 0, 0);
+      grp.add(img);
+      [[0, outH / 2 - bar / 2, 0, depth, bar, outW],
+       [0, -outH / 2 + bar / 2, 0, depth, bar, outW],
+       [0, 0, outW / 2 - bar / 2, depth, outH, bar],
+       [0, 0, -outW / 2 + bar / 2, depth, outH, bar]].forEach(function (b) {
+        var m = new THREE.Mesh(new THREE.BoxGeometry(b[3], b[4], b[5]), woodMat);
+        m.position.set(b[0], b[1], b[2]);
+        grp.add(m);
+      });
+      grp.position.set(-4.815, 2.09, 299.45);
+      grp.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      sc.add(grp);
+    })();
     scene.add(sc);
     sc.updateMatrixWorld(true);
     sc.traverse(function (o) {
