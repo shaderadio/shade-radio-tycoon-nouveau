@@ -922,7 +922,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '61';
+var ASSET_VERSION = '62';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1054,7 +1054,14 @@ function loadOneFile(f) {
         refreshLoadUI(); checkLoadFinished();
       });
   }
-  tryUrl(f.path + '?v=' + ASSET_VERSION, false);
+  /* ?v=62 : même un throw synchrone du loader devient un échec
+     propre avec remplaçant, jamais un boot tué. */
+  try { tryUrl(f.path + '?v=' + ASSET_VERSION, false); }
+  catch (e) {
+    if (!settled) { settled = true; L.status = 'error';
+      try { applyFallback(f.key); } catch (e2) {}
+      refreshLoadUI(); checkLoadFinished(); }
+  }
   // Garde-fou ?v=61 : réseau muet 75 s -> remplaçant, monde prêt quand même.
   setTimeout(function () {
     if (!settled && L.status === 'loading') {
@@ -8588,7 +8595,11 @@ function buildMairie58() {
   var door58 = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), glass58);
   door58.position.set(52.85, 1.7, -39); door58.rotation.y = Math.PI / 2; scene.add(door58);
   box58(0.24, 0.18, 3.7, new THREE.MeshLambertMaterial({ color: 0x2b2f36 }), 52.85, 3.5, -39);
-  /* ?v=60 (demande Naya) : drapeaux français et mâts RETIRÉS du parvis. */
+  /* ?v=60 (demande Naya) : drapeaux français et mâts RETIRÉS du parvis.
+     ?v=62 : poleMat58 restauré — sa définition avait été supprimée avec
+     les mâts alors que le hall l'utilise encore (pieds chaises/table) :
+     ReferenceError au boot, téléchargements jamais lancés, 0 % éternel. */
+  var poleMat58 = new THREE.MeshStandardMaterial({ color: 0xc9ccd2, roughness: 0.35, metalness: 0.8, envMap: env58, envMapIntensity: 0.6 });
   /* --- Hall d'accueil quinconce 26 x 16 m, plafond 4,60 m --- */
   var G58 = new THREE.Group();
   G58.position.set(SHELL_MAIRIE_POS.x, MAIRIE_FLOOR, SHELL_MAIRIE_POS.z);
@@ -14681,19 +14692,50 @@ function initUI() {
     $('home-load-status').innerHTML = '<span class="err">Erreur de chargement du moteur 3D (CDN).</span>';
     return;
   }
-  initScene();
-  buildMadRidazShowroom();     // ?v=36 : cellule quinconce décorée (procédurale, toujours là)
-  buildMadRidazExterior();     // ?v=36 : dalle/parvis + ENTRÉE (façade GLB par-dessus)
-  buildHopital57();            // ?v=57 : hôpital (parking/enseigne/hall) + aire de jeux
-  buildMairie58();             // ?v=58 : mairie (parvis/enseigne/hall ; drapeaux retirés ?v=60)
-  buildCinema60();             // ?v=60 : cinéma (parvis/enseigne/hall)
-  buildCollidersAndSurfaces();
-  defineInteractables();
-  makeLoader();
+  /* ?v=62 — GARDE-FOU DUR : en ?v=60/?v=61, une ReferenceError dans
+     buildMairie58() tuait le boot AVANT FILES.forEach(loadOneFile) :
+     écran de chargement à 0 % pour toujours, sans aucun message.
+     Désormais chaque étape est isolée, l'erreur est affichée, et le
+     chargement des assets démarre dans tous les cas. */
+  var bootErrors62 = [];
+  function safeBoot62(name, fn) {
+    try { fn(); } catch (e) {
+      bootErrors62.push(name + ' : ' + (e && e.message ? e.message : e));
+      if (window.console) console.error('[SRT] boot ' + name, e);
+    }
+  }
+  safeBoot62('initScene', initScene);
+  safeBoot62('buildMadRidazShowroom', buildMadRidazShowroom);
+  safeBoot62('buildMadRidazExterior', buildMadRidazExterior);
+  safeBoot62('buildHopital57', buildHopital57);
+  safeBoot62('buildMairie58', buildMairie58);
+  safeBoot62('buildCinema60', buildCinema60);
+  safeBoot62('buildCollidersAndSurfaces', buildCollidersAndSurfaces);
+  safeBoot62('defineInteractables', defineInteractables);
+  safeBoot62('makeLoader', makeLoader);
   clock = new THREE.Clock();
-  animate();
-  FILES.forEach(loadOneFile);
+  safeBoot62('animate', animate);
+  if (gltfLoader) FILES.forEach(loadOneFile);
+  else FILES.forEach(function (f) { loaded[f.key].status = 'error'; try { applyFallback(f.key); } catch (e) {} });
   refreshLoadUI();
+  if (bootErrors62.length) {
+    var bn62 = $('load-note');
+    if (bn62) bn62.innerHTML += ' <span class="err">Diagnostic démarrage : ' + bootErrors62.join(' ; ') + '</span>';
+  }
+  /* Chien de garde global : quoi qu'il arrive, « Monde prêt ! » au
+     plus tard après 100 s (assets restants en remplaçant). */
+  setTimeout(function () {
+    if (loadFinished) return;
+    FILES.forEach(function (f) {
+      var L = loaded[f.key];
+      if (L.status === 'loading') {
+        L.status = 'error';
+        try { applyFallback(f.key); } catch (e) { if (window.console) console.warn('[SRT] fallback watchdog', f.key, e); }
+      }
+    });
+    if (window.console) console.warn('[SRT] watchdog chargement 100 s : monde prêt avec remplaçants');
+    refreshLoadUI(); checkLoadFinished();
+  }, 100000);
 })();
 
 
