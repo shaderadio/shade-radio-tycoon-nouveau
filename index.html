@@ -538,7 +538,7 @@ var bootFreshStart = false;
 var INTERIORS = [
   {
     id: 'maison', label: 'Maison',
-    door: { x0: HOUSE_POS.x - 1.4, z0: HOUSE_POS.z - 4.34, x1: HOUSE_POS.x + 1.4, z1: HOUSE_POS.z - 2.84 },
+    door: { x0: HOUSE_POS.x - 1.15, z0: HOUSE_POS.z - 3.55, x1: HOUSE_POS.x + 1.15, z1: HOUSE_POS.z - 2.70 },   // ?v=55 : seuil sur le perron, DANS le portillon de clôture (avant : z -4,34, devant la clôture pleine = téléportation à travers clôture et mur)
     anchor: HOUSE_ANCHOR,   // ?v=25 (règle de Naya) : en sortant, face à la rue (sud, +z), JAMAIS face à la maison — était π (face à la façade)
     shell: SHELL_HOUSE_POS,
     /* PASSE DÉCO + AGRANDISSEMENT (2026-12-21) — coque portée à
@@ -830,7 +830,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '54';
+var ASSET_VERSION = '55';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -974,6 +974,7 @@ var shellRoofNode = null;     // toit de la coque maison (masqué quand on est d
 var slidingDoors = [];        // { node, axis, closed, open, cx, cz, radius, t, forCar }
 var RECTS = [];               // colliders { x0,x1,z0,z1,y0,y1,who }
 var SOFA_RECT = null, BED_RECT = null, DESK_RECT = null, BATH_RECT = null;
+var bathWaterGroup = null;   // ?v=55 : eau + mousse du bain (coque maison, visible pendant le bain)
 var SURFACES = [];            // sols { x0,x1,z0,z1,y }
 /* ?v=48 — chaussées réelles et trottoirs surélevés dérivés de la
    géométrie ville (voir buildAllRoadOverlays) : index spatiaux pour
@@ -1088,11 +1089,11 @@ var HOUSE_FURNITURE_V36 = [
   [-6.24, 6.11, -5.76, 6.69, 0.95], // Maison_ChaiseSudSud2
   [-5.34, 4.51, -4.86, 5.09, 0.95], // Maison_ChaiseSudNord3
   [-5.34, 6.11, -4.86, 6.69, 0.95], // Maison_ChaiseSudSud3
-  [-0.20, -5.72, 1.70, -4.78, 0.75], // Maison_TableManger
-  [-0.19, -6.31, 0.29, -5.73, 0.95], // Maison_ChaiseMangerNord1
-  [-0.19, -4.77, 0.29, -4.19, 0.95], // Maison_ChaiseMangerSud1
-  [1.21, -6.31, 1.69, -5.73, 0.95], // Maison_ChaiseMangerNord2
-  [1.21, -4.77, 1.69, -4.19, 0.95], // Maison_ChaiseMangerSud2
+  [1.65, -5.72, 3.55, -4.78, 0.75], // Maison_TableManger (?v=55 : décalée à l'est, plus rien devant la porte d'entrée nord)
+  [1.66, -6.31, 2.14, -5.73, 0.95], // Maison_ChaiseMangerNord1 (?v=55 : suit la table)
+  [1.66, -4.77, 2.14, -4.19, 0.95], // Maison_ChaiseMangerSud1 (?v=55)
+  [3.06, -6.31, 3.54, -5.73, 0.95], // Maison_ChaiseMangerNord2 (?v=55)
+  [3.06, -4.77, 3.54, -4.19, 0.95], // Maison_ChaiseMangerSud2 (?v=55)
   [4.00, 7.58, 4.88, 8.35, 1.86], // Maison_Frigo
   [-2.67, 7.72, -2.02, 8.34, 0.85], // Maison_Gaziniere
   [-3.42, 7.70, -2.67, 8.35, 0.92], // Maison_MeubleBasCuisineOuest1
@@ -2017,7 +2018,9 @@ function buildCollidersAndSurfaces() {
      franchissement se fait par le DoorTrigger du registre INTERIORS. */
   var CX = HOUSE_POS.x, CZ = HOUSE_POS.z;
   addRect(CX - 6.05, CZ + 2.9, CX + 6.05, CZ + 3.06, 0, 3.2);   // sud plein
-  addRect(CX - 6.05, CZ - 3.06, CX + 6.05, CZ - 2.9, 0, 3.2);   // nord
+  addRect(CX - 6.05, CZ - 3.06, CX - 0.97, CZ - 2.9, 0, 3.2);   // ?v=55 : nord, ouest du jour d'entrée réel x[-0,97 ; 0,97]
+  addRect(CX + 0.97, CZ - 3.06, CX + 6.05, CZ - 2.9, 0, 3.2);   // ?v=55 : nord, est du jour
+  addRect(CX - 0.97, CZ - 3.02, CX + 0.97, CZ - 2.90, 0, 2.52); // ?v=55 : fond de porte (la porte noire fermée bloque, le seuil en fondu prend le relais avant contact)
   addRect(CX + 5.97, CZ - 2.98, CX + 6.13, CZ + 2.98, 0, 3.2);  // est plein
   addRect(CX - 6.13, CZ - 2.98, CX - 5.97, CZ + 2.98, 0, 3.2);  // ouest plein
   addRect(CX - 0.42, CZ + 6.27, CX + 4.9, CZ + 9.11, 0, 1.0);   // piscine
@@ -2026,8 +2029,8 @@ function buildCollidersAndSurfaces() {
   addRect(CX + 4.19, CZ + 3.31, CX + 5.2, CZ + 3.79, 0, 0.75);
   addRect(CX + 4.84, CZ + 4.76, CX + 5.85, CZ + 5.24, 0, 0.75);
   addRect(CX - 18.64, CZ - 3.3, CX - 11.76, CZ - 3.18, 0, 2.0); // clôture (portail au nord)
-  addRect(CX - 5.89, CZ - 3.3, CX - 1.35, CZ - 3.18, 0, 2.0);   // ?v=53 suite : jour de clôture devant l'entrée nord
-  addRect(CX + 1.35, CZ - 3.3, CX + 6.07, CZ - 3.18, 0, 2.0);
+  addRect(CX - 5.89, CZ - 3.3, CX - 1.15, CZ - 3.18, 0, 2.0);   // ?v=55 : portillon de clôture x[-1,15 ; 1,15], aligné sur le jour visuel découpé
+  addRect(CX + 1.15, CZ - 3.3, CX + 6.07, CZ - 3.18, 0, 2.0);
   addRect(CX + 6.96, CZ - 3.3, CX + 9.0, CZ - 3.18, 0, 2.0);
   addRect(CX - 18.71, CZ - 3.27, CX - 18.59, CZ + 17.25, 0, 2.0);
   addRect(CX - 18.65, CZ + 17.19, CX + 9.0, CZ + 17.31, 0, 2.0);
@@ -2580,6 +2583,81 @@ function buildWoodDoors(gltf) {
   hideOldDoors();
 }
 var citySceneRef = null, vegetationReady = false;
+/* ?v=55 — RETRAITS GÉOMÉTRIQUES VILLE (retours Naya : bouts de
+   pneus/carrosserie sur la route, route visible dans le showroom
+   MadRidaz, anneau orange des anciennes fontaines).
+   Causes mesurées sur ville-grande.glb réel (Blender, 829 298 tris) :
+   les critères ?v=53/54 testaient le CENTROÏDE + une bande de hauteur
+   qui excluait le ras-du-sol. Survivants prouvés : bas de roues des
+   78 voitures pack (centroïde y <= 0,116 < seuil 0,12, sommets
+   jusqu'à y 0,185), anneau de base des 18 fontaines (16 tris par
+   fontaine, centroïde y 0,093 < seuil 0,15, sommets 0,012..0,255),
+   et 12 longs triangles Color (18,9 m, dessus y 0,116) traversant
+   le showroom MadRidaz avec centroïde à x 119,7, hors de la boîte
+   de retrait (x >= 122,4). Correctif : recouvrement réel
+   triangle/rectangle (SAT) en plus des anciens critères (union :
+   aucun triangle retiré avant ne revient), gardes hauteur/taille/
+   planéité pour ne pas toucher trottoirs, bordures ni façades, et
+   CLIPPING des triangles qui traversent le local (la partie hors
+   local est réémise, aucun trou dans le parvis). */
+function triRectOverlap55(ax, az, bx, bz, cx, cz, x0, z0, x1, z1) {
+  if (Math.max(ax, bx, cx) < x0 || Math.min(ax, bx, cx) > x1 ||
+      Math.max(az, bz, cz) < z0 || Math.min(az, bz, cz) > z1) return false;
+  var xs = [ax, bx, cx], zs = [az, bz, cz];
+  for (var e = 0; e < 3; e++) {
+    var px = xs[e], pz = zs[e], qx = xs[(e + 1) % 3], qz = zs[(e + 1) % 3];
+    var nx = -(qz - pz), nz = qx - px;
+    var t0 = px * nx + pz * nz, t1 = qx * nx + qz * nz;
+    var t2 = xs[(e + 2) % 3] * nx + zs[(e + 2) % 3] * nz;
+    var tMin = Math.min(t0, t1, t2), tMax = Math.max(t0, t1, t2);
+    var r0 = x0 * nx + z0 * nz, r1 = x1 * nx + z0 * nz,
+        r2 = x1 * nx + z1 * nz, r3 = x0 * nx + z1 * nz;
+    if (tMax < Math.min(r0, r1, r2, r3) || Math.max(r0, r1, r2, r3) < tMin) return false;
+  }
+  return true;
+}
+/* Découpe un triangle (sommets monde {x,z,w:[{id,poids}]}) par un
+   rectangle : renvoie les polygones situés HORS du rectangle
+   (décomposition par les 4 demi-plans, Sutherland-Hodgman). Les
+   poids barycentriques permettent de réémettre tous les attributs
+   (position, normale, UV, couleurs) par interpolation exacte. */
+function clipTriOutsideRect55(verts, x0, z0, x1, z1) {
+  function clipHalf(poly, dist) {
+    var out = [];
+    for (var i = 0; i < poly.length; i++) {
+      var a = poly[i], b = poly[(i + 1) % poly.length];
+      var da = dist(a), db = dist(b);
+      if (da <= 0) out.push(a);
+      if ((da < 0 && db > 0) || (da > 0 && db < 0)) {
+        var t = da / (da - db), w = {}, k;
+        a.w.forEach(function (e) { w[e.id] = (w[e.id] || 0) + e.p * (1 - t); });
+        b.w.forEach(function (e) { w[e.id] = (w[e.id] || 0) + e.p * t; });
+        var wl = [];
+        for (k in w) if (Math.abs(w[k]) > 1e-9) wl.push({ id: +k, p: w[k] });
+        out.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, w: wl });
+      }
+    }
+    return out;
+  }
+  var bounds = [
+    function (p) { return p.x - x0; }, function (p) { return x1 - p.x; },
+    function (p) { return p.z - z0; }, function (p) { return z1 - p.z; }
+  ];
+  var pieces = [], poly = verts;
+  for (var i = 0; i < 4 && poly.length; i++) {
+    var outside = clipHalf(poly, bounds[i]);
+    if (outside.length >= 3) pieces.push(outside);
+    poly = clipHalf(poly, (function (d) { return function (p) { return -d(p); }; })(bounds[i]));
+  }
+  return pieces.filter(function (pc) {
+    var area = 0;
+    for (var j = 0; j < pc.length; j++) {
+      var a = pc[j], b = pc[(j + 1) % pc.length];
+      area += a.x * b.z - b.x * a.z;
+    }
+    return Math.abs(area) > 1e-9;
+  });
+}
 /* ?v=54 — FONTAINES EN PIERRE (demande de Naya : remplacer TOUTES
    les anciennes fontaines par une belle fontaine réaliste gratuite).
    Modèle : « Stone Garden Fountain » Mint.gg, prix 0 $ et licence
@@ -2610,20 +2688,37 @@ var oldCityFountainsRemoved = false, fountainCullTimer = 0;
 function removeOldCityFountains(sc) {
   if (!sc || oldCityFountainsRemoved) return 0;
   oldCityFountainsRemoved = true;
-  var removed = 0;
+  var removed = 0, removedRing55 = 0;
   sc.traverse(function (o) {
     if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
     o.updateWorldMatrix(true, false);
     var pos = o.geometry.attributes.position, idx = o.geometry.index;
+    var matName55 = (!Array.isArray(o.material) && o.material) ? (o.material.name || '') : '';
+    var isFountainMat55 = (matName55 === 'Color' || matName55 === 'Color_Glossy' ||
+                           matName55 === 'Color.001' || matName55 === 'Color_Glossy.001');
+    var posArr55 = pos.array, idxArr55 = idx ? idx.array : null;
+    var e55 = o.matrixWorld && o.matrixWorld.elements;
+    var ident55 = !e55 || (e55[0] === 1 && e55[5] === 1 && e55[10] === 1 && e55[15] === 1 &&
+      e55[12] === 0 && e55[13] === 0 && e55[14] === 0 && e55[1] === 0 && e55[2] === 0 &&
+      e55[4] === 0 && e55[6] === 0 && e55[8] === 0 && e55[9] === 0);
     var v = new THREE.Vector3(), keep = [];
     var triCount = idx ? idx.count / 3 : pos.count / 3;
     for (var t = 0; t < triCount; t++) {
-      var cx = 0, cy = 0, cz = 0, ids = [];
+      var cx = 0, cy = 0, cz = 0, id0 = 0, id1 = 0, id2 = 0;
+      var vx0 = 0, vy0 = 0, vz0 = 0, vx1 = 0, vy1 = 0, vz1 = 0, vx2 = 0, vy2 = 0, vz2 = 0;
       for (var k = 0; k < 3; k++) {
-        var vi = idx ? idx.getX(t * 3 + k) : t * 3 + k; ids.push(vi);
-        v.fromBufferAttribute(pos, vi).applyMatrix4(o.matrixWorld);
-        cx += v.x / 3; cy += v.y / 3; cz += v.z / 3;
+        var vi = idxArr55 ? idxArr55[t * 3 + k] : t * 3 + k;
+        var px55, py55, pz55;
+        if (ident55) { px55 = posArr55[vi * 3]; py55 = posArr55[vi * 3 + 1]; pz55 = posArr55[vi * 3 + 2]; }
+        else { v.fromBufferAttribute(pos, vi).applyMatrix4(o.matrixWorld); px55 = v.x; py55 = v.y; pz55 = v.z; }
+        cx += px55 / 3; cy += py55 / 3; cz += pz55 / 3;
+        if (k === 0) { id0 = vi; vx0 = px55; vy0 = py55; vz0 = pz55; }
+        else if (k === 1) { id1 = vi; vx1 = px55; vy1 = py55; vz1 = pz55; }
+        else { id2 = vi; vx2 = px55; vy2 = py55; vz2 = pz55; }
       }
+      var triMinX = Math.min(vx0, vx1, vx2), triMaxX = Math.max(vx0, vx1, vx2);
+      var triMinY = Math.min(vy0, vy1, vy2), triMaxY = Math.max(vy0, vy1, vy2);
+      var triMinZ = Math.min(vz0, vz1, vz2), triMaxZ = Math.max(vz0, vz1, vz2);
       var inFountain = false;
       if (cy > 0.15 && cy < 5.6) {
         for (var i = 0; i < FOUNTAIN_CITY_SPOTS.length; i++) {
@@ -2631,12 +2726,29 @@ function removeOldCityFountains(sc) {
               Math.abs(cz - FOUNTAIN_CITY_SPOTS[i][1]) < 3.9) { inFountain = true; break; }
         }
       }
+      /* ?v=55 : anneau de base orange (16 tris/fontaine, centroïde
+         y 0,093 sous l'ancien seuil 0,15, sommets 0,012..0,255).
+         Recouvrement réel de la boîte + sommet au-dessus du
+         trottoir (0,116) : le sol/plaza plat est conservé. */
+      if (!inFountain && cy < 5.6 && triMaxY > 0.14 && triMaxY <= 0.60 && triMinY < 0.30 &&
+          (triMaxX - triMinX) <= 2.5 && (triMaxZ - triMinZ) <= 2.5 &&
+          isFountainMat55) {
+        for (var i2 = 0; i2 < FOUNTAIN_CITY_SPOTS.length; i2++) {
+          var sp55 = FOUNTAIN_CITY_SPOTS[i2];
+          if (triMaxX < sp55[0] - 3.8 || triMinX > sp55[0] + 3.8 ||
+              triMaxZ < sp55[1] - 3.9 || triMinZ > sp55[1] + 3.9) continue;
+          if (triRectOverlap55(vx0, vz0, vx1, vz1, vx2, vz2,
+                sp55[0] - 3.8, sp55[1] - 3.9, sp55[0] + 3.8, sp55[1] + 3.9)) {
+            inFountain = true; removedRing55++; break;
+          }
+        }
+      }
       if (inFountain) { removed++; continue; }
-      keep.push(ids[0], ids[1], ids[2]);
+      keep.push(id0, id1, id2);
     }
     if (keep.length / 3 !== triCount) o.geometry.setIndex(keep);
   });
-  if (window.console) console.log('[SRT] ?v=54 triangles anciennes fontaines ville retirés :', removed);
+  if (window.console) console.log('[SRT] ?v=55 triangles anciennes fontaines ville retirés :', removed, '(dont anneau de base :', removedRing55, ')');
   return removed;
 }
 function placeFountain(x, z, scale, name) {
@@ -2695,6 +2807,131 @@ function updateFountains(dt) {
     g.visible = (dx * dx + dz * dz) < 130 * 130;
   }
 }
+
+/* ?v=55 — JOUR D'ENTRÉE NORD RÉEL (correction porte maison, photos
+   de Naya : on traversait la clôture pleine puis le mur plein, la
+   porte noire était plaquée devant une fenêtre, cachée derrière la
+   clôture). Cause racine ?v=53 : seul un retrait de triangles par
+   CENTROÏDE dans la clôture (les grands panneaux Fence04, centroïdes
+   hors de x ±1,35, restaient entiers) et aucun jour dans le mur nord
+   du GLB (l'ouverture d'origine est la baie vitrée SUD). Ici on
+   DÉCOUPE géométriquement les triangles (clipping de Sutherland–
+   Hodgman contre la boîte du jour, attributs interpolés) :
+   - mur nord Walls_Main/Walls_lower : jour x[-0,97 ; 0,97],
+     y[0 ; 2,52], z[-3,10 ; -2,70] (porte noire 1,85 x 2,52 centrée
+     x = 0 dedans, habillages à ±0,97) ; la fenêtre centrale RDC
+     Window.007 (x[-1,06 ; 1,08], y[1,81 ; 2,58]) est masquée ;
+   - clôture nord Fence* : portillon x[-1,15 ; 1,15], y[-0,3 ; 2,0],
+     z[-3,35 ; -3,10], aligné perron/allée/collider.
+   Appelé AVANT textureHouseExterior (partitionWhitePlaster exige un
+   index : la géométrie reconstruite est indexée). La baie vitrée sud
+   d'origine est CONSERVÉE fermée (plus de trou au sud). */
+function clipPolyPlaneV55(poly, axis, value, dir) {
+  // Garde la partie dir*(coord-value) >= 0 ; interpole p/n/uv.
+  var out = [];
+  for (var i = 0; i < poly.length; i++) {
+    var a = poly[i], b = poly[(i + 1) % poly.length];
+    var da = dir * (a.p[axis] - value), db = dir * (b.p[axis] - value);
+    if (da >= -1e-9) out.push(a);
+    if ((da > 1e-9 && db < -1e-9) || (da < -1e-9 && db > 1e-9)) {
+      var t = da / (da - db), v = { p: [], n: a.n ? [] : null, uv: a.uv ? [] : null };
+      for (var k = 0; k < 3; k++) v.p[k] = a.p[k] + t * (b.p[k] - a.p[k]);
+      if (a.n) for (var k2 = 0; k2 < 3; k2++) v.n[k2] = a.n[k2] + t * (b.n[k2] - a.n[k2]);
+      if (a.uv) for (var k3 = 0; k3 < 2; k3++) v.uv[k3] = a.uv[k3] + t * (b.uv[k3] - a.uv[k3]);
+      out.push(v);
+    }
+  }
+  return out;
+}
+function triOutsideBoxV55(tri, box) {
+  // Portion du triangle HORS de la boîte (coordonnées maison locales).
+  var planes = [[0, box.x0, -1], [0, box.x1, 1], [1, box.y0, -1],
+                [1, box.y1, 1], [2, box.z0, -1], [2, box.z1, 1]];
+  var inside = [tri], outside = [];
+  planes.forEach(function (pl) {
+    var next = [];
+    inside.forEach(function (poly) {
+      var outPart = clipPolyPlaneV55(poly, pl[0], pl[1], pl[2]);
+      var inPart = clipPolyPlaneV55(poly, pl[0], pl[1], -pl[2]);
+      if (outPart.length >= 3) outside.push(outPart);
+      if (inPart.length >= 3) next.push(inPart);
+    });
+    inside = next;
+  });
+  return outside; // le reste (dans la boîte) est jeté : c'est le jour
+}
+function cutHouseMeshBoxV55(mesh, box) {
+  var geo = mesh.geometry;
+  if (!geo || !geo.attributes.position) return 0;
+  mesh.updateWorldMatrix(true, false);
+  var inv = new THREE.Matrix4().copy(mesh.matrixWorld).invert();
+  var pos = geo.attributes.position, nor = geo.attributes.normal || null,
+      uv = geo.attributes.uv || null;
+  var idx = geo.index ? geo.index.array : null;
+  var triCount = idx ? idx.length / 3 : pos.count / 3;
+  var outP = [], outN = [], outUV = [], cut = 0;
+  var v = new THREE.Vector3();
+  function vertAt(vi) {
+    v.fromBufferAttribute(pos, vi).applyMatrix4(mesh.matrixWorld);
+    return { p: [v.x - HOUSE_POS.x, v.y, v.z - HOUSE_POS.z],
+             n: nor ? [nor.getX(vi), nor.getY(vi), nor.getZ(vi)] : null,
+             uv: uv ? [uv.getX(vi), uv.getY(vi)] : null };
+  }
+  function emit(poly) {
+    for (var i = 1; i + 1 < poly.length; i++) {
+      [poly[0], poly[i], poly[i + 1]].forEach(function (vt) {
+        v.set(vt.p[0] + HOUSE_POS.x, vt.p[1], vt.p[2] + HOUSE_POS.z).applyMatrix4(inv);
+        outP.push(v.x, v.y, v.z);
+        if (nor) outN.push(vt.n[0], vt.n[1], vt.n[2]);
+        if (uv) outUV.push(vt.uv[0], vt.uv[1]);
+      });
+    }
+  }
+  for (var t = 0; t < triCount; t++) {
+    var tri = [vertAt(idx ? idx[t * 3] : t * 3),
+               vertAt(idx ? idx[t * 3 + 1] : t * 3 + 1),
+               vertAt(idx ? idx[t * 3 + 2] : t * 3 + 2)];
+    var mn = [0, 1, 2].map(function (r) { return Math.min(tri[0].p[r], tri[1].p[r], tri[2].p[r]); });
+    var mx = [0, 1, 2].map(function (r) { return Math.max(tri[0].p[r], tri[1].p[r], tri[2].p[r]); });
+    var hits = mn[0] <= box.x1 && mx[0] >= box.x0 && mn[1] <= box.y1 &&
+               mx[1] >= box.y0 && mn[2] <= box.z1 && mx[2] >= box.z0;
+    if (!hits) { emit(tri); continue; }
+    cut++;
+    triOutsideBoxV55(tri, box).forEach(emit);
+  }
+  if (!cut) return 0;
+  var ng = new THREE.BufferGeometry();
+  ng.setAttribute('position', new THREE.Float32BufferAttribute(outP, 3));
+  if (nor) ng.setAttribute('normal', new THREE.Float32BufferAttribute(outN, 3));
+  if (uv) ng.setAttribute('uv', new THREE.Float32BufferAttribute(outUV, 2));
+  var seq = [];
+  for (var i2 = 0; i2 < outP.length / 3; i2++) seq.push(i2);
+  ng.setIndex(seq);
+  ng.computeBoundingSphere();
+  mesh.geometry = ng;
+  return cut;
+}
+function cutHouseNorthOpeningV55(sc) {
+  var doorBox = { x0: -0.97, x1: 0.97, y0: -0.05, y1: 2.52, z0: -3.10, z1: -2.70 };
+  var gateBox = { x0: -1.15, x1: 1.15, y0: -0.30, y1: 2.00, z0: -3.35, z1: -3.10 };
+  var win = findNode(sc, 'Window.007');
+  if (win) win.visible = false;   // fenêtre centrale RDC nord : remplacée par la porte
+  sc.updateMatrixWorld(true);
+  var done = {};
+  sc.traverse(function (o) {
+    if (!o.isMesh) return;
+    var nm = o.name || '';
+    // Le nom du nœud prime : les primitives enfants portent un nom de mesh.
+    var nodeName = (o.parent && o.parent !== sc && o.parent.name) ? o.parent.name : nm;
+    if (nodeName === 'Walls_Main' || nodeName === 'Walls_lower') {
+      done[nodeName] = (done[nodeName] || 0) + cutHouseMeshBoxV55(o, doorBox);
+    } else if (/^Fence/.test(nodeName)) {
+      done[nodeName] = (done[nodeName] || 0) + cutHouseMeshBoxV55(o, gateBox);
+    }
+  });
+  if (window.console) console.log('[SRT] ?v=55 jour entrée nord découpé (triangles touchés) :', done);
+}
+
 function applyAsset(key, gltf) {
   if (!scene) return;
   var sc = gltf.scene;
@@ -2703,44 +2940,186 @@ function applyAsset(key, gltf) {
     /* ?v=53 — aucun élément ville dans le showroom (retour Naya :
        route + herbe + poteau traversaient le plancher). Triangles
        ville dont le centroïde tombe dans l'emprise pivotée du local
-       (x 122,4..141,6 ; z -241,6..-210,4 ; y < 8,5) retirés. */
+       (x 122,4..141,6 ; z -241,6..-210,4 ; y < 8,5) retirés.
+       ?v=55 — le centroïde ne suffit pas : 12 longs triangles Color
+       (18,9 m, dessus y 0,116, centroïde x 119,7) traversaient le
+       showroom en bandes noires sur le marbre, et les bas de roues
+       des voitures pack (centroïde y <= 0,116) survivaient au seuil
+       y > 0,12. Recouvrement réel triangle/rectangle, clipping du
+       local (partie extérieure réémise : aucun trou au parvis),
+       anciens critères conservés en union. */
     (function () {
-      var removed53 = 0;
+      var removed53 = 0, removedMad55 = 0, removedCarLow55 = 0, clippedPieces55 = 0;
       var packHash53 = {};
-      PACK_CARS_ON_ROAD.forEach(function (r) {
+      PACK_CARS_ON_ROAD.forEach(function (r, ri) {
         for (var gx = Math.floor((r[0] - 0.15) / 20); gx <= Math.floor((r[2] + 0.15) / 20); gx++)
           for (var gz = Math.floor((r[1] - 0.15) / 20); gz <= Math.floor((r[3] + 0.15) / 20); gz++)
-            (packHash53[gx + ',' + gz] = packHash53[gx + ',' + gz] || []).push(r);
+            (packHash53[(gx + 64) * 256 + (gz + 64)] = packHash53[(gx + 64) * 256 + (gz + 64)] || []).push(ri);
       });
       function packCarHit53(x, z) {
-        var cell = packHash53[Math.floor(x / 20) + ',' + Math.floor(z / 20)];
+        var cell = packHash53[(Math.floor(x / 20) + 64) * 256 + (Math.floor(z / 20) + 64)];
         if (!cell) return false;
         for (var i = 0; i < cell.length; i++) {
-          var r = cell[i];
+          var r = PACK_CARS_ON_ROAD[cell[i]];
           if (x > r[0] - 0.15 && x < r[2] + 0.15 && z > r[1] - 0.15 && z < r[3] + 0.15) return true;
         }
         return false;
       }
+      /* ?v=55 : recouvrement réel avec une emprise voiture (+0,15),
+         candidats via les cellules traversées par la boîte du
+         triangle (petits triangles uniquement, garde en amont). */
+      /* Préfiltre proximité : centroïde à moins de 2,65 m d'une
+         emprise (triangle <= 2,5 m : recouvrement impossible
+         au-delà), évite 350 000 requêtes hash ville entière. */
+      var packHashNear55 = {};
+      PACK_CARS_ON_ROAD.forEach(function (r, ri) {
+        for (var gx = Math.floor((r[0] - 2.65) / 20); gx <= Math.floor((r[2] + 2.65) / 20); gx++)
+          for (var gz = Math.floor((r[1] - 2.65) / 20); gz <= Math.floor((r[3] + 2.65) / 20); gz++)
+            (packHashNear55[(gx + 64) * 256 + (gz + 64)] = packHashNear55[(gx + 64) * 256 + (gz + 64)] || []).push(ri);
+      });
+      function packCarNear55(x, z) {
+        var cell = packHashNear55[(Math.floor(x / 20) + 64) * 256 + (Math.floor(z / 20) + 64)];
+        if (!cell) return false;
+        for (var i = 0; i < cell.length; i++) {
+          var r = PACK_CARS_ON_ROAD[cell[i]];
+          if (x > r[0] - 2.65 && x < r[2] + 2.65 && z > r[1] - 2.65 && z < r[3] + 2.65) return true;
+        }
+        return false;
+      }
+      var packSeen55 = new Int32Array(PACK_CARS_ON_ROAD.length), packStamp55 = 0;
+      function packCarOverlap55(vx0, vz0, vx1, vz1, vx2, vz2, minX, minZ, maxX, maxZ) {
+        packStamp55++;
+        for (var gx = Math.floor(minX / 20); gx <= Math.floor(maxX / 20); gx++)
+          for (var gz = Math.floor(minZ / 20); gz <= Math.floor(maxZ / 20); gz++) {
+            var cell = packHash53[(gx + 64) * 256 + (gz + 64)];
+            if (!cell) continue;
+            for (var i = 0; i < cell.length; i++) {
+              if (packSeen55[cell[i]] === packStamp55) continue;
+              packSeen55[cell[i]] = packStamp55;
+              var r = PACK_CARS_ON_ROAD[cell[i]];
+              if (triRectOverlap55(vx0, vz0, vx1, vz1, vx2, vz2, r[0] - 0.15, r[1] - 0.15, r[2] + 0.15, r[3] + 0.15)) return true;
+            }
+          }
+        return false;
+      }
+      var carMats55 = { 'Color': 1, 'Color.001': 1, 'Color_Glossy': 1, 'Color_Glossy.001': 1,
+        'Car_Color': 1, 'Car_Headlights': 1, 'Car_Taillights': 1,
+        'Glass': 1, 'Glass.001': 1, 'Metal': 1, 'Emissive': 1 };
+      var clipJobs55 = [];
       sc.traverse(function (o) {
         if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
         o.updateWorldMatrix(true, false);
         var pos = o.geometry.attributes.position, idx = o.geometry.index;
-        var v = new THREE.Vector3(), keep = [];
+        var matName55 = (!Array.isArray(o.material) && o.material) ? (o.material.name || '') : '';
+        var isCarMat55 = !!carMats55[matName55];
+        var posArr55 = pos.array, idxArr55 = idx ? idx.array : null;
+        var e55 = o.matrixWorld && o.matrixWorld.elements;
+        var ident55 = !e55 || (e55[0] === 1 && e55[5] === 1 && e55[10] === 1 && e55[15] === 1 &&
+          e55[12] === 0 && e55[13] === 0 && e55[14] === 0 && e55[1] === 0 && e55[2] === 0 &&
+          e55[4] === 0 && e55[6] === 0 && e55[8] === 0 && e55[9] === 0);
+        var v = new THREE.Vector3(), keep = [], pieces55 = [];
         var triCount = idx ? idx.count / 3 : pos.count / 3;
         for (var t = 0; t < triCount; t++) {
-          var cx = 0, cy = 0, cz = 0, ids = [];
+          var cx = 0, cy = 0, cz = 0, id0 = 0, id1 = 0, id2 = 0;
+          var vx0 = 0, vy0 = 0, vz0 = 0, vx1 = 0, vy1 = 0, vz1 = 0, vx2 = 0, vy2 = 0, vz2 = 0;
           for (var k = 0; k < 3; k++) {
-            var vi = idx ? idx.getX(t * 3 + k) : t * 3 + k; ids.push(vi);
-            v.fromBufferAttribute(pos, vi).applyMatrix4(o.matrixWorld);
-            cx += v.x / 3; cy += v.y / 3; cz += v.z / 3;
+            var vi = idxArr55 ? idxArr55[t * 3 + k] : t * 3 + k;
+            var px55, py55, pz55;
+            if (ident55) { px55 = posArr55[vi * 3]; py55 = posArr55[vi * 3 + 1]; pz55 = posArr55[vi * 3 + 2]; }
+            else { v.fromBufferAttribute(pos, vi).applyMatrix4(o.matrixWorld); px55 = v.x; py55 = v.y; pz55 = v.z; }
+            cx += px55 / 3; cy += py55 / 3; cz += pz55 / 3;
+            if (k === 0) { id0 = vi; vx0 = px55; vy0 = py55; vz0 = pz55; }
+            else if (k === 1) { id1 = vi; vx1 = px55; vy1 = py55; vz1 = pz55; }
+            else { id2 = vi; vx2 = px55; vy2 = py55; vz2 = pz55; }
+          }
+          var triMinX = Math.min(vx0, vx1, vx2), triMaxX = Math.max(vx0, vx1, vx2);
+          var triMinY = Math.min(vy0, vy1, vy2), triMaxY = Math.max(vy0, vy1, vy2);
+          var triMinZ = Math.min(vz0, vz1, vz2), triMaxZ = Math.max(vz0, vz1, vz2);
+          /* ?v=55 MadRidaz : tout triangle qui RECOUVRE l'emprise du
+             local sous le plafond (4,40) et au-dessus du dessous du
+             plancher est clippé : la partie intérieure disparaît,
+             la partie extérieure est réémise telle quelle (bandes
+             du parvis, sols, façades : aucun trou dehors). Le sol
+             marbre (dessus y 0) n'a plus rien à traverser. */
+          if (triMinY < 4.4 && triMaxY > -0.01 &&
+              triMaxX > 122.4 && triMinX < 141.6 && triMaxZ > -241.6 && triMinZ < -210.4 &&
+              triRectOverlap55(vx0, vz0, vx1, vz1, vx2, vz2, 122.4, -241.6, 141.6, -210.4)) {
+            var verts55 = [
+              { x: vx0, z: vz0, w: [{ id: id0, p: 1 }] },
+              { x: vx1, z: vz1, w: [{ id: id1, p: 1 }] },
+              { x: vx2, z: vz2, w: [{ id: id2, p: 1 }] }
+            ];
+            var pc55 = clipTriOutsideRect55(verts55, 122.4, -241.6, 141.6, -210.4);
+            for (var pi55 = 0; pi55 < pc55.length; pi55++) pieces55.push(pc55[pi55]);
+            removedMad55++;
+            continue;
           }
           if (cx > 122.4 && cx < 141.6 && cz > -241.6 && cz < -210.4 && cy < 8.5) { removed53++; continue; }
           if (cy > 0.12 && cy < 2.8 && packCarHit53(cx, cz)) { removed53++; continue; }   // ?v=53 suite : voiture pack garée sur la chaussée
-          keep.push(ids[0], ids[1], ids[2]);
+          /* ?v=55 voitures pack : bas de roues/carrosserie sous
+             l'ancien seuil (centroïde y <= 0,116, sommets jusqu'à
+             0,185) et triangles recouvrant l'emprise centroïde
+             dehors. Gardes : petit triangle, entièrement sous
+             2,80 m, pneus enfoncés jusqu'à y -0,091 inclus,
+             faces de bordure y -0,126 conservées, pas un dessus plat de trottoir/
+             marquage (y <= 0,14 conservé), matériaux carrosserie
+             uniquement (Routes/Tile/Grass/Sol jamais touchés). */
+          if (isCarMat55 && triMaxY > 0.02 && triMaxY < 2.8 && triMinY >= -0.10 &&
+              (triMaxX - triMinX) <= 2.5 && (triMaxZ - triMinZ) <= 2.5 &&
+              !(triMaxY - triMinY <= 0.012 && triMaxY <= 0.14) &&
+              packCarNear55(cx, cz) &&
+              packCarOverlap55(vx0, vz0, vx1, vz1, vx2, vz2, triMinX, triMinZ, triMaxX, triMaxZ)) {
+            removedCarLow55++;
+            continue;
+          }
+          keep.push(id0, id1, id2);
         }
         if (keep.length / 3 !== triCount) o.geometry.setIndex(keep);
+        if (pieces55.length) clipJobs55.push({ mesh: o, pieces: pieces55 });
       });
-      if (window.console) console.log('[SRT] ?v=53 triangles ville retirés dans le local :', removed53);
+      /* ?v=55 : réémission des parties clippées hors local, un mesh
+         par matériau d'origine, attributs interpolés exactement. */
+      clipJobs55.forEach(function (job) {
+        var src = job.mesh, geo = new THREE.BufferGeometry();
+        var vertDesc = [];
+        job.pieces.forEach(function (pc) {
+          for (var j = 1; j + 1 < pc.length; j++) {
+            vertDesc.push(pc[0], pc[j], pc[j + 1]);
+            clippedPieces55++;
+          }
+        });
+        Object.keys(src.geometry.attributes).forEach(function (name) {
+          var attr = src.geometry.attributes[name];
+          var Arr = attr.array.constructor;
+          var out = new Arr(vertDesc.length * attr.itemSize);
+          var isInt = !(attr.array instanceof Float32Array) && !(attr.array instanceof Float64Array);
+          for (var vi3 = 0; vi3 < vertDesc.length; vi3++) {
+            for (var c = 0; c < attr.itemSize; c++) {
+              var sum = 0;
+              vertDesc[vi3].w.forEach(function (e) {
+                sum += e.p * attr.array[e.id * attr.itemSize + c];
+              });
+              out[vi3 * attr.itemSize + c] = isInt ? Math.round(sum) : sum;
+            }
+          }
+          var na = new THREE.BufferAttribute(out, attr.itemSize);
+          na.normalized = attr.normalized;
+          geo.setAttribute(name, na);
+        });
+        var idx55 = [];
+        for (var ii = 0; ii < vertDesc.length; ii++) idx55.push(ii);
+        geo.setIndex(idx55);
+        geo.computeBoundingSphere();
+        var cm = new THREE.Mesh(geo, src.material);
+        cm.name = 'MadRidazClipV55-' + (src.material && src.material.name ? src.material.name : 'ville');
+        cm.matrix.copy(src.matrixWorld);
+        cm.matrixAutoUpdate = false;
+        cm.castShadow = false; cm.receiveShadow = true;
+        sc.add(cm);
+      });
+      if (window.console) console.log('[SRT] ?v=55 triangles ville retirés :', removed53 + removedMad55 + removedCarLow55,
+        '(ancien critère :', removed53, ', clippés local MadRidaz :', removedMad55,
+        '->', clippedPieces55, 'triangles réémis dehors, bas de voitures pack :', removedCarLow55, ')');
     })();
     citySceneRef = sc;   // ?v=36 : cible du masque végétation si le GLB arrive après   // ?v=26 : textures réelles sur tout l'extérieur
     if (fountainTemplate) removeOldCityFountains(sc);   // ?v=54 : anciennes fontaines ville remplacées
@@ -2770,6 +3149,7 @@ function applyAsset(key, gltf) {
        (50 pièces CC0 déjà placées en coordonnées coque) ; la coque
        procédurale ne garde que murs/sols/déco non remplacée. */
     buildHouseShell();
+    cutHouseNorthOpeningV55(sc);   // ?v=55 : jour réel porte nord + portillon, avant retexturation
     // PASSE DÉCO EXTÉRIEURE (2026-12-21) : matériaux retravaillés du
     // modèle en ville (enduit, ardoise, pelouse, pavés, dalles) +
     // éléments de vraie maison ajoutés en code (voir buildHouseExterior).
@@ -2780,31 +3160,10 @@ function applyAsset(key, gltf) {
        voir applyAsset 'porte'). Déclencheur d'entrée, ancre de sortie
        et collisions inchangés ; rien devant la porte des deux côtés. */
     if (fountainTemplate) { var oldGardenFountain = findNode(sc, 'Fontaine_Jardin'); if (oldGardenFountain) permanentHide(oldGardenFountain); }   // ?v=54
-    ['Door_glasswall1', 'Door_glasswall2', 'Ground_floor_glasswall'].forEach(function (n) {
-      var leaf = findNode(sc, n); if (leaf) leaf.visible = false;   // ?v=53 suite : ancienne baie sud fermée par le mur (entrée au nord)
-    });
-    /* ?v=53 suite : jour visuel dans la clôture nord, en face de la
-       nouvelle entrée (triangles Fence* dans l'ouverture x ±1,35). */
-    sc.updateMatrixWorld(true);
-    sc.traverse(function (o) {
-      if (!o.isMesh || !/^Fence/.test(o.name || '') || !o.geometry || !o.geometry.attributes.position) return;
-      o.updateWorldMatrix(true, false);
-      var posF = o.geometry.attributes.position, idxF = o.geometry.index;
-      var vF = new THREE.Vector3(), keepF = [];
-      var triF = idxF ? idxF.count / 3 : posF.count / 3;
-      for (var tF = 0; tF < triF; tF++) {
-        var cxF = 0, cyF = 0, czF = 0, idsF = [];
-        for (var kF = 0; kF < 3; kF++) {
-          var viF = idxF ? idxF.getX(tF * 3 + kF) : tF * 3 + kF; idsF.push(viF);
-          vF.fromBufferAttribute(posF, viF).applyMatrix4(o.matrixWorld);
-          cxF += vF.x / 3; cyF += vF.y / 3; czF += vF.z / 3;
-        }
-        if (cxF > HOUSE_POS.x - 1.35 && cxF < HOUSE_POS.x + 1.35 &&
-            czF > HOUSE_POS.z - 3.55 && czF < HOUSE_POS.z - 2.95 && cyF < 2.2) continue;
-        keepF.push(idsF[0], idsF[1], idsF[2]);
-      }
-      if (keepF.length / 3 !== triF) o.geometry.setIndex(keepF);
-    });
+    /* ?v=55 : baie vitrée SUD d'origine conservée FERMÉE (Door_glasswall
+       + Ground_floor_glasswall visibles, collider sud plein) : en ?v=53
+       elle était masquée, ce qui laissait un trou béant dans la façade
+       sud. L'entrée est au nord, dans le jour découpé ci-dessus. */
   } else if (key === 'porte') {
     /* ?v=33 — PORTE D'ENTRÉE DE LA MAISON (demande de Naya : « va
        chercher sur les sites 3d »). French Doors de Mint.gg, CC0 1.0,
@@ -2818,7 +3177,7 @@ function applyAsset(key, gltf) {
     sc.name = 'PorteEntreeMaison';
     sc.scale.setScalar(1.346);
     sc.rotation.y = Math.PI;   // ?v=53 suite : face avant vers le nord, la rue
-    sc.position.set(HOUSE_POS.x - 0.023, 1.28, HOUSE_POS.z - 2.82);
+    sc.position.set(HOUSE_POS.x, 1.28, HOUSE_POS.z - 2.82);   // ?v=55 : centrée x = 0 dans le jour x[-0,97 ; 0,97] (était -0,023, alignée sur l'ancienne baie sud)
     setShadow(sc, true, true);
     scene.add(sc);
   } else if (key === 'avions') {
@@ -3086,6 +3445,14 @@ function applyAsset(key, gltf) {
        base y=0 : pose directe sur le sol RDC. Frigo/gazinière exemptés
        du fondu pendant boire/manger. */
     sc.position.set(SHELL_HOUSE_POS.x, HOUSE_FLOOR_RDC, SHELL_HOUSE_POS.z);
+    /* ?v=55 : salle à manger décalée de +1,85 m à l'est (table centre
+       2,60 ; -5,25) : plus rien devant la porte d'entrée nord ni sur
+       le chemin spawn (0 ; -6,6) -> intérieur. Colliders/grille
+       HOUSE_FURNITURE_V36 alignés, tapis et suspension suivent. */
+    ['Maison_TableManger', 'Maison_ChaiseMangerNord1', 'Maison_ChaiseMangerSud1',
+     'Maison_ChaiseMangerNord2', 'Maison_ChaiseMangerSud2'].forEach(function (n) {
+      var nd = sc.getObjectByName(n); if (nd) nd.position.x += 1.85;
+    });
     scene.add(sc);
     sc.traverse(function (o) {
       var envM = ensureHouseEnv();
@@ -4029,12 +4396,12 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
     parts.forEach(function (m) { registerFadeWall(m, HX(Math.min(x0, x1)), HZ(Math.min(z0, z1)), HX(Math.max(x0, x1)), HZ(Math.max(z0, z1)), 'maison'); });
   }
   // Mur sud (porte vitrée au centre, x[-1,15 ; 1,15])
-  wall(-13, 8.35, -3.62, 8.65, wallSalon); wains(-13, 8.35, -3.62, 8.65, 'N', lowSalon, white);
+  wall(-13, 8.35, -3.38, 8.65, wallSalon); wains(-13, 8.35, -3.38, 8.65, 'N', lowSalon, white);   // ?v=55 : fente verticale x[-3,62 ; -3,38] fermée
   wall(-3.38, 8.35, 4.88, 8.65, wallCuisine);   // ?v=53 suite : sud plein, entrée au nord
   wains(-3.38, 8.35, 4.88, 8.65, 'N', lowCuisine, white);
   wall(5.12, 8.35, 13, 8.65, wallChambre); wains(5.12, 8.35, 13, 8.65, 'N', lowChambre, white);
   // Mur nord
-  wall(-13, -8.65, -3.62, -8.35, wallSalon); wains(-13, -8.65, -3.62, -8.35, 'S', lowSalon, white);
+  wall(-13, -8.65, -3.38, -8.35, wallSalon); wains(-13, -8.65, -3.38, -8.35, 'S', lowSalon, white);   // ?v=55 : fente verticale x[-3,62 ; -3,38] fermée
   wall(-3.38, -8.65, -1.15, -8.35, wallWarm); wall(1.15, -8.65, 4.88, -8.35, wallWarm);   // ?v=53 suite : jour d'entrée nord x[-1,15;1,15]
   wains(-3.38, -8.65, -1.15, -8.35, 'S', lowBureau, white); wains(1.15, -8.65, 4.88, -8.35, 'S', lowBureau, white);
   wall(5.12, -8.65, 13, -8.35, wallBain); wains(5.12, -8.65, 13, -8.35, 'S', lowBain, white);
@@ -4050,7 +4417,27 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
   wall(4.88, -4.2, 5.12, -2.12, wallWarm); wains(4.88, -4.2, 5.12, -2.12, 'W', lowBureau, white); wains(4.88, -4.2, 5.12, -2.12, 'E', lowBain, white);
   wall(4.88, -1.88, 5.12, 3.4, wallWarm); wains(4.88, -1.88, 5.12, 3.4, 'W', lowCuisine, white); wains(4.88, -1.88, 5.12, 3.4, 'E', lowChambre, white);
   wall(4.88, 5.0, 5.12, 8.5, wallWarm); wains(4.88, 5.0, 5.12, 8.5, 'W', lowCuisine, white); wains(4.88, 5.0, 5.12, 8.5, 'E', lowChambre, white);
-  pbox(0.05, 2.9, 6.1, wallBlue, -12.82, 1.55, 0.45, G);                                  // accent bleu nuit derrière la TV (écho au studio)
+  /* ?v=55 (demande de Naya) : texture tasseaux bois clair sur béton
+     anthracite fournie par Naya, appliquée UNIQUEMENT au panneau
+     derrière la TV du salon (6,10 x 2,90 m, centre z = 0,45,
+     face x = -12,795 ; les autres murs bleus et l'extérieur sont
+     inchangés). Photo telle quelle (bordure claire retirée, raccords
+     rendus continus, aucune recoloration), diffuse + normale + ARM
+     comme les autres textures maison, repli lattes procédurales si
+     les fichiers manquent. Échelle réelle : tuile carrée de 1,525 m
+     (repeat 4 x 1,902, aucun étirement), tasseau mesuré sur la photo
+     42/1198 de tuile = 5,3 cm de large, pas de 7,6 cm ; les panneaux
+     de tasseaux encadrent la TV (centre z = 0,5) symétriquement et
+     les bords du panneau tombent dans le béton. */
+  var tvWallDiff = houseTex('maison-mur-tv-tasseaux-naya-diff.jpg', true, 4, 1.902, function () { return verticalSlatTexture(1, 1).image; });
+  var tvWallNor = houseTex('maison-mur-tv-tasseaux-naya-nor.jpg', false, 4, 1.902, flatNorImg);
+  var tvWallArm = houseTex('maison-mur-tv-tasseaux-naya-arm.jpg', false, 4, 1.902, midArmImg);
+  var tvWallArmRough = houseTex('maison-mur-tv-tasseaux-naya-arm.jpg', false, 4, 1.902, midArmImg);
+  [tvWallDiff, tvWallNor, tvWallArm, tvWallArmRough].forEach(function (t) { t.offset.set(0, 0.55); });
+  var tvWallPanel = pbox(0.05, 2.9, 6.1, std({ map: tvWallDiff, normalMap: tvWallNor, normalScale: new THREE.Vector2(0.7, 0.7), aoMap: tvWallArm, aoMapIntensity: 0.85, roughnessMap: tvWallArmRough, roughness: 1.0, metalness: 0.0 }, 0.35), -12.82, 1.55, 0.45, G);
+  tvWallPanel.name = 'MurTVTasseauxNaya';
+  tvWallPanel.geometry.setAttribute('uv2', tvWallPanel.geometry.attributes.uv);   // canal requis par aoMap (comme pfloorUV2)
+  registerFadeWall(tvWallPanel, HX(-13.15), HZ(-8.5), HX(-12.85), HZ(8.5), 'maison');   // s'efface avec le mur ouest (comme slatPanel ci-dessous)
   /* Accent LATTES DE BOIS verticales pleine hauteur sur le mur ouest
      du salon (photo games room de Naya) : x = -12,96, z de 3,6 à 8,4 —
      le TV (z ≈ 0,5) n'est pas couvert. Enregistré pour la transparence
@@ -4090,6 +4477,13 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
   trimV(5, -5.8); trimV(5, -4.2); trimL(5, -5.0, true, 1.72);
   trimV(5, 3.4); trimV(5, 5.0); trimL(5, 4.2, true, 1.72);
   trimV(-1.15, -8.5); trimV(1.15, -8.5); trimL(0, -8.5, false, 2.42);
+  /* ?v=55 : LINTEAU au-dessus de la porte d'entrée intérieure
+     (jour x[-1,15 ; 1,15], battants vitrés h 2,40) : avant, le jour
+     montait jusqu'au plafond (3,55) et l'écriteau SORTIE flottait
+     dans l'ouverture, devant l'affiche Shade Radio qui bouchait la
+     moitié droite du jour (photo de Naya). */
+  var doorLintel = pbox(2.30, 1.13, 0.30, wallWarm, 0, 2.985, -8.50, G);
+  registerFadeWall(doorLintel, HX(-1.15), HZ(-8.65), HX(1.15), HZ(-8.35), 'maison');
   /* Portes vitrées coulissantes de l'entrée (proximité, comme avant) */
   var glassMat = new THREE.MeshLambertMaterial({ color: 0x9fd4e8, transparent: true, opacity: 0.42 });
   var gdL = pbox(1.12, 2.4, 0.06, glassMat, -0.57, 1.2, -8.5, G);
@@ -4118,7 +4512,7 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
   /* Écriteau SORTIE au-dessus de la porte d'entrée, côté intérieur
      (dans le jour de la porte vitrée, au-dessus des battants coulissants) */
   var exitSign = signMesh('SORTIE', 1.30, 0.32, '#1c1e22', true);
-  exitSign.position.set(0, 2.62, -8.38); exitSign.rotation.y = 0;
+  exitSign.position.set(0, 2.98, -8.33); exitSign.rotation.y = 0;   // ?v=55 : plaqué sur le linteau (face intérieure z = -8,35), plus flottant dans le jour
   G.add(exitSign);
   /* Fausses fenêtres lumineuses AVEC RIDEAUX (la coque est sous la ville :
      aucun vrai jour possible — des panneaux clairs encadrés donnent la
@@ -4148,7 +4542,7 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
   }
   fakeWindow(-9.5, -8.33, 0, 1.7, 1.78, 0x7a3038); fakeWindow(-5.5, -8.33, 0, 1.7, 1.78, 0x7a3038);
   fakeWindow(-9.5, 8.33, Math.PI, 1.7, 1.78, 0x7a3038); fakeWindow(-5.5, 8.33, Math.PI, 1.7, 1.78, 0x7a3038);
-  fakeWindow(-1.6, -8.33, 0, 1.5, 1.78, 0x8a7360); fakeWindow(3.2, -8.33, 0, 1.5, 1.78, 0x8a7360);
+  fakeWindow(-2.55, -8.33, 0, 1.5, 1.78, 0x8a7360); fakeWindow(3.2, -8.33, 0, 1.5, 1.78, 0x8a7360);   // ?v=55 : fenêtre ouest entièrement sur le segment de mur x[-3,38 ; -1,15] (était à -1,6, à cheval sur le jour de porte)
   fakeWindow(3.45, 8.33, Math.PI, 1.3, 1.78, 0xa8573c);
   fakeWindow(9.0, 8.33, Math.PI, 1.9, 1.78, 0x5a6b84);
   fakeWindow(8.9, -8.33, 0, 1.0, 2.1, 0x9fc4bd);
@@ -4232,9 +4626,9 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
   var books = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.0), new THREE.MeshBasicMaterial({ map: booksTexture() }));
   books.position.set(4.44, 1.1, -6.89); books.rotation.y = -Math.PI / 2;
   G.add(books);
-  pbox(1.4, 1.05, 0.05, woodDark, 0.75, 1.75, -8.32, G);                                   // affiche Shade Radio DÉPLACÉE sur le mur nord de l'espace ouvert (elle était sur la cloison P1, supprimée)
-  var art2 = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.95), new THREE.MeshBasicMaterial({ map: artTexture() }));
-  art2.position.set(0.75, 1.75, -8.29);
+  pbox(1.1, 0.85, 0.05, woodDark, 1.80, 1.75, -8.32, G);                                   // ?v=55 : affiche Shade Radio sur le segment de mur EST de la porte x[1,25 ; 2,35] (était centrée 0,75, elle bouchait la moitié droite du jour d'entrée)
+  var art2 = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.75), new THREE.MeshBasicMaterial({ map: artTexture() }));
+  art2.position.set(1.80, 1.75, -8.29);
   G.add(art2);
   // (Le bureau moderne, son moniteur vivant, sa chaise et son tapis ont
   // quitté cette zone : ils forment le COIN STUDIO DE LA CHAMBRE, voir
@@ -4242,13 +4636,13 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
 
   /* ----- SALLE À MANGER (centre-nord de l'espace ouvert, à la place
      de l'ancien bureau) : table procédurale, tapis, suspension ----- */
-  pfloor(3.2, 2.4, rugMat(), 0.75, -5.25, G, 0.018);   // tapis sous la table (?v=24 : PBR, voir rugMat)
+  pfloor(3.2, 2.4, rugMat(), 2.60, -5.25, G, 0.018);   // tapis sous la table (?v=55 : suit la table décalée à l'est, entrée dégagée)
   /* ?v=36 : table + 4 chaises procédurales SUPPRIMÉES (vraies pièces GLB) ; tapis et suspension conservés. */
   var dCone2 = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.24, 12), black);                       // suspension au-dessus de la table
-  dCone2.position.set(0.75, 2.52, -5.25); G.add(dCone2);
+  dCone2.position.set(2.60, 2.52, -5.25); G.add(dCone2);   // ?v=55 : suit la table
   var dBulb2 = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffe9b8 }));
-  dBulb2.position.set(0.75, 2.36, -5.25); G.add(dBulb2);
-  addHalo(0.75, 2.36, -5.25, 1.15);
+  dBulb2.position.set(2.60, 2.36, -5.25); G.add(dBulb2);
+  addHalo(2.60, 2.36, -5.25, 1.15);
 
   /* ----- SALLE DE BAIN ----- */
   /* ?v=36 : baignoire, WC, meuble vasque, miroir et étagère
@@ -4256,6 +4650,31 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
      panier conservés. */
   pbox(0.5, 0.7, 0.04, lam(0xa8573c), 8.9, 1.25, -8.33, G);                                 // serviette
   pfloor(1.7, 0.8, lam(0xd8e4e0), 7.0, -6.85, G, 0.018);                                   // tapis de bain
+  /* ?v=55 : EAU DU BAIN (photo de Naya : cuve sèche). Baignoire
+     x[6,17 ; 7,92], z[-8,29 ; -7,41], rebord 0,64 : surface
+     elliptique translucide à y = 0,50 (0,14 sous le rebord),
+     demi-axes 0,72 x 0,30 (dans la cuve intérieure ~1,49 x 0,62),
+     mousse déterministe, léger clapotis dans animate(). Visible
+     uniquement pendant le bain (bascule dans l'action). */
+  bathWaterGroup = new THREE.Group();
+  bathWaterGroup.position.set(7.045, 0.50, -7.85);
+  var bathWater = new THREE.Mesh(new THREE.CircleGeometry(1, 40),
+    new THREE.MeshStandardMaterial({ color: 0x6fc7de, transparent: true, opacity: 0.72,
+      roughness: 0.15, metalness: 0.0, depthWrite: false }));
+  bathWater.rotation.x = -Math.PI / 2;
+  bathWater.scale.set(0.72, 0.30, 1);
+  bathWaterGroup.add(bathWater);
+  var foamMat = lam(0xf6fbfa);
+  [[-0.45, 0.05, 0.10], [-0.25, -0.12, 0.08], [-0.05, 0.10, 0.09], [0.15, -0.08, 0.11],
+   [0.35, 0.08, 0.09], [0.52, -0.04, 0.08], [0.05, -0.02, 0.07], [-0.35, 0.14, 0.07]
+  ].forEach(function (f) {
+    var bub = new THREE.Mesh(new THREE.SphereGeometry(f[2], 10, 8), foamMat);
+    bub.scale.y = 0.35;
+    bub.position.set(f[0], 0.012, f[1]);
+    bathWaterGroup.add(bub);
+  });
+  bathWaterGroup.visible = false;
+  G.add(bathWaterGroup);
   var basket = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 0.55, 12), lam(0xb9a888)); // panier à linge
   basket.position.set(11.9, 0.275, -2.65);   // ?v=36 : décalé hors de la vraie étagère bain GLB G.add(basket);
   var vPot = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.12, 8), lam(0xa8573c));
@@ -6037,14 +6456,20 @@ function buildHouseExterior() {
   /* ?v=33 : habillage métal noir autour de la nouvelle porte d'entrée
      (1,85 m de large dans l'ouverture de 1,94 m : jours latéraux de
      ~4,5 cm comblés, linteau sous le cadre de baie y 2,60). */
-  [-0.945, 0.991].forEach(function (x) {
+  [-0.97, 0.97].forEach(function (x) {   // ?v=55 : habillages sur les montants du jour réel
     var trim = pbox(0.09, 2.52, 0.08, ensureHouseFrameMat(), x, 1.28, -2.96, G);
     trim.name = 'HabillagePorteEntreeMetalNaya';
     boxProjectUVs(trim.geometry, 1 / 0.6); ensureUV2(trim.geometry);
   });
-  var lintel = pbox(2.02, 0.09, 0.08, ensureHouseFrameMat(), 0.023, 2.565, -2.96, G);
+  var lintel = pbox(2.03, 0.09, 0.08, ensureHouseFrameMat(), 0, 2.565, -2.96, G);   // ?v=55 : linteau centré sur le jour
   lintel.name = 'HabillagePorteEntreeMetalNaya';
   boxProjectUVs(lintel.geometry, 1 / 0.6); ensureUV2(lintel.geometry);
+  /* ?v=55 : montants du portillon de clôture (jour x[-1,15 ; 1,15],
+     clôture z = -3,24, hauteur 1,92) + écriteau ENTRÉE au-dessus de
+     la porte noire, face à la rue (nord). Rien devant la porte. */
+  [-1.15, 1.15].forEach(function (x) { pbox(0.09, 1.95, 0.09, metalDark, x, 0.975, -3.24, G); });
+  var entreeSign = signMesh('ENTRÉE', 1.30, 0.32, '#1c1e22', true);
+  entreeSign.position.set(0, 2.82, -3.04); entreeSign.rotation.y = Math.PI; G.add(entreeSign);
   /* Lanternes d'entrée chaudes + halo, et vraie lumière d'accueil */
   [-1.85, 1.85].forEach(function (x) {
     pbox(0.12, 0.3, 0.1, metalDark, x, 2.35, -3.1, G);
@@ -6468,6 +6893,140 @@ function buildTowerGroundFloor() {
      vrais modèles 3D gratuits (mobilier-tour.glb, ?v=29), disque
      d'or au-dessus du canapé (GLB studio déplacé). Tapis seul ici. */
   /* ?v=36 : tapis cellule procédural SUPPRIMÉ (vrai tapis du GLB tour). */
+
+  /* ===== PASSE ?v=55 — 53 POCHETTES D'ALBUMS EN CADRES, HALL =====
+     Images de Naya telles quelles (préparation technique seule :
+     redimensionnement max 600 px, aucun recadrage, aucune
+     recoloration), textures/hall-pochette-01..53-*.jpg chargées
+     par houseTex (?v=ASSET_VERSION, repli assets/textures/).
+     Cadre vinyle ~0,74 m de côté extérieur (image 0,62 m, passe-
+     partout noir 0,03 m, baguette dorée en relief 0,03 x 0,07 m,
+     même esprit que les posters MadRidaz ?v=47), une rangée
+     dense par mur, centre à +1,95 m du sol du hall = hauteur de
+     regard du personnage (2,10 m), bas +1,58 m (au-dessus du
+     mobilier, h <= 1,14 m), haut +2,32 m (sous STUDIO/ON AIR
+     +2,60/+3,02, SORTIE +2,80). Pas de grille : 1,31-1,75 m sur
+     les longs murs, 1,28 m sur les murs nord/sud — densifiable
+     (pas 1,15 m / cadre 0,66 m) si d'autres lots arrivent.
+     Coordonnées LOCALES du hall (x 3,65 cloison ouest -> 13,85
+     mur est ; z -17,85 nord -> +17,85 sud ; cadres décalés de
+     0,07 m de la face) :
+     - OUEST (Cloison_Hall, ry=+pi/2, x=3,72, 18 cadres) : IAM,
+       Eminem, Fugees au nord z=-16,6..-7,43 ; 2Pac, NTM derrière
+       le bar, Nèg' Marrons, Snoop Dogg z=-3,9..+9,9 (porte
+       STUDIO z=-5,98 dégagée : bords -7,06/-4,27 ; machines sud
+       z>=10,70 : bord +10,27, écriteaux z>=11,15 hors zone) ;
+     - EST (Mur_Est, ry=-pi/2, x=13,78, 19 cadres) : Sniper,
+       Lunatic, Première Classe, Doc Gynéco, Cypress Hill au nord
+       z=-16,6..-2,6 ; Fonky Family, Ärsenik, Secteur Ä,
+       Ministère A.M.E.R., 50 Cent au sud z=+2,6..+16,6 (entrée
+       z=-1,12..+1,12 et SORTIE dégagées : bords -2,23/+2,23) ;
+     - NORD (ry=0, z=-17,78, 8 cadres) : Wu-Tang x3, Dr. Dre x2,
+       Notorious B.I.G. x3, x=4,28..13,24 pas 1,28 m ;
+     - SUD (ry=pi, z=17,78, 8 cadres) : Booba x4, Stomy Bugsy,
+       Passi, Mobb Deep x2, mêmes x que le nord.
+     Aucun cadre devant une porte, un passage ou un écriteau ;
+     aucun collider ajouté (cadres au mur, bas à +1,58 m).
+     Ratio image respecté (imgH = imgW / ratio, aucune déformation
+     pour les sources non carrées, ex. Ministère A.M.E.R. 480x406). */
+  (function () {
+    var envP = ensureHouseEnv();
+    var goldFrame = new THREE.MeshStandardMaterial({
+      color: 0xc9a227, metalness: 0.85, roughness: 0.32,
+      envMap: envP, envMapIntensity: 1.0
+    });
+    var matBlack = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9, metalness: 0.0 });
+    function darkFallback() {
+      var cv = document.createElement('canvas'); cv.width = cv.height = 64;
+      var c = cv.getContext('2d'); c.fillStyle = '#222222'; c.fillRect(0, 0, 64, 64);
+      return cv;
+    }
+    /* [fichier, ratio l/h, x local, z local, rotationY] */
+    var POCHETTES = [
+      ['hall-pochette-17-iam-ombre-est-lumiere.jpg', 400 / 407, 3.72, -16.6, Math.PI / 2],
+      ['hall-pochette-15-iam-ecole-du-micro-d-argent.jpg', 1.0, 3.72, -15.29, Math.PI / 2],
+      ['hall-pochette-16-iam-revoir-un-printemps.jpg', 920 / 924, 3.72, -13.98, Math.PI / 2],
+      ['hall-pochette-49-eminem-slim-shady-lp.jpg', 1.0, 3.72, -12.67, Math.PI / 2],
+      ['hall-pochette-48-eminem-marshall-mathers.jpg', 1.0, 3.72, -11.36, Math.PI / 2],
+      ['hall-pochette-47-eminem-show.jpg', 640 / 634, 3.72, -10.05, Math.PI / 2],
+      ['hall-pochette-52-fugees-the-score.jpg', 1.0, 3.72, -8.74, Math.PI / 2],
+      ['hall-pochette-53-fugees-greatest-hits.jpg', 1.0, 3.72, -7.43, Math.PI / 2],
+      ['hall-pochette-38-2pac-all-eyez-on-me.jpg', 1.0, 3.72, -3.9, Math.PI / 2],
+      ['hall-pochette-39-2pac-greatest-hits.jpg', 400 / 384, 3.72, -2.37, Math.PI / 2],
+      ['hall-pochette-03-ntm-1993.jpg', 1.0, 3.72, -0.83, Math.PI / 2],
+      ['hall-pochette-01-ntm-paris-sous-les-bombes.jpg', 1.0, 3.72, 0.7, Math.PI / 2],
+      ['hall-pochette-02-ntm.jpg', 1.0, 3.72, 2.23, Math.PI / 2],
+      ['hall-pochette-20-neg-marrons-le-bilan.jpg', 1.0, 3.72, 3.77, Math.PI / 2],
+      ['hall-pochette-22-neg-marrons-rue-case-negres.jpg', 600 / 597, 3.72, 5.3, Math.PI / 2],
+      ['hall-pochette-21-neg-marrons-valeur-sure.jpg', 1.0, 3.72, 6.83, Math.PI / 2],
+      ['hall-pochette-50-snoop-dogg-doggystyle.jpg', 1.0, 3.72, 8.37, Math.PI / 2],
+      ['hall-pochette-51-snoop-dogg-blue-carpet.jpg', 1.0, 3.72, 9.9, Math.PI / 2],
+      ['hall-pochette-06-sniper.jpg', 1.0, 13.78, -16.6, -Math.PI / 2],
+      ['hall-pochette-05-sniper-trait-pour-trait.jpg', 1.0, 13.78, -14.85, -Math.PI / 2],
+      ['hall-pochette-04-sniper-du-rire-aux-larmes.jpg', 1.0, 13.78, -13.1, -Math.PI / 2],
+      ['hall-pochette-14-lunatic-mauvais-oeil.jpg', 1.0, 13.78, -11.35, -Math.PI / 2],
+      ['hall-pochette-18-premiere-classe-pc1.jpg', 400 / 393, 13.78, -9.6, -Math.PI / 2],
+      ['hall-pochette-19-premiere-classe-pc2.jpg', 1.0, 13.78, -7.85, -Math.PI / 2],
+      ['hall-pochette-30-doc-gyneco.jpg', 1.0, 13.78, -6.1, -Math.PI / 2],
+      ['hall-pochette-45-cypress-hill-iv.jpg', 1.0, 13.78, -4.35, -Math.PI / 2],
+      ['hall-pochette-46-cypress-hill-los-grandes-exitos.jpg', 1.0, 13.78, -2.6, -Math.PI / 2],
+      ['hall-pochette-07-fonky-family-art-de-rue.jpg', 400 / 399, 13.78, 2.6, -Math.PI / 2],
+      ['hall-pochette-08-fonky-family-si-dieu-veut.jpg', 1.0, 13.78, 4.16, -Math.PI / 2],
+      ['hall-pochette-09-fonky-family-coffre.jpg', 1.0, 13.78, 5.71, -Math.PI / 2],
+      ['hall-pochette-28-arsenik-quelques-gouttes.jpg', 1.0, 13.78, 7.27, -Math.PI / 2],
+      ['hall-pochette-29-arsenik-quelque-chose-a-survecu.jpg', 1.0, 13.78, 8.82, -Math.PI / 2],
+      ['hall-pochette-23-secteur-a-best-of.jpg', 1.0, 13.78, 10.38, -Math.PI / 2],
+      ['hall-pochette-24-secteur-a-live-olympia.jpg', 300 / 294, 13.78, 11.93, -Math.PI / 2],
+      ['hall-pochette-25-ministere-amer-traitres.jpg', 480 / 406, 13.78, 13.49, -Math.PI / 2],
+      ['hall-pochette-34-50-cent-get-rich.jpg', 1.0, 13.78, 15.04, -Math.PI / 2],
+      ['hall-pochette-35-50-cent-the-massacre.jpg', 1.0, 13.78, 16.6, -Math.PI / 2],
+      ['hall-pochette-31-wu-tang-36-chambers.jpg', 1.0, 4.28, -17.78, 0],
+      ['hall-pochette-32-wu-tang-original-album-classics.jpg', 1.0, 5.56, -17.78, 0],
+      ['hall-pochette-33-wu-tang-the-story-of.jpg', 1.0, 6.84, -17.78, 0],
+      ['hall-pochette-36-dr-dre-the-chronic.jpg', 1.0, 8.12, -17.78, 0],
+      ['hall-pochette-37-dr-dre-2001.jpg', 640 / 636, 9.4, -17.78, 0],
+      ['hall-pochette-40-notorious-big-ready-to-die.jpg', 1.0, 10.68, -17.78, 0],
+      ['hall-pochette-41-notorious-big-greatest-hits.jpg', 1.0, 11.96, -17.78, 0],
+      ['hall-pochette-42-notorious-big-duets.jpg', 1.0, 13.24, -17.78, 0],
+      ['hall-pochette-13-booba-temps-mort-croix.jpg', 1.0, 4.28, 17.78, Math.PI],
+      ['hall-pochette-12-booba-temps-mort-sablier.jpg', 1.0, 5.56, 17.78, Math.PI],
+      ['hall-pochette-11-booba-pantheon.jpg', 1.0, 6.84, 17.78, Math.PI],
+      ['hall-pochette-10-booba-ouest-side.jpg', 1.0, 8.12, 17.78, Math.PI],
+      ['hall-pochette-26-stomy-bugsy-le-calibre.jpg', 1.0, 9.4, 17.78, Math.PI],
+      ['hall-pochette-27-passi-les-tentations.jpg', 1.0, 10.68, 17.78, Math.PI],
+      ['hall-pochette-43-mobb-deep-the-infamous.jpg', 1.0, 11.96, 17.78, Math.PI],
+      ['hall-pochette-44-mobb-deep-murda-muzik.jpg', 1.0, 13.24, 17.78, Math.PI]
+    ];
+    POCHETTES.forEach(function (po, idx) {
+      var imgW = 0.62, imgH = imgW / po[1], bar = 0.03, depth = 0.07, mat = 0.03;
+      var outW = imgW + (bar + mat) * 2, outH = imgH + (bar + mat) * 2;
+      var grp = new THREE.Group();
+      grp.name = 'CadrePochetteHall' + (idx + 1);
+      var back = new THREE.Mesh(new THREE.BoxGeometry(outW - bar, outH - bar, 0.02), matBlack);
+      back.position.z = -0.02; grp.add(back);
+      var imgMat = new THREE.MeshStandardMaterial({
+        map: houseTex(po[0], true, 1, 1, darkFallback),
+        roughness: 0.35, metalness: 0.0, envMap: envP, envMapIntensity: 0.35
+      });
+      var img = new THREE.Mesh(new THREE.PlaneGeometry(imgW, imgH), imgMat);
+      img.position.z = 0.012; grp.add(img);
+      [[0, outH / 2 - bar / 2, outW, bar], [0, -outH / 2 + bar / 2, outW, bar],
+       [outW / 2 - bar / 2, 0, bar, outH], [-outW / 2 + bar / 2, 0, bar, outH]].forEach(function (b) {
+        var m = new THREE.Mesh(new THREE.BoxGeometry(b[2], b[3], depth), goldFrame);
+        m.position.set(b[0], b[1], 0); m.castShadow = true; grp.add(m);
+      });
+      grp.position.set(SX(po[2]), FR + 1.95, SZ(po[3]));
+      grp.rotation.y = po[4];
+      G.add(grp);
+      grp.updateMatrixWorld(true);
+      grp.traverse(function (o) {
+        if (!o.isMesh) return;
+        var bb = new THREE.Box3().setFromObject(o);
+        registerFadeWall(o, bb.min.x, bb.min.z, bb.max.x, bb.max.z,
+          'studio', bb.min.y, bb.max.y, 'furn');
+      });
+    });
+  })();
   G.updateMatrixWorld(true);
   G.traverse(function (o) { o.matrixAutoUpdate = false; });
 }
@@ -7041,13 +7600,15 @@ function buildVersil(gltf) {
 
 /* =====================================================================
    PASSE ?v=43 — SCÈNE D'ACCUEIL DE VERSIL (Local MadRidaz)
-   Demande de Naya : à l'entrée du showroom, Versil quitte son bureau,
-   s'approche du joueur, le salue et une bulle de discussion affiche
-   son texte exact, puis il retourne à son bureau et le jeu reprend.
-   Déclenchée à CHAQUE entrée pendant la construction (test facile) ;
-   le passage en « première entrée seulement » viendra si Naya le
-   demande. Bouton « Passer ▸ » + touche Échap : les contrôles
-   reviennent aussitôt, Versil rentre à son bureau tout seul.
+   ?v=55 (retour Naya) : PLUS de scène à la porte. Le joueur entre
+   librement (caméra intérieure normale, aucun verrouillage, aucun
+   recul forcé) ; l'accueil est seulement ARMÉ à l'entrée, une fois
+   par entrée. Quand le joueur arrive au MILIEU du showroom (zone
+   centrale VERSIL_GREET_ZONE), Versil vient à lui, s'arrête face à
+   lui à distance de dialogue, dit son texte exact (bulle à côté de
+   sa tête, ~5 s), puis repart vivre dans le local et le joueur
+   reprend la main. Bouton « Passer ▸ » + touche Échap : les
+   contrôles reviennent aussitôt, Versil repart vivre tout seul.
    Aucun blocage possible : délais max par phase + filet global,
    toute erreur termine la scène et rend les contrôles.
    Marche : le GLB de Versil n'a pas de clip de marche droite (seul
@@ -7056,8 +7617,10 @@ function buildVersil(gltf) {
    (1,0 unité), foulée synchronisée à 1,59 m/s comme le joueur.
    Trajet : BFS sur la grille de collision du showroom (IGRIDS[4],
    mobilier dilaté) + raccourcis en ligne de vue — jamais à travers
-   une voiture ou un meuble. Caméra : cadrage scripté via
-   S.actionCamYaw (mécanisme existant), paramètres validés intacts,
+   une voiture ou un meuble. Caméra : distance/hauteur intérieures
+   VALIDÉES inchangées (aucun zoom forcé : le recul max ?v=53 est
+    retiré, il sortait la caméra du local à la porte) ; seul le cap
+    suit le face-à-face via S.actionCamYaw (mécanisme existant),
    retour fluide à la caméra libre en fin de scène.
    ===================================================================== */
 /* ?v=48 : Versil attend près de la voiture vedette (visible dès
@@ -7070,6 +7633,8 @@ var VERSIL_SEAT_Y = MADRIDAZ_FLOOR + 0.13;             // origine clip assis (as
 var VERSIL_GREET_TEXT = 'Hey salut fripouilles! Ici tu peux acheter les meilleurs LowRider du coin, alors n\'hésite pas!';
 var VERSIL_WALK_SPEED = 2.2;                          // m/s (clip recalé : 1,9 / 1,59)
 var VERSIL_TALK_DIST = 1.7;                           // distance de conversation (m)
+var VERSIL_GREET_ZONE = { lx: 3.6, lz: 2.6 };         // ?v=55 : zone centrale du showroom (|lx|<=3,6 et |lz|<=2,6, locales) — spawn porte (0 ; 7,2) loin dehors
+var VERSIL_BUBBLE_MS = 5000;                          // ?v=55 : TOUTE bulle disparaît ~5 s après apparition
 var versilClips = {};                                 // actions du mixer de Versil
 var versilCurrentClip = null;
 var playerRawClips = null;                            // clips bruts du GLB joueur (greffe marche)
@@ -7095,6 +7660,7 @@ var versilPendingGreeting = false, versilPendingTimer = 0;
 var versilLife = null, versilLifeLastPoi = -1;
 var versilInteractState = null, versilInteractCooldownUntil = 0;
 var versilActionsShown = false, versilBubbleAnchor = 'versil';
+var versilBubbleVisible = false, versilBubbleTimer = null, versilBubbleToken = 0;   // ?v=55 : source unique de vérité de la bulle
 var VERSIL_LIFE_SPEED = 1.59;                         // m/s, foulée native du clip walk greffé
 var VERSIL_POI = [
   { lx: 0, lz: -2.7, h: 0, name: 'vedette' },
@@ -7190,17 +7756,17 @@ function versilSitAtDesk() {
   versil.rotation.y = VERSIL_HOME.h;
   versilPlayClip(versilClips.sit_talk ? 'sit_talk' : 'idle');
 }
-/* ?v=48 : replacé pendant le fondu d'entrée (invisible) près de la
-   voiture vedette — plus d'apparition de nulle part, plus de longue
-   traversée depuis le bureau. */
+/* ?v=55 : pendant le fondu d'entrée on ARME seulement l'accueil
+   (une fois pour cette entrée). Versil n'est PLUS téléporté près de
+   la vedette et aucune scène ne démarre à la porte : il reste où il
+   vit, le joueur entre librement et la scène partira au milieu du
+   local (versilTryGreeting). */
 function prepareVersilGreeting() {
   versilBubbleShow(false);
   versilScene = null;
   versilLife = null; versilInteractState = null;   // ?v=52
-  if (!versil) return;
-  versil.position.set(mX(VERSIL_SHOW.lx, VERSIL_SHOW.lz), MADRIDAZ_FLOOR, mZ(VERSIL_SHOW.lx, VERSIL_SHOW.lz));
-  versil.rotation.y = VERSIL_SHOW.h;
-  versilPlayClip('idle');
+  versilPendingGreeting = true;                    // armé pour cette entrée
+  versilPendingTimer = 0;
 }
 /* BFS sur la grille du showroom (fonction pure, testée en harnais) :
    g = {ox, oz, cell, nx, nz}, data = bits (1 = bloqué), coordonnées
@@ -7291,33 +7857,71 @@ function versilPathLength(pts) {
   for (var i = 1; i < pts.length; i++) L += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
   return L;
 }
-/* Bulle de discussion + bouton Passer (DOM, projetés chaque frame). */
+/* Bulle de discussion + bouton Passer (DOM, projetés chaque frame).
+   ?v=55 — CAUSE RACINE des bulles éternelles : versilBubblePlace
+   forçait b.style.opacity = '1' (style INLINE) à chaque frame,
+   alors que versilBubbleShow(false) ne retirait que la classe
+   .show. Le style inline gagne sur la feuille de style : la bulle
+   restait à opacité 1 pour toujours, figée à sa dernière position
+   projetée — y compris dehors, en pleine rue. Correction à la
+   racine, pour TOUTES les bulles (accueil, parler, rire, danser) :
+   - versilBubbleVisible est la seule source de vérité ;
+   - l'affichage arme un minuteur de VERSIL_BUBBLE_MS (5 s) qui
+     masque la bulle quoi qu'il arrive (sortie du local, éloignement,
+     fin de scène ou non) ; un nouveau texte réarme 5 s pleines ;
+   - le masquage retire la classe ET efface l'opacité inline ;
+   - versilBubblePlace ne force plus jamais l'opacité à 1 : il
+     positionne seulement, et ne fait rien si la bulle est masquée. */
+function versilBubbleArmTimer() {
+  var my = ++versilBubbleToken;
+  if (versilBubbleTimer !== null) clearTimeout(versilBubbleTimer);
+  versilBubbleTimer = setTimeout(function () {
+    if (my !== versilBubbleToken) return;   // minuteur périmé (nouveau texte / masquage)
+    versilBubbleTimer = null;
+    versilBubbleVisible = false;
+    var b = $('versil-bubble');
+    if (b) { b.classList.remove('show'); b.style.opacity = ''; }
+  }, VERSIL_BUBBLE_MS);
+}
 function versilBubbleShow(on, showSkip) {
   var b = $('versil-bubble'), sk = $('versil-skip');
-  if (b) b.classList.toggle('show', !!on);
-  if (sk) sk.classList.toggle('show', !!on && showSkip !== false);
+  if (on) {
+    if (!versilBubbleVisible) {
+      versilBubbleVisible = true;
+      if (b) { b.classList.add('show'); b.style.opacity = ''; }
+      versilBubbleArmTimer();
+    }
+    if (sk) sk.classList.toggle('show', showSkip !== false);
+  } else {
+    versilBubbleVisible = false;
+    versilBubbleToken++;
+    if (versilBubbleTimer !== null) { clearTimeout(versilBubbleTimer); versilBubbleTimer = null; }
+    if (b) { b.classList.remove('show'); b.style.opacity = ''; }
+    if (sk) sk.classList.remove('show');
+  }
 }
 function versilBubbleSet(text, anchor) {
   var bt = $('versil-bubble-text');
   if (bt) bt.textContent = text;
   versilBubbleAnchor = anchor || 'versil';
+  if (versilBubbleVisible) versilBubbleArmTimer();   // nouvelle réplique = 5 s pleines pour la lire
 }
 function versilBubblePlace() {
   var b = $('versil-bubble');
-  if (!b || !camera) return;
+  if (!b || !camera || !versilBubbleVisible) return;
   var src = versilBubbleAnchor === 'player' ? player : versil;
   if (!src) return;
   var v = new THREE.Vector3(src.position.x, src.position.y + 2.45, src.position.z);
   v.project(camera);
-  if (v.z > 1) { b.style.opacity = '0'; return; }
-  /* ?v=53 : opacité forcée + bulle À CÔTÉ de la tête (décalée à
-     droite, pointe vers lui), bornée au viewport. */
-  b.style.opacity = '1';
+  if (v.z > 1) { b.style.opacity = '0'; return; }   // derrière la caméra : masquée le temps d'y revenir
+  /* Bulle À CÔTÉ de la tête (décalée à droite, pointe vers lui),
+     bornée au viewport. Opacité inline EFFACÉE : c'est la classe
+     .show (et elle seule) qui rend la bulle visible. */
+  b.style.opacity = '';
   b.style.left = clamp((v.x * 0.5 + 0.5) * window.innerWidth + 110, 130, Math.max(130, window.innerWidth - 130)) + 'px';
   b.style.top = clamp((-v.y * 0.5 + 0.5) * window.innerHeight - 10, 90, Math.max(90, window.innerHeight - 90)) + 'px';
 }
 function versilSceneEnd(unlock) {
-  camZoomT = 1;   // ?v=53 : zoom accueil restauré
   versilBubbleShow(false);
   if (S.actionCamYaw !== null && versilScene && versilScene.camForced) S.actionCamYaw = null;
   if (unlock) S.inputLocked = false;
@@ -7335,7 +7939,6 @@ function versilReturnPath() {
 function versilStartReturn(free) {
   /* ?v=52 : fin/skip de l'accueil -> contrôles rendus et vie. */
   var sc = versilScene;
-  camZoomT = 1;   // ?v=53 : zoom accueil restauré
   versilBubbleShow(false);
   if (S.actionCamYaw !== null && sc && sc.camForced) S.actionCamYaw = null;
   S.inputLocked = false;
@@ -7350,19 +7953,23 @@ function skipVersilScene() {
 }
 function startVersilScene() {
   if (versilScene) return true;
-  if (!versil || !versilMixer || !player) { versilPendingGreeting = true; return false; }
+  if (!versil || !versilMixer || !player) return false;   // reste armé : réessai quand Versil sera chargé
   if (S.isInside !== 'madridaz' || S.mode !== 'foot') return false;
   try {
-    /* Point d'arrêt à distance de conversation, du côté de Versil.
-       Depuis le spawn (0 ; 7,2) et Versil devant la vedette (0 ; -2,7),
-       c'est (0 ; 5,5) : une seule ligne droite sur le tapis, ~3,7 s. */
+    /* Point d'arrêt à distance de conversation, du côté d'où vient
+       Versil (bureau, vedette ou point de vie) : il s'arrête face au
+       joueur, à VERSIL_TALK_DIST, au milieu du local. */
     var px = player.position.x, pz = player.position.z;
     var dx = versil.position.x - px, dz = versil.position.z - pz;
     var dl = Math.hypot(dx, dz) || 1;
     var stopX = px + dx / dl * VERSIL_TALK_DIST, stopZ = pz + dz / dl * VERSIL_TALK_DIST;
-    var path = versilScenePath(IGRIDS[4], igridData[4], versil.position.x, versil.position.z, stopX, stopZ);
-    if (!path) { versilPendingGreeting = true; return false; }   // ?v=52 : retry, plus d'échec silencieux
+    var path = dl <= VERSIL_TALK_DIST + 0.3 ? [{ x: versil.position.x, z: versil.position.z }]
+      : versilScenePath(IGRIDS[4], igridData[4], versil.position.x, versil.position.z, stopX, stopZ);
+    if (!path) return false;   // reste armé, joueur NON verrouillé : réessai throttlé
     cancelWalk();
+    versilLife = null;
+    versil.position.y = MADRIDAZ_FLOOR;   // debout (il pouvait être assis à son bureau)
+    versil.rotation.x = 0;
     S.inputLocked = true;
     playClip('idle');
     versilScene = {
@@ -7370,20 +7977,19 @@ function startVersilScene() {
       stopX: stopX, stopZ: stopZ, bubbleOn: false, camForced: true,
       approachMax: versilPathLength(path) / VERSIL_WALK_SPEED + 5
     };
-    S.actionCamYaw = playerHeading;   // caméra déjà face à Versil : aucun pivot
-    camZoomT = 10 / CAM_INT_DIST;      // ?v=53 : recul max intérieur pendant l'accueil (les deux personnages dans le cadre), restauré en fin de scène
-    versilBubbleSet(VERSIL_GREET_TEXT, 'versil');
+    S.actionCamYaw = playerHeading;   // cap seul : distance/hauteur intérieures normales, AUCUN recul forcé (?v=55)
+    versilBubbleShow(false);
+    versilBubbleSet(VERSIL_GREET_TEXT, 'versil');   // texte prêt, bulle montrée seulement face à face
     var sk = $('versil-skip');
     if (sk) sk.classList.add('show');
     versilPlayClip('walk');
-    versilPendingGreeting = false;
+    versilPendingGreeting = false;   // consommé : une fois par entrée
     return true;
   } catch (e) {
     if (window.console) console.error('[SRT] scène Versil non démarrée :', e);
     S.inputLocked = false;
     versilScene = null;
-    versilPendingGreeting = true;
-    return false;
+    return false;   // reste armé, aucun blocage
   }
 }
 /* Avance Versil le long de son trajet (accélération / décélération
@@ -7426,10 +8032,8 @@ function updateVersilScene(dt) {
       return;
     }
     if (sc.phase === 'approach') {
-      /* ?v=52 : bulle affichée dès 0,3 s d'approche (était après
-         ~4,2 s : arrivée + 0,3 s), placée chaque frame. */
-      if (!sc.bubbleOn && sc.t > 0.3) { sc.bubbleOn = true; versilBubbleShow(true); }
-      if (sc.bubbleOn) versilBubblePlace();
+      /* ?v=55 : AUCUNE bulle pendant l'approche — Versil vient au
+         joueur, la bulle n'apparaît que face à face (phase greet). */
       var arrived = versilFollowPath(dt);
       var fx = versil.position.x - player.position.x, fz = versil.position.z - player.position.z;
       playerHeading = angleLerp(playerHeading, Math.atan2(fx, fz), 1 - Math.exp(-3 * dt));
@@ -7441,20 +8045,17 @@ function updateVersilScene(dt) {
         sc.facePlayer = Math.atan2(-(player.position.x - versil.position.x),
                                    -(player.position.z - versil.position.z));
         versilPlayClip('greeting', false);
+        sc.bubbleOn = true;
+        versilBubbleShow(true);   // face à face : bulle à côté de sa tête, minuteur 5 s armé
+        versilBubblePlace();
       }
     } else if (sc.phase === 'greet') {
       /* Rotation douce face à face (plus de snap). */
       versil.rotation.y = angleLerp(versil.rotation.y, sc.faceVersil, 1 - Math.exp(-6 * dt));
       playerHeading = angleLerp(playerHeading, sc.facePlayer, 1 - Math.exp(-6 * dt));
       S.actionCamYaw = playerHeading;
-      if (!sc.bubbleOn && sc.t > 0.3) {
-        sc.bubbleOn = true;
-        versilBubbleShow(true);
-        var sk = $('versil-skip');
-        if (sk) sk.classList.add('show');
-      }
       versilBubblePlace();
-      if (sc.t > 4.0) versilStartReturn(true);   // ?v=52 : greet ~4 s puis vie, jeu rendu
+      if (sc.t >= VERSIL_BUBBLE_MS / 1000) versilStartReturn(true);   // ?v=55 : 5 s de lecture, puis vie, jeu rendu
     } else if (sc.phase === 'return-free') {
       var homeArrived = versilFollowPath(dt);
       if (homeArrived || sc.t > (sc.returnMax || 25)) {
@@ -7476,25 +8077,52 @@ function updateVersilScene(dt) {
     versilSceneEnd(true);
   }
 }
-/* ?v=52 — ENTRÉE UNIQUE dans le Local MadRidaz : appelée par
-   enterBuilding, la restauration de sauvegarde et ?goto=madridaz.
-   Si Versil n'est pas encore chargé (ou trajet momentanément
-   impossible), flag pending consommé dans buildVersil / retry. */
+/* ?v=55 — ENTRÉE dans le Local MadRidaz : appelée par
+   enterBuilding, la restauration de sauvegarde, ?goto=madridaz et
+   buildVersil (chargement tardif). Elle ARME l'accueil pour cette
+   entrée et laisse Versil vivre dans le local : aucune scène à la
+   porte, aucun verrouillage, caméra intérieure normale. La scène
+   démarrera quand le joueur atteindra le milieu du showroom. */
 function versilOnEnterMadRidaz(source) {
   if (S.isInside !== 'madridaz') return;
-  if (!versil || !versilMixer || !player) { versilPendingGreeting = true; return; }
-  if (versilScene || versilInteractState) return;
-  prepareVersilGreeting();
-  if (!startVersilScene()) versilPendingGreeting = true;
+  versilPendingGreeting = true;
+  versilPendingTimer = 0;
+  if (versil && !versilScene && !versilInteractState && !versilLife) versilLifeStart(0.5);
 }
 function versilOnExitMadRidaz() {
-  versilPendingGreeting = false;
+  versilPendingGreeting = false;   // désarmé : réarmé à la prochaine entrée
   versilLife = null;
   if (versilInteractState) versilInteractEnd(false);
-  if (versilScene) { versilBubbleShow(false); versilScene = null; S.inputLocked = false; }
-  versilBubbleShow(false);
+  if (versilScene) {
+    if (versilScene.camForced && S.actionCamYaw !== null) S.actionCamYaw = null;
+    versilScene = null; S.inputLocked = false;
+  }
+  versilBubbleShow(false);   // bulle + Passer masqués, opacité inline effacée, minuteur annulé
   versilActionsShown = false;
   var va = $('versil-actions'); if (va) va.classList.remove('show');
+}
+/* ?v=55 — position locale showroom (inverse de mX/mZ) et zone
+   centrale de déclenchement. Spawn porte : local (0 ; 7,2), très
+   loin de la zone ; centre du local : (0 ; 0). */
+function versilLocalPos(x, z) {
+  return { lx: z - SHELL_MADRIDAZ_POS.z, lz: SHELL_MADRIDAZ_POS.x - x };
+}
+function versilInGreetingZone(x, z) {
+  var lp = versilLocalPos(x, z);
+  return Math.abs(lp.lx) <= VERSIL_GREET_ZONE.lx + 1e-6 && Math.abs(lp.lz) <= VERSIL_GREET_ZONE.lz + 1e-6;
+}
+/* ?v=55 — déclencheur accueil : seulement joueur au milieu du
+   local, à pied, libre, Versil chargé, une fois par entrée
+   (versilPendingGreeting consommé au démarrage réussi). Échec de
+   trajet = reste armé, réessai throttlé, joueur jamais verrouillé. */
+function versilTryGreeting(dt) {
+  if (!versilPendingGreeting || S.isInside !== 'madridaz' || S.mode !== 'foot') return false;
+  if (S.busyAction || S.inputLocked || versilScene || versilInteractState) return false;
+  if (!player || !versilInGreetingZone(player.position.x, player.position.z)) return false;
+  versilPendingTimer -= (dt || 0);
+  if (versilPendingTimer > 0) return false;
+  versilPendingTimer = 0.75;
+  return startVersilScene();
 }
 function versilLifeStart(delay) {
   if (S.isInside !== 'madridaz' || !versil || versilScene || versilInteractState) return;
@@ -7535,11 +8163,9 @@ function versilLifeChoose() {
   versilPlayClip('walk');
 }
 function updateVersilLife(dt) {
-  /* Retry de l'accueil en attente. */
-  if (versilPendingGreeting && S.isInside === 'madridaz' && versil && !versilScene && !versilInteractState) {
-    versilPendingTimer -= dt;
-    if (versilPendingTimer <= 0) { versilPendingTimer = 0.5; versilOnEnterMadRidaz('retry'); }
-  }
+  /* ?v=55 : accueil armé -> déclenchement seulement au milieu du
+     local (jamais à la porte). Si la scène démarre, la vie attend. */
+  if (versilTryGreeting(dt)) return;
   if (S.isInside !== 'madridaz' || !versil || versilScene || versilInteractState) return;
   if (!versilLife) { versilLifeStart(1); return; }
   var life = versilLife;
@@ -7607,6 +8233,7 @@ function versilInteract(kind) {
   var dist = Math.hypot(player.position.x - versil.position.x, player.position.z - versil.position.z);
   if (dist > 3.8) return false;
   versilLife = null;
+  versilPendingGreeting = false;   // ?v=55 : interaction directe avant l'accueil = accueil sans objet pour cette entrée
   S.busyAction = true; S.inputLocked = true; S.poseAction = 'versil-' + kind;
   versilInteractState = { kind: kind, phase: 'approach', t: 0, step: 0, path: null, seg: 1,
                           faceV: 0, faceP: 0 };
@@ -9655,9 +10282,9 @@ function updateCamera(dt) {
       if (plx < 5) room = { x0: -13, z0: -8.5, x1: 5, z1: 8.5 };              // espace ouvert salon / salle à manger / cuisine
       else if (plz < -2) room = { x0: 5, z0: -8.5, x1: 13, z1: -2 };          // salle de bain
       else room = { x0: 5, z0: -2, x1: 13, z1: 8.5 };                          // chambre + coin studio
-    } else if (playerZone() === 'madridaz') {   // ?v=36 : showroom 30 x 18 m, même clamp que la maison
+    } else if (playerZone() === 'madridaz') {   // showroom pivoté ?v=53 : 18 m en x monde, 30 m en z monde
       floorY = MADRIDAZ_FLOOR; ceilH = 4.40;
-      room = { x0: -15.0, z0: -9.0, x1: 15.0, z1: 9.0 };
+      room = { x0: -9.0, z0: -15.0, x1: 9.0, z1: 15.0 };   // ?v=55 : rectangle NON pivoté avant (x ±15 / z ±9) laissait la caméra sortir par la façade ouest à la porte — paramètres 6,8/3,15 inchangés
     } else if (playerZone() === 'studio') {   // ?v=27 : cellule quinconce 10,0 x 5,0 m
       floorY = STUDIO_FLOOR_RDC; ceilH = 3.20;
       room = { x0: -5.0, z0: -2.5, x1: 5.0, z1: 2.5 };
@@ -10085,12 +10712,20 @@ function defineInteractables() {
       });
     }
   });
-  /* ?v=53 suite — PRENDRE UN BAIN (demande de Naya, comme le lit) :
-     approche marchée côté sud libre, pose couchée lie_down figée
-     dans la cuve (grand axe est-ouest, tête à l'est, dessous du
-     corps à +0,45 sous le rebord 0,64), énergie +3/s, sortie
-     debout au point d'approche. Aucun clip bain n'existe : lie_down
-     mesuré ?v=23 (tête -1,116, orteils +0,62, dessous +0,55). */
+  /* ?v=55 — PRENDRE UN BAIN ASSIS, DANS L'EAU (photo de Naya :
+     allongé à plat, tête pendante hors de la cuve, pas d'eau).
+     Clip « sit » mesuré sur le squelette du GLB (x2,10) : hanches
+     y 0,554, dessous des fesses 0,372, genoux +0,40 devant
+     l'origine (y 0,491), chevilles +0,40 (y 0,163), orteils +0,68,
+     épaules y 1,06, sommet de tête y 1,645. Pose : dos contre le
+     rebord EST de la cuve (intérieur x ~7,79), face à l'ouest
+     (cap -π/2), origine (7,55 ; sol -0,04 ; -7,85) -> fesses à
+     0,33 (dans l'eau à 0,50), hanches 0,51, genoux (7,15 ; 0,45),
+     chevilles (7,15 ; 0,12), orteils x 6,87 (cuve x[6,17 ; 7,92] :
+     jambes entièrement dans la cuve), épaules 1,02 et tête 1,61,
+     largement au-dessus de l'eau (0,50) et du rebord (0,64).
+     Eau visible pendant le bain, énergie +3/s conservée, sortie
+     debout au point d'approche sud. */
   SRT2.registerInteractable({
     id: 'baignoire-maison', radius: 2.6,
     pos: function () { return { x: HX(7.05), z: HZ(-7.85) }; },
@@ -10100,6 +10735,7 @@ function defineInteractables() {
     action: function () {
       if (S.bathing) {
         S.bathing = false;
+        if (bathWaterGroup) bathWaterGroup.visible = false;   // ?v=55 : on vide la cuve en sortant
         player.position.set(HX(7.05), HOUSE_FLOOR_RDC, HZ(-6.55));
         playerHeading = 0;   // face à la pièce (sud)
         player.rotation.y = playerHeading;
@@ -10110,12 +10746,13 @@ function defineInteractables() {
       }
       S.inputLocked = true;
       walkTo(HX(7.05), HZ(-6.55), WALK_SPEED).then(function () {
-        player.position.set(HX(6.72), HOUSE_FLOOR_RDC - 0.10, HZ(-7.85));
-        playerHeading = -Math.PI / 2;   // tête à l'est, corps le long de la baignoire
+        player.position.set(HX(7.55), HOUSE_FLOOR_RDC - 0.04, HZ(-7.85));
+        playerHeading = -Math.PI / 2;   // ?v=55 : assis, dos au rebord est, face à l'ouest, jambes dans la cuve
         player.rotation.y = playerHeading;
         snapInteriorCamera();
         S.bathing = true;
-        playClip('lie_down', false);
+        if (bathWaterGroup) bathWaterGroup.visible = true;   // ?v=55 : eau + mousse pendant le bain
+        playClip('sit', false);   // ?v=55 : pose assise figée (plus lie_down allongé)
         S.inputLocked = false;
         toast('Bain chaud… l\'énergie remonte doucement.');
       });
@@ -10277,7 +10914,7 @@ function enterBuilding(entry) {
   fadeTransition(function () {
     S.isInside = entry.id;
     S.inStudioCell = false;
-    if (entry.id === 'madridaz') prepareVersilGreeting();   // pendant le fondu, invisible
+    if (entry.id === 'madridaz') prepareVersilGreeting();   // ?v=55 : arme l'accueil pendant le fondu, aucune scène à la porte
     player.position.set(entry.shell.x + entry.spawn.lx, entry.spawn.y, entry.shell.z + entry.spawn.lz);
     playerHeading = entry.spawn.h;   // yaw aligné sur le sens d'entrée : aucune rotation surprise
     player.rotation.y = playerHeading;
@@ -10287,7 +10924,7 @@ function enterBuilding(entry) {
     S.doorCooldownUntil = Date.now() + 1000;
   }).then(function () {
     buildGuidePath(); saveGame();
-    if (entry.id === 'madridaz') versilOnEnterMadRidaz('enter');   // ?v=52 : entrée unique
+    if (entry.id === 'madridaz') versilOnEnterMadRidaz('enter');   // ?v=55 : entrée libre, scène au milieu du local
   });
 }
 function exitBuilding(entry) {
@@ -12268,6 +12905,9 @@ function animate() {
     safeStep('population', function () { updatePopulation(dt); });   // ?v=44 : PNJ ville
     safeStep('traffic', function () { updateTraffic(dt); });         // ?v=47 : trafic boulevard + avenue
     safeStep('fountains', function () { updateFountains(dt); });     // ?v=54 : eau animée + culling distance
+    if (bathWaterGroup && bathWaterGroup.visible) {   // ?v=55 : léger clapotis de l'eau du bain
+      bathWaterGroup.position.y = 0.50 + Math.sin(performance.now() * 0.002) * 0.008;
+    }
     saveTimer += dt;
     if (saveTimer > 6) { saveTimer = 0; saveGame(); }
   }
@@ -12500,7 +13140,7 @@ function startGame() {
       S.guideAsked = true; S.guideOn = false;
       snapInteriorCamera(); // arrivée par hook de test : même snap que les portes (le hook ne réinitialisait pas camPos avant la passe n°2)
       if (gotoName === 'hall') frameHallArrival(); // PASSE POST-?v=15 : même cadrage d'axe que l'arrivée par la porte
-      if (gotoName === 'madridaz') versilPendingGreeting = true;   // ?v=52 : accueil aussi via ?goto=
+      if (gotoName === 'madridaz') versilPendingGreeting = true;   // ?v=55 : accueil armé aussi via ?goto=, déclenché au centre
     }
   }
   if (wasFreshBoot) suppressSave = false; // partie neuve lancée : sauvegardes réactivées
