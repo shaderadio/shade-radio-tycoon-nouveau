@@ -897,7 +897,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '58';
+var ASSET_VERSION = '59';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -3121,21 +3121,69 @@ function cutHouseNorthOpeningV55(sc) {
    ville sont peu nombreux et les distances de visibilité
    existantes (population, trafic, fontaines) restent actives. */
 function noCull58(root) {
+  /* ?v=59 : le balayage ?v=58 qui désactivait le culling de TOUTE
+     la scène forçait le dessin permanent de la ville entière, des
+     quatre coques souterraines (maison/studio/hôpital/mairie), de
+     la population et du trafic à chaque frame — surcharge GPU qui
+     faisait disparaître des maillages entiers au rendu (photos
+     Naya ?v=57/?v=58 : murs maison, ville, tour, personnage —
+     ombre seule). Réparation : culling restauré avec des bornes
+     CORRECTES (recalculées après chaque édition de géométrie),
+     seuls les maillages skinnés (personnage, Versil, PNJ : bornes
+     en bind-pose, animées) restent non cullés. */
   if (!root || !root.traverse) return;
   root.traverse(function (o) {
-    if (o.isMesh || o.isSprite || o.isPoints || o.isLine) o.frustumCulled = false;
+    if (o.isSkinnedMesh) { o.frustumCulled = false; return; }
+    if (o.isMesh && o.geometry) {
+      o.frustumCulled = true;
+      var g59 = o.geometry;
+      if (!g59.boundingSphere || !isFinite(g59.boundingSphere.radius)) {
+        g59.boundingSphere = null; g59.boundingBox = null;
+        if (g59.attributes && g59.attributes.position) g59.computeBoundingSphere();
+      }
+    }
   });
 }
-var noCullSweep58 = 0;
-function sweepNoCull58() {
+/* ?v=59 — VISIBILITÉ PAR ZONE : les coques intérieures souterraines
+   (maison x=-400, studio x=400, hôpital x=700, mairie x=1000, toutes
+   y=-60) et leurs lumières ne sont dessinées/actives que lorsque le
+   joueur est dans la zone correspondante. Dehors : ville seule +
+   lumière d'entrée maison + showroom MadRidaz (visible en vitrine).
+   Dedans : la coque seule + ses lumières. Le nombre de lumières
+   ponctuelles dans chaque programme shader passe de 14 à 1-5. */
+var zoneLights59 = [];   // { light, zone }
+var zoneTick59 = 0, zoneCur59 = null;
+function registerZoneLight59(light, zone) { zoneLights59.push({ light: light, zone: zone }); }
+function shellZoneOf59(child) {
+  if (!child || !child.position) return null;
+  var x = child.position.x, y = child.position.y;
+  if (y > -40) return null;
+  if (x < -200) return 'maison';
+  if (x > 850) return 'mairie';
+  if (x > 550) return 'hopital';
+  if (x > 200) return 'studio';
+  return null;
+}
+function updateZoneVisibility59() {
   if (!scene) return;
-  noCull58(scene);
-  if (camera && camera.far < 1600) { camera.far = 1600; camera.updateProjectionMatrix(); }
+  var zone = S.isInside || 'out';
+  if (zone === zoneCur59 && (zoneTick59++ % 90) !== 0) return;
+  zoneCur59 = zone;
+  for (var i = 0; i < scene.children.length; i++) {
+    var c = scene.children[i];
+    if (c === player || c === skyGroup) continue;
+    var sz = shellZoneOf59(c);
+    if (sz) c.visible = (zone === sz);
+  }
+  for (var j = 0; j < zoneLights59.length; j++) {
+    var zl = zoneLights59[j];
+    zl.light.visible = (zl.zone === 'always' || zl.zone === zone);
+  }
 }
 function applyAsset(key, gltf) {
   if (!scene) return;
   var sc = gltf.scene;
-  noCull58(sc);   // ?v=58 : jamais de disparition par culling
+  noCull58(sc);   // ?v=59 : bornes correctes + skinned non cullés (voir noCull58)
   if (key === 'ville') {
     textureCityExterior(sc);
     /* ?v=53 — aucun élément ville dans le showroom (retour Naya :
@@ -5368,6 +5416,15 @@ function partitionWhitePlaster(o, nodeName, mi) {
   var stoneMesh = new THREE.Mesh(stoneGeo, mats.stone);
   stoneMesh.name = 'PierreExterieur-' + nodeName;
   stoneMesh.castShadow = true; stoneMesh.receiveShadow = true;
+  /* ?v=59 : si le parent n'est pas le groupe nommé du nœud
+     (primitive unique, ex. Walls_upstairs), la géométrie pierre est
+     en coordonnées locales du nœud : recopier sa transformée, sinon
+     les murs pierre de l'étage naissent décalés au sol. */
+  if (!o.parent || o.parent.name !== nodeName) {
+    stoneMesh.position.copy(o.position);
+    stoneMesh.quaternion.copy(o.quaternion);
+    stoneMesh.scale.copy(o.scale);
+  }
   (o.parent || o).add(stoneMesh);
 }
 function textureHouseExterior(sc) {
@@ -6863,6 +6920,7 @@ function buildHouseExterior() {
   var entryLight = new THREE.PointLight(0xffd9a0, 0.8, 10, 1.6);
   entryLight.position.set(HOUSE_POS.x, 2.5, HOUSE_POS.z - 4.4);
   scene.add(entryLight);
+  if (typeof registerZoneLight59 === 'function') registerZoneLight59(entryLight, 'out');   // ?v=59
   /* Bornes lumineuses le long de l'allée d'entrée */
   [[-1.7, -5.6], [1.7, -5.6], [-1.7, -7.0], [1.7, -7.0]].forEach(function (b) {
     pbox(0.09, 0.5, 0.09, metalDark, b[0], 0.25, b[1], G);
@@ -7651,6 +7709,7 @@ function buildPlayer(gltf) {
     var inner = gltf.scene;
     playerInner = inner;   // ?v=50 : échelle réduite en conduite (tête sous le toit)
     inner.scale.setScalar(CHAR_SCALE);
+    noCull58(inner);   // ?v=59 : personnage skinné jamais cullé
     setShadow(inner, true, false);
     player.add(inner);
     mixer = new THREE.AnimationMixer(inner);
@@ -13779,7 +13838,7 @@ function animate() {
   safeStep('sky', function () { updateSky(dt); });              // ?v=25 : nuages, soleil, avions (extérieur seulement)
   safeStep('audio', function () { updateAudio(dt); });          // ?v=25 : ambiance ville + pas synchronisés
   updateCamera(dt);
-  if ((++noCullSweep58 % 45) === 1) safeStep('no-cull', sweepNoCull58);   // ?v=58 : anti-disparition, balayage ~1,3 s
+  safeStep('zone-visibility', updateZoneVisibility59);   // ?v=59 : coques/lumières par zone, anti-surcharge GPU
   safeStep('wall-fade', function () { updateWallFade(dt); });    // PASSE CORRECTIVE : transparence des murs occlusants en intérieur — APRÈS updateCamera, sur la position caméra finale de la frame (la caméra ne bouge pas pour ça)
   if (renderer) renderer.render(scene, camera);
 }
@@ -13832,6 +13891,10 @@ function initScene() {
     var pl = new THREE.PointLight(color === undefined ? 0xffe2b0 : color, intensity, dist, decay === undefined ? 1.6 : decay);
     pl.position.set(x, y, z);
     scene.add(pl);
+    /* ?v=59 : zone de la lumière (maison/studio souterrains,
+       MadRidaz en vitrine = toujours, pour la vue depuis la rue). */
+    var lz59 = (y < -40 && x < -200) ? 'maison' : (y < -40 && x > 200) ? 'studio' : 'always';
+    if (typeof registerZoneLight59 === 'function') registerZoneLight59(pl, lz59);
   }
   /* PASSE DÉCO + AGRANDISSEMENT : une lumière chaude PAR PIÈCE de la
      maison agrandie (26 x 17 m, plafond 3,55 m), recentrée sur les
