@@ -255,7 +255,7 @@
            fond bleu nuit. L'écran titre n'apparaît qu'après la fin de la
            vidéo ou son passage manuel (bouton, clic, Échap/Entrée). -->
       <div id="screen-intro">
-        <video id="intro-video" src="intro.mp4?v=41" autoplay muted playsinline preload="auto"></video>
+        <video id="intro-video" src="intro.mp4?v=42" autoplay muted playsinline preload="auto"></video>
         <button class="intro-btn" id="btn-intro-sound">🔊 Son</button>
         <button class="intro-btn" id="btn-intro-skip">Passer l'intro ▸</button>
       </div>
@@ -736,7 +736,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '41';
+var ASSET_VERSION = '42';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -2490,6 +2490,31 @@ function applyAsset(key, gltf) {
        enseigne de Naya embarquée dans le GLB. */
     sc.position.set(MADRIDAZ_FACADE.x, 0, MADRIDAZ_FACADE.z);
     gltf.scene.rotation.y = MADRIDAZ_FACADE.ry;
+    /* ?v=42 — liseré extérieur bleu : même texture bleu grunge que
+       les murs intérieurs (?v=39) sur le néon rouge du GLB (bande
+       horizontale sous le bandeau + montants d'angle). Repeat selon
+       l'orientation pour garder le motif lisible sur ces fines
+       baguettes ; léger émissif bleu pour conserver l'effet liseré
+       lumineux. Enseigne officielle et tapis rouge du parvis
+       inchangés. */
+    var blueSolid = function () { var cv = document.createElement('canvas'); cv.width = cv.height = 64; var c = cv.getContext('2d'); c.fillStyle = '#0d4d9e'; c.fillRect(0, 0, 64, 64); return cv; };
+    function facadeBlue(rx, ry) {
+      var diff = houseTex('madridaz-murs-bleu-naya-diff.jpg', true, rx, ry, blueSolid);
+      return new THREE.MeshStandardMaterial({
+        name: 'Facade_LisereBleuGrunge',
+        map: diff,
+        normalMap: houseTex('madridaz-murs-bleu-naya-nor.jpg', false, rx, ry, flatNorImg),
+        roughnessMap: houseTex('madridaz-murs-bleu-naya-arm.jpg', false, rx, ry, midArmImg),
+        emissiveMap: diff, emissive: 0x2a4d80, emissiveIntensity: 0.45,
+        color: 0xffffff, roughness: 1.0, metalness: 0.0
+      });
+    }
+    var lisereH = facadeBlue(5.55, 0.35);   // bande horizontale 24,4 m
+    var lisereV = facadeBlue(0.35, 1.8);    // montants d'angle 7,9 m
+    sc.traverse(function (o) {
+      if (!o.isMesh || !o.material || o.material.name !== 'Neon_Rouge') return;
+      o.material = o.name.indexOf('NeonAngle') >= 0 ? lisereV : lisereH;
+    });
     scene.add(sc);
     var envF = ensureSkyEnv();
     sc.traverse(function (o) {
