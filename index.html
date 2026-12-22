@@ -191,6 +191,13 @@
         background:var(--panel);color:var(--ink);border:1px solid var(--panel-line);
         opacity:0;pointer-events:none;transition:opacity .3s;}
       #versil-skip.show{opacity:1;pointer-events:auto;}
+      /* ?v=52 — interactions Versil (Parler / Rire / Danser) */
+      #versil-actions{position:absolute;left:50%;bottom:calc(9.4rem + var(--bottom-pad));transform:translateX(-50%);
+        display:flex;gap:.5rem;z-index:41;opacity:0;pointer-events:none;transition:opacity .25s;max-width:96vw;flex-wrap:wrap;justify-content:center;}
+      #versil-actions.show{opacity:1;pointer-events:auto;}
+      #versil-actions button{min-height:2.7rem;padding:.55rem 1rem;border-radius:999px;font-weight:800;
+        background:var(--panel);color:var(--ink);border:1px solid var(--gold);box-shadow:0 8px 22px rgba(0,0,0,.4);cursor:pointer;}
+      #versil-actions button:active{transform:translateY(2px);}
       .floater{position:absolute;font-family:'Archivo Black','Archivo',sans-serif;color:var(--gold2);font-size:1.25rem;
         text-shadow:0 2px 8px rgba(0,0,0,.6);animation:floatUp 1.6s ease-out forwards;pointer-events:none;white-space:nowrap;}
       @keyframes floatUp{0%{opacity:0;transform:translateY(8px);}15%{opacity:1;}100%{opacity:0;transform:translateY(-56px);}}
@@ -274,6 +281,11 @@
         <div id="toast"></div>
         <div id="versil-bubble"><span class="who">Versil</span><span id="versil-bubble-text"></span></div>
         <button id="versil-skip">Passer ▸</button>
+        <div id="versil-actions">
+          <button type="button" data-versil-action="talk">Parler avec Versil</button>
+          <button type="button" data-versil-action="laugh">Rire avec Versil</button>
+          <button type="button" data-versil-action="dance">Danser avec Versil</button>
+        </div>
         <div id="floaters"></div>
       </div>
 
@@ -430,8 +442,14 @@ var CHAR_SCALE = 2.10;                         // modèle haut de 1,0 -> 2,10 m 
    exporté) : marche 0,758 u/s -> 1,59 m/s ; course 2,436 u/s ->
    5,12 m/s, réglée à 5,1. Le déplacement égale la foulée : plus de
    patinage. Avant : marche 3,4 / course 6,4 m/s (2,1x la foulée). */
-var WALK_SPEED = 1.59;                         // m/s, foulée du clip « walk » intact
-var RUN_SPEED = 5.1;                           // m/s, foulée du clip « run » intact (mesurée 5,12)
+/* ?v=52 — vitesses x1,25 (demande de Naya) : marche 2,0 m/s,
+   course 6,4 m/s, recul 1,5 m/s. Les clips restent intacts : leur
+   timeScale suit la vitesse RÉELLE mesurée / foulée native
+   (walk 1,59, run 5,12), donc aucun patinage. */
+var WALK_SPEED = 2.0;                          // m/s (?v=52 : 1,59 x 1,25)
+var RUN_SPEED = 6.4;                           // m/s (?v=52 : 5,12 x 1,25)
+var BACK_SPEED = 1.5;                          // m/s, recul (?v=52 : 1,2 x 1,25)
+var WALK_STRIDE = 1.59, RUN_STRIDE = 5.12;     // foulées natives des clips intacts
 var SHELL_HOUSE_POS = { x: -400, y: -60, z: 0 };   // coque intérieure MAISON : SOUS la ville (-60 m), à l'ouest
 var SHELL_STUDIO_POS = { x: 400, y: -60, z: 0 };   // coque intérieure STUDIO : SOUS la ville (-60 m), à l'est
 /* PASSE ?v=27 (plan de Naya du 2026-12-21 22h59) — la tour n'a plus
@@ -450,9 +468,25 @@ var STUDIO_CELL_EXIT = { x: 5.35, z: -5.98, h: Math.PI / 2 };  // retour dans le
    porte monde (96,4 ; -72) ; intérieur quinconce 30 x 18 m déporté
    sous la ville (x = 0, z = 600, aucun chevauchement maison/studio),
    entrée au sud du showroom local (z = +9, ouverture 3,6 m). */
-var SHELL_MADRIDAZ_POS = { x: 0, y: -60, z: 600 }; // coque showroom MadRidaz (quinconce)
-var MADRIDAZ_FLOOR = SHELL_MADRIDAZ_POS.y + 0.10;   // sol du showroom (monde)
-var MADRIDAZ_FACADE = { x: 96.4, z: -72, ry: -Math.PI / 2 };
+/* ?v=52 — DÉPLACEMENT DU LOCAL MADRIDAZ (demande de Naya) : plus
+   loin, en bord de map, zone industrielle nord-est, pas en bord de
+   route principale, loin de la maison et de la radio. Centre du
+   bâtiment (132 ; -226), façade SUD sur parvis/parking, desserte
+   propre vers l'ouest jusqu'à la rue secondaire x ~104.
+   Distances à vol d'oiseau : maison ~469 m, studio ~296 m
+   (ancien emplacement : ~320 m / ~140 m) — il y a de la route.
+   VITRES TRANSPARENTES DEUX SENS (demande de Naya) : l'intérieur
+   n'est plus hors-map, il est PHYSIQUEMENT derrière la façade au
+   nouvel emplacement (même plan 30 x 18 m, même contenu, mêmes
+   coordonnées locales : Versil, voitures, posters, actions et
+   caméra intérieure inchangés). Le corps opaque du GLB façade est
+   masqué, les vitrines et la vitrine intérieure sont transparentes :
+   de l'extérieur on voit showroom/voitures/Versil, de l'intérieur
+   on voit le parvis et la rue. Le fondu de seuil est conservé. */
+var SHELL_MADRIDAZ_POS = { x: 132, y: -0.10, z: -226 }; // ?v=52 : showroom réel derrière la façade
+var MADRIDAZ_FLOOR = SHELL_MADRIDAZ_POS.y + 0.10;   // sol du showroom (monde) = 0
+var MADRIDAZ_FACADE = { x: 132, z: -216.7, ry: 0 };   // ?v=52 : façade sud, avant +Z vers le parvis
+var MADRIDAZ_ANCHOR = { x: 132, z: -213.4, h: 0 };    // ?v=52 : parvis, sortie face au parking (sud)
 var HOUSE_FLOOR_RDC = SHELL_HOUSE_POS.y + 0.10;    // sol RDC maison (monde)
 var HOUSE_FLOOR_ETAGE = SHELL_HOUSE_POS.y + 3.29;  // sol étage maison (monde)
 var SAVE_KEY = 'srt2.save.v1';                 // NOUVELLES clés, préfixe srt2. (ancien jeu intouché)
@@ -544,8 +578,8 @@ var INTERIORS = [
        porte sud, cap π (face au nord, vers les lowriders et Versil),
        hors du volume exit (lz >= 8,2). */
     id: 'madridaz', label: 'Local MadRidaz',
-    door: { x0: 94.6, z0: -73.8, x1: 96.6, z1: -70.2 },
-    anchor: { x: 94.5, z: -72, h: -Math.PI / 2 },
+    door: { x0: 130.2, z0: -217.6, x1: 133.8, z1: -215.4 },   // ?v=52 : seuil façade sud du nouveau local
+    anchor: MADRIDAZ_ANCHOR,
     shell: SHELL_MADRIDAZ_POS,
     spawn: { lx: 0, lz: 7.2, y: MADRIDAZ_FLOOR, h: Math.PI },
     exit: { lx0: -1.8, lz0: 8.2, lx1: 1.8, lz1: 9.6 },
@@ -598,6 +632,18 @@ function decodeGrid() {
     var bin = atob(GRID.b64), bytes = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     gridData = bytes;
+    /* ?v=52 : parcelle du nouveau Local MadRidaz dégagée dans la
+       grille ville (haies/clôtures du pack sur le terrain vague) —
+       bâtiment, parvis/parking et desserte ouest praticables ; les
+       murs du bâtiment restent bloqués par leurs RECTS dédiés. */
+    [[115, -237, 149, -206], [108, -217, 116, -206]].forEach(function (rc) {
+      for (var gz = rc[1]; gz < rc[3]; gz++) for (var gx = rc[0]; gx < rc[2]; gx++) {
+        var cx = Math.floor((gx - GRID.ox) / GRID.cell), cz = Math.floor((gz - GRID.oz) / GRID.cell);
+        if (cx < 0 || cz < 0 || cx >= GRID.nx || cz >= GRID.nz) continue;
+        var gi = cz * GRID.nx + cx;
+        gridData[gi >> 3] &= ~(1 << (7 - (gi & 7)));
+      }
+    });
   } catch (e) { gridData = null; }
 }
 
@@ -616,7 +662,7 @@ var IGRIDS = [
   { ox: -412.1, oz: -3.4, cell: 0.25, nx: 83, nz: 28, floorY: -56.71, b64: "AAAAAAAAAAAAAB/////////////5/////////////6AAAOf8YADAAMA0AAAc/4wAGAAYBoAAAB/xgAMAAADQAAAD/jAAYAAAGgAAAH/GAAwAAANAAAAMGMABgAAAaAAAAf8YADAAAA0AAAA/4AAAAAABoAAAB/wAAAAAADQAAAD/gAAAAAAGgAAAf/wAAH/8ANAAAAAAAAAAAAAaAAAAAAAAAAAAA0AAAAAAAAAAAABoAAAAAB/H8AAADQAAAAAD+P4AAAGgAAAAAAAAwAAANAAAAAAAABgAAAaAAAAAAYADAAAA0AAAcAAwAGAAYBoAAA4ABgAMAAwDQAAB///////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAA" },
   { ox: 385.6, oz: -18.4, cell: 0.25, nx: 116, nz: 148, floorY: -59.91, b64: "f//////////////////P//////////////////7//////////////////+4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAB8AAAAAAAAAAAA7gAAAAfAAAAAAAAAAAAO4AAAAHwAAAAAAAAAAADuAAAAB8AAAAAAAAAAAA7gAAAH/8AAAAAAAAAAAO4AAAB//AAAAAAAAAAADuAAAAf/wAAAA4AAAAAA7gAAAH/8AAAAOAAAAAAO4AAAB//AAAADgAAAAADuAAAAf/wAAAA4AAAAAA7gAAAH/8AAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO////////////gAAAAADv///////////4AAAAAA7///////////+AAAAAAO////////////gAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAAH/AAAAA7gAAAAAAAAAAB/wAAAAO4AAAAAAAAAAAQAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAAAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAAD/8AAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAP/wAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAf4AAAAPAAAAAAO4AAAAH+AAAADwAAAAADuAAAAB/gAAAA//AAAAA7gAAAAf4AAAAP/wAAAAO4AAAAH+AAAAD/8AAAADuAAAAB/gAAAA+AAAAAADgAAAAf4AAAAPgMAAAAA4AAAAH+AAAAD4AAAAAAOAAAAB/gAAAA+AAAAAADgAAAAf4AAAAPgAAAAAA4AAAAH+AAAAD4AAAAAAOAAAAB/gAAAA+AAAAAADgAAAAf4AAAAP/wAAAAG4AAAAH+AAAAD/8AAAADuAAAAB/gAAAA//AAAAA7gAAAAf4AAAAPAAAAAAO4AAAAH+AAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAAD/+AAAADuAAAAAAAAAAA////4AA7gAAAAAAAAAAP///+AAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO////////////gAAAAADv///////////4AAAAAA7///////////+AAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO///////////////////v//////////////////5//////////////////+AAAAAAAAAAAAAAAAAAAA==" },
   { ox: 385.6, oz: -18.4, cell: 0.25, nx: 116, nz: 148, floorY: -55.85, b64: "f//////////////////P//////////////////7//////////////////+4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAAAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADv///////////4AAAAAA7///////////+AAAAAAO4QIAAAAAAAADgAAAAADuAAAAAAAAAAAYAAAAAA7gAAAAAAAAAAAAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAGAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA//AAAAA7gAAAAAAAAAAP/wAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAAD/8AAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAP/xAAAAO4AAAAAAAAAADwAQAAADuAAAAAAAAAAA8AEAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPABAAAAO4AAAAAAAAAADwAQAAADuAAAAAAAAAAA//EAAAA7gAAAAAAAAAAP/wAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAMAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAADwA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA//EAAAA7gAAAAAAAAAAPABAAAAO4AAAAAAAAAADwAQAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAAD//AAAADuAAAAAAAAAAA////4AA7gAAAAAAAAAAP///+AAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO/////+f/////gAAAAADv////+H/////4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAA/gAAAA4AAAAAA7gAAAAMcAAAAOAAAAAAO4AAAAHGAAAADgAAAAADuAAAAA/gAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAABgAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAAAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAYAAAAAA7hAAAAAAAAAAOAAAAAAO///////////////////v//////////////////5//////////////////+AAAAAAAAAAAAAAAAAAAA==" },
-  { ox: -16, oz: 590, cell: 0.25, nx: 128, nz: 76, floorY: -59.9, b64: "AAAA" }, // ?v=36 showroom MadRidaz (remplacée par buildMadRidazGrid)
+  { ox: 116.75, oz: -235.25, cell: 0.25, nx: 128, nz: 76, floorY: 0, b64: "AAAA" }, // ?v=52 showroom MadRidaz au nouvel emplacement (remplacée par buildMadRidazGrid)
 ];
 var igridData = [];
 function decodeIGrids() {
@@ -782,7 +828,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '51';
+var ASSET_VERSION = '52';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1934,11 +1980,21 @@ function buildCollidersAndSurfaces() {
      x[90,0 ; 96,4] libre, totem à (91,2 ; -58,4). Les RECTS entrent
      dans le bitmap du trait cyan (guideRectBlocked) : le guide ne
      traverse jamais le bâtiment. */
-  addRect(96.4, -84, 110.7, -73.8, 0, 8);
-  addRect(96.4, -70.2, 110.7, -60, 0, 8);
-  addRect(97.2, -73.8, 110.7, -70.2, 0, 8);
-  addRect(90.9, -58.7, 91.5, -58.1, 0, 6);            // totem enseigne
-  addSurface(90.0, -84, 110.7, -60, 0.03);            // dalle + parvis
+  /* ?v=52 : nouveau bâtiment x[116,7 ; 147,3] z[-235,3 ; -216,7],
+     façade sud, porte centrale x[130,2 ; 133,8] en fondu de seuil
+     (fond de porte mince : la voiture ne peut pas entrer, le joueur
+     déclenche le seuil avant), parvis/parking au sud, totem à
+     l'est du parvis. L'ancien emplacement (boulevard) n'a plus ni
+     façade, ni dalle, ni collider : trottoir/route restaurés par
+     les overlays ?v=50 (exclusions retirées). */
+  addRect(116.7, -235.3, 147.3, -234.9, 0, 8);        // mur nord
+  addRect(116.7, -235.3, 117.1, -216.7, 0, 8);        // mur ouest
+  addRect(146.9, -235.3, 147.3, -216.7, 0, 8);        // mur est
+  addRect(116.7, -217.0, 130.2, -216.4, 0, 8);        // façade sud, ouest de la porte
+  addRect(133.8, -217.0, 147.3, -216.4, 0, 8);        // façade sud, est de la porte
+  addRect(130.2, -216.85, 133.8, -216.55, 0, 8);      // fond de porte (seuil en fondu)
+  addRect(145.3, -211.8, 145.9, -211.2, 0, 6);        // totem enseigne
+  addSurface(108, -216.7, 156, -207, 0.03);           // parvis + parking + desserte ouest
   /* Showroom quinconce 30 x 18 m, plafond 4,4 m, porte sud 3,6 m. */
   var MY = SHELL_MADRIDAZ_POS.y;
   mRect(-15.3, -9.3, 15.3, -9.0, MY, MY + 4.4);       // mur nord
@@ -1956,6 +2012,7 @@ function buildCollidersAndSurfaces() {
      Déclarés aux RECTS donc au trait cyan (index spatial, voir
      guideRectBlocked) : le guide contourne arbres et haies. */
   VEGETATION_PLACEMENTS.concat(VEGETATION_MANUAL).forEach(function (v) {
+    if (v[1] >= 108 && v[1] <= 156 && v[2] >= -238 && v[2] <= -204) return;   // ?v=52 : parcelle du nouveau local
     var code = v[0], sc = Math.max(v[4], v[6]);
     if (code === 5) { addRect(v[7], v[8], v[9], v[10], 0, 1.3); return; }       // haie
     var r = (code <= 3) ? (code === 1 ? 0.45 : 0.35) * sc : 0.55 * sc;          // tronc / buisson
@@ -2436,11 +2493,11 @@ function buildWoodDoors(gltf) {
      porte bois centrée 1,90 x 2,30 + panneaux bois latéraux et
      imposte pour remplir la baie 3,6 x 3,4 ; cadre chrome et
      imposte vitrée du GLB conservés au-dessus. */
-  door(96.38, 0, -72.475, -Math.PI / 2, 0.95, 2.30, 'PorteBoisMadRidazFacadeG');
-  door(96.38, 0, -71.525, -Math.PI / 2, 0.95, 2.30, 'PorteBoisMadRidazFacadeD');
-  panel(0.08, 3.40, 0.85, 96.40, 1.70, -73.375, 'PanneauBoisMadRidazFacadeG');
-  panel(0.08, 3.40, 0.85, 96.40, 1.70, -70.625, 'PanneauBoisMadRidazFacadeD');
-  panel(0.08, 1.10, 1.90, 96.40, 2.85, -72, 'ImposteBoisMadRidazFacade');
+  door(131.525, 0, -216.72, 0, 0.95, 2.30, 'PorteBoisMadRidazFacadeG');   // ?v=52 : façade sud du nouveau local
+  door(132.475, 0, -216.72, 0, 0.95, 2.30, 'PorteBoisMadRidazFacadeD');
+  panel(0.85, 3.40, 0.08, 130.625, 1.70, -216.70, 'PanneauBoisMadRidazFacadeG');
+  panel(0.85, 3.40, 0.08, 133.375, 1.70, -216.70, 'PanneauBoisMadRidazFacadeD');
+  panel(1.90, 1.10, 0.08, 132, 2.85, -216.70, 'ImposteBoisMadRidazFacade');
   /* 5) Local MadRidaz, showroom (face nord, vers les lowriders) :
      même composition dans la baie sud 3,6 x 3,2, SORTIE inchangée. */
   door(mX(-0.475), MADRIDAZ_FLOOR, mZ(9.15), Math.PI, 0.95, 2.30, 'PorteBoisMadRidazShowroomG');
@@ -2865,6 +2922,24 @@ function applyAsset(key, gltf) {
     sc.traverse(function (o) {
       if (!o.isMesh || !o.material || o.material.name !== 'Neon_Rouge') return;
       o.material = o.name.indexOf('NeonAngle') >= 0 ? lisereV : lisereH;
+    });
+    /* ?v=52 — VITRES DEUX SENS : le corps opaque du GLB (boîte
+       24 x 8 x 14,3 derrière les vitrines) et son toit sont masqués ;
+       le vrai showroom est physiquement derrière, sous son propre
+       toit (buildMadRidazExterior). Vitrines transparentes
+       (opacité 0,22, sans écriture de profondeur, double face) :
+       extérieur -> intérieur et intérieur -> extérieur. */
+    sc.traverse(function (o) {
+      if (!o.isMesh) return;
+      if (/^MadRidazFacade_(Corps|Toit)$/.test(o.name || '')) { permanentHide(o); return; }
+      var mats52 = Array.isArray(o.material) ? o.material : [o.material];
+      mats52.forEach(function (mt) {
+        if (mt && mt.name === 'Vitrine_Verre') {
+          mt.transparent = true; mt.opacity = 0.22; mt.depthWrite = false;
+          mt.side = THREE.DoubleSide; mt.metalness = 0.1; mt.needsUpdate = true;
+        }
+      });
+      if (/^MadRidazFacade_(Vitrine|Enseigne|Parvis|TapisRouge)/.test(o.name || '')) o.castShadow = false;
     });
     scene.add(sc);
     if (portesBoisReady) hideOldDoors();   // ?v=46 : portes vitrées façade -> bois
@@ -4337,7 +4412,7 @@ function textureHouseExterior(sc) {
         mt.map = T.herbeDiff; mt.normalMap = T.herbeNor; mt.normalScale.set(0.55, 0.55);
         mt.aoMap = T.herbeArm; mt.aoMapIntensity = 0.8; mt.roughnessMap = T.herbeArm; mt.roughness = 1.0; mt.metalness = 0.0;
         mt.color.set(0xffffff);
-        extDetail(mt, { mode: 1, map: T.herbeDiff, scaleFine: 1 / 3.0, scaleCoarse: 1 / 11, strength: 0.75, roughVar: 0.2 });
+        extDetail(mt, { mode: 1, map: T.herbeDiff, blendMap: T.herbeOldDiff, blendScale: 1 / 2.0, scaleFine: 1 / 3.0, scaleCoarse: 1 / 11, strength: 0.75, roughVar: 0.2 }); // ?v=52 : deux herbes mélangées
         mt.needsUpdate = true;
       } else if (nm === 'Driveway') {
         boxProjectUVs(o.geometry, 1 / 1.92); ensureUV2(o.geometry);
@@ -4363,7 +4438,9 @@ function textureHouseExterior(sc) {
         mt.map = T.grain; mt.color.set(0x7e858b); mt.needsUpdate = true;
       } else if (nm === 'Foliage') {
         boxProjectUVs(o.geometry, 1 / 0.9);
-        mt.map = T.herbeDiff; mt.color.setRGB(0.63, 0.80, 0.44); mt.needsUpdate = true;
+        mt.map = T.herbeDiff; mt.color.setRGB(0.63, 0.80, 0.44);
+        extDetail(mt, { mode: 1, map: T.herbeDiff, blendMap: T.herbeOldDiff, blendScale: 1 / 2.0, scaleFine: 1 / 0.9, scaleCoarse: 1 / 11, strength: 0.35, roughVar: 0.2 }); // ?v=52
+        mt.needsUpdate = true;
       } else if (nm === 'Concrete') { mt.map = concreteTexture(); mt.needsUpdate = true; }
     });
     }
@@ -4448,6 +4525,10 @@ function ensureExtTex() {
     herbeDiff: houseTex('ext-herbe-naya-diff.jpg', true, 1, 1, extSolid('#63963a')), // ?v=31 : herbe fournie par Naya
     herbeNor: houseTex('ext-herbe-naya-nor.jpg', false, 1, 1, flatNorImg),
     herbeArm: houseTex('ext-herbe-naya-arm.jpg', false, 1, 1, midArmImg),
+    /* ?v=52 — herbe Poly Haven « leafy_grass » (?v=26, fichiers déjà
+       publiés) réintégrée pour être MÉLANGÉE à celle de Naya en
+       zones (voir extDetail blendMap), pas à sa place. */
+    herbeOldDiff: houseTex('ext-herbe-diff.jpg', true, 1, 1, extSolid('#5d8f3e')),
     asphDiff: houseTex('ext-asphalte-diff.jpg', true, 1, 1, extSolid('#4c4c4c')),
     asphNor: houseTex('ext-asphalte-nor.jpg', false, 1, 1, flatNorImg),
     asphArm: houseTex('ext-asphalte-arm.jpg', false, 1, 1, midArmImg),
@@ -4548,13 +4629,17 @@ function extDetail(mat, o) {
     shader.uniforms.uExtStrength = { value: o.strength };
     shader.uniforms.uExtGreenK = { value: o.greenStrength || 0 };
     shader.uniforms.uExtRough = { value: o.roughVar || 0 };
+    shader.uniforms.uExtBlend = { value: o.blendMap || o.map };       // ?v=52 herbe mélangée
+    shader.uniforms.uExtBlendScale = { value: o.blendScale || 0.5 };
+    shader.uniforms.uExtBlendK = { value: o.blendMap ? 1 : 0 };
     shader.vertexShader = 'varying vec3 vExtWPos;\nvarying vec3 vExtWNormal;\n' + shader.vertexShader
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n vExtWNormal = normalize(mat3(modelMatrix) * objectNormal);')
       .replace('#include <project_vertex>', '#include <project_vertex>\n vExtWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = ('varying vec3 vExtWPos;\nvarying vec3 vExtWNormal;\n' +
       'uniform sampler2D uExtMap;\nuniform sampler2D uExtGreen;\n' +
       'uniform float uExtMode;\nuniform float uExtScaleF;\nuniform float uExtScaleC;\n' +
-      'uniform float uExtStrength;\nuniform float uExtGreenK;\nuniform float uExtRough;\n') + shader.fragmentShader
+      'uniform float uExtStrength;\nuniform float uExtGreenK;\nuniform float uExtRough;\n' +
+      'uniform sampler2D uExtBlend;\nuniform float uExtBlendScale;\nuniform float uExtBlendK;\n') + shader.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         float extGrainF = 0.92;
         {
@@ -4577,6 +4662,22 @@ function extDetail(mat, o) {
             float cl = dot(coarse, vec3(0.3333));
             extGrainF = 0.92 * (0.70 + cl * 2.0);
             diffuseColor.rgb *= mix(1.0, 0.70 + cl * 2.0, uExtStrength);
+            /* ?v=52 — MÉLANGE DES DEUX HERBES (demande de Naya) :
+               diffuse = herbe de Naya (?v=31) x teinte ; on la remplace
+               en proportion variable par l'herbe Poly Haven (?v=26,
+               tuile 2,0 m) selon une zone douce ~23 m lue dans la
+               texture elle-même : les deux restent visibles partout
+               (25 % à 75 %), en plaques cohérentes, sans couture.
+               Le rapport mixed/naya conserve la teinte du matériau
+               (Sol gris-vert, Foliage, etc.). */
+            if (uExtBlendK > 0.5) {
+              vec3 nayaG = texture2D(uExtMap, extPuv * uExtScaleF).rgb;
+              vec3 oldG = texture2D(uExtBlend, extPuv * uExtBlendScale + vec2(0.31, 0.57)).rgb;
+              float zoneN = texture2D(uExtBlend, extPuv * (1.0 / 23.0) + vec2(0.13, 0.71)).g;
+              float zoneK = 0.25 + 0.50 * smoothstep(0.32, 0.68, zoneN);
+              vec3 mixedG = mix(nayaG, oldG, zoneK);
+              diffuseColor.rgb *= mixedG / max(nayaG, vec3(0.03));
+            }
           } else {
             float lum0 = dot(diffuseColor.rgb, vec3(0.3333));
             float paint = smoothstep(0.22, 0.5, lum0);
@@ -4785,7 +4886,7 @@ function textureCityExterior(sc) {
         mt.aoMap = T.herbeArm; mt.aoMapIntensity = 0.8; mt.roughnessMap = T.herbeArm;
         mt.roughness = 1.0; mt.metalness = 0.0;
         if (nm === 'Sol') mt.color.setRGB(0.43, 0.52, 0.38); else mt.color.set(0xffffff);   // teinte gris-vert (linéaire) : horizon cohérent avec l'ancien Sol
-        extDetail(mt, { mode: 1, map: T.herbeDiff, scaleFine: 1 / 4.0, scaleCoarse: nm === 'Grass' ? 1 / 17 : 1 / 47, strength: nm === 'Grass' ? 0.85 : 0.9, roughVar: 0.2 });
+        extDetail(mt, { mode: 1, map: T.herbeDiff, blendMap: T.herbeOldDiff, blendScale: 1 / 2.0, scaleFine: 1 / 4.0, scaleCoarse: nm === 'Grass' ? 1 / 17 : 1 / 47, strength: nm === 'Grass' ? 0.85 : 0.9, roughVar: 0.2 }); // ?v=52 : deux herbes mélangées
         mt.needsUpdate = true;
       } else if (nm === 'Asphalt_Dark_Gray') {
         // ?v=32 : parkings / accès / aprons dans le même asphalte que
@@ -5037,9 +5138,39 @@ function buildAllRoadOverlays(cityScene) {
   });
   roadPiecesV48 = pieces;
   roadIndexV48 = rectIndexV48(pieces, 16);
+  /* ?v=52 — BOUCHE DE RUE TRANSVERSALE : point situé dans le
+     prolongement d'une chaussée perpendiculaire (à moins d'une
+     tuile de son extrémité) mais hors de la pièce elle-même.
+     C'est là que la bordure blanche de la photo traversait
+     l'asphalte : voile bordure continu + couverture trottoir
+     pavée en travers de la bouche. Trottoirs/bordures uniquement
+     sur les côtés : bouche = asphalte, jamais pavés/bordure. */
+  function pointInRoadMouth52(x, z) {
+    for (var mi = 0; mi < pieces.length; mi++) {
+      var mp = pieces[mi], mw = mp.x1 - mp.x0, md = mp.z1 - mp.z0;
+      if (md > mw * 1.2) {          // chaussée verticale : bouche au nord/sud
+        if (x >= mp.x0 && x <= mp.x1 && z >= mp.z0 - 9.45 && z <= mp.z1 + 9.45 &&
+            !(z >= mp.z0 && z <= mp.z1)) return true;
+      } else if (mw > md * 1.2) {   // chaussée horizontale : bouche à l'est/ouest
+        if (z >= mp.z0 && z <= mp.z1 && x >= mp.x0 - 9.45 && x <= mp.x1 + 9.45 &&
+            !(x >= mp.x0 && x <= mp.x1)) return true;
+      }
+    }
+    return false;
+  }
   sidewalkRectsV48 = raisedNear.filter(function (rb) {
     if (rectIndexHitV48(roadIndexV48, rb.cx, rb.cz)) return false;
-    if (rb.cx >= 90 && rb.cx <= 110.7 && rb.cz >= -84 && rb.cz <= -60) return false;
+    /* ?v=52 : un rect de trottoir qui RECOUVRE une chaussée (même
+       centroïde dehors) ne doit ni relever les pieds sur la route
+       ni servir de support aux bordures. */
+    for (var swi = 0; swi < pieces.length; swi++) {
+      var swp = pieces[swi];
+      var swox = Math.min(rb.x1, swp.x1 - 0.02) - Math.max(rb.x0, swp.x0 + 0.02);
+      var swoz = Math.min(rb.z1, swp.z1 - 0.02) - Math.max(rb.z0, swp.z0 + 0.02);
+      if (swox > 0 && swoz > 0 && swox * swoz > 0.001) return false;
+    }
+    if (pointInRoadMouth52(rb.cx, rb.cz)) return false;   // ?v=52 : pas de trottoir en bouche de rue
+    if (rb.cx >= 108 && rb.cx <= 156 && rb.cz >= -238 && rb.cz <= -204) return false;   // ?v=52 : parcelle du nouveau Local MadRidaz
     if (rb.cx >= -113.4 && rb.cx <= -75.6 && rb.cz >= 94.5 && rb.cz <= 245.7) return false;
     return true;
   }).map(function (rb) { return { x0: rb.x0, z0: rb.z0, x1: rb.x1, z1: rb.z1 }; });
@@ -5134,7 +5265,9 @@ function buildAllRoadOverlays(cityScene) {
      y en a un (0,122), sinon au sol (0,026). */
   pieces.forEach(function (pc) {
     if (pc.kind === 'plain') return;   // ?v=50 : pas de bordure en travers des carrefours
-    ['N', 'S', 'E', 'W'].forEach(function (dir) {
+    /* ?v=52 : bordures LATÉRALES uniquement (jamais en bout de
+       pièce, en travers d'une bouche/desserte). */
+    (pc.kind === 'marked-v' ? ['E', 'W'] : ['N', 'S']).forEach(function (dir) {
       var cuts = [];
       pieces.forEach(function (op) {
         if (op === pc) return;
@@ -5145,6 +5278,31 @@ function buildAllRoadOverlays(cityScene) {
         if (dir === 'W' && Math.abs(op.x1 - pc.x0) < 0.05)
           cuts.push([Math.max(op.z0, pc.z0), Math.min(op.z1, pc.z1)]);
         if (dir === 'E' && Math.abs(op.x0 - pc.x1) < 0.05)
+          cuts.push([Math.max(op.z0, pc.z0), Math.min(op.z1, pc.z1)]);
+        /* ?v=52 — BORDURES PARASITES (photo de Naya : longue bordure
+           blanche en travers de la chaussée). Cause 1 : les voiles
+           bordure n'étaient coupés qu'aux pièces ADJACENTES bord à
+           bord ; une pièce perpendiculaire qui RECOUVRE la bande
+           (carrefour « plain » élargi ?v=50) laissait la bordure
+           traverser sa chaussée. On coupe désormais tout intervalle
+           de bande qui recouvre l'intérieur d'une autre pièce. */
+        if (dir === 'N' && op.z1 > pc.z0 - 0.35 && op.z0 < pc.z0)
+          cuts.push([Math.max(op.x0, pc.x0), Math.min(op.x1, pc.x1)]);
+        if (dir === 'S' && op.z0 < pc.z1 + 0.35 && op.z1 > pc.z1)
+          cuts.push([Math.max(op.x0, pc.x0), Math.min(op.x1, pc.x1)]);
+        if (dir === 'W' && op.x1 > pc.x0 - 0.35 && op.x0 < pc.x0)
+          cuts.push([Math.max(op.z0, pc.z0), Math.min(op.z1, pc.z1)]);
+        if (dir === 'E' && op.x0 < pc.x1 + 0.35 && op.x1 > pc.x1)
+          cuts.push([Math.max(op.z0, pc.z0), Math.min(op.z1, pc.z1)]);
+        /* ?v=52 : couper aussi la bouche d'une rue transversale
+           (prolongement de la pièce perpendiculaire, à moins d'une
+           tuile) — la bordure s'arrête au coin, reprend après. */
+        var opW = op.x1 - op.x0, opD = op.z1 - op.z0;
+        if ((dir === 'N' || dir === 'S') && opD > opW * 1.2 &&
+            op.z1 > pc.z0 - 9.45 && op.z0 < pc.z1 + 9.45)
+          cuts.push([Math.max(op.x0, pc.x0), Math.min(op.x1, pc.x1)]);
+        if ((dir === 'E' || dir === 'W') && opW > opD * 1.2 &&
+            op.x1 > pc.x0 - 9.45 && op.x0 < pc.x1 + 9.45)
           cuts.push([Math.max(op.z0, pc.z0), Math.min(op.z1, pc.z1)]);
       });
       var along = (dir === 'N' || dir === 'S') ? [pc.x0, pc.x1] : [pc.z0, pc.z1];
@@ -5182,14 +5340,25 @@ function buildAllRoadOverlays(cityScene) {
   var paverPos = [], paverUv = [], paverIdx = [], removedSlabs = 0;
   var removals = {};
   raisedNear.forEach(function (rb) {
-    if (rectIndexHitV48(roadIndexV48, rb.cx, rb.cz)) {
+    /* ?v=52 : dalle dont la BOÎTE recouvre l'intérieur d'une
+       chaussée = retirée du pack et jamais réémise en pavés. */
+    var rbInRoad52 = rectIndexHitV48(roadIndexV48, rb.cx, rb.cz) || pointInRoadMouth52(rb.cx, rb.cz);
+    if (!rbInRoad52) {
+      for (var rbi = 0; rbi < pieces.length; rbi++) {
+        var rbp = pieces[rbi];
+        var rbox = Math.min(rb.x1, rbp.x1 - 0.02) - Math.max(rb.x0, rbp.x0 + 0.02);
+        var rboz = Math.min(rb.z1, rbp.z1 - 0.02) - Math.max(rb.z0, rbp.z0 + 0.02);
+        if (rbox > 0 && rboz > 0 && rbox * rboz > 0.001) { rbInRoad52 = true; break; }
+      }
+    }
+    if (rbInRoad52) {
       var key = rb.mesh.uuid;
       if (!removals[key]) removals[key] = { mesh: rb.mesh, tris: {} };
       removals[key].tris[rb.tri] = true;
       removedSlabs++;
       return;
     }
-    if (rb.cx >= 90 && rb.cx <= 110.7 && rb.cz >= -84 && rb.cz <= -60) return;
+    if (rb.cx >= 108 && rb.cx <= 156 && rb.cz >= -238 && rb.cz <= -204) return;   // ?v=52 : nouveau Local MadRidaz
     if (rb.cx >= -113.4 && rb.cx <= -75.6 && rb.cz >= 94.5 && rb.cz <= 245.7) return;
     var base = paverPos.length / 3;
     rb.verts.forEach(function (v) {
@@ -5215,6 +5384,59 @@ function buildAllRoadOverlays(cityScene) {
     if (!removals[key].tris[mk.tri]) { removals[key].tris[mk.tri] = true; removedMarkings++; }
   });
   stats.removedMarkings = removedMarkings;
+  /* ?v=52 — Cause 2 des bordures parasites : la chaussée élargie
+     ?v=50 (12,60 m) recouvre l'ancien trottoir du pack (chaussée
+     d'origine 9,45 m) ; ses dessus plats étaient retirés (?v=48)
+     mais pas ses FACES VERTICALES de bordure (y 0 -> 0,116,
+     matériaux Color/Tile_1), restées en longues barres blanches
+     DANS la chaussée, parallèles à la route (photo de Naya).
+     Retrait ciblé : triangles bas (maxY <= 0,20) plats au niveau
+     trottoir (0,09..0,14) OU faces minces (une dimension <= 0,60 m,
+     l'autre >= 0,40 m) dont le centroïde tombe dans l'intérieur
+     d'une pièce de chaussée (marge 0,02 : la vraie bordure au bord
+     d'une rue étroite, centroïde sur la limite, est conservée).
+     Voitures/bâtiments/arbres du pack : maxY ou épaisseur hors
+     critères, intouchés. */
+  var removedCurbFaces = 0;
+  cityScene.traverse(function (o) {
+    if (!o.isMesh || !o.material || Array.isArray(o.material) ||
+        (o.material.name !== 'Color' && o.material.name !== 'Color.001' && o.material.name !== 'Tile_1') ||
+        !o.geometry || !o.geometry.index || !o.geometry.attributes.position) return;
+    o.updateWorldMatrix(true, false);
+    var cpos = o.geometry.attributes.position.array;
+    var cidx = o.geometry.index.array;
+    var ce = o.matrixWorld.elements;
+    function cwx(x, y, z) { return ce[0] * x + ce[4] * y + ce[8] * z + ce[12]; }
+    function cwy(x, y, z) { return ce[1] * x + ce[5] * y + ce[9] * z + ce[13]; }
+    function cwz(x, y, z) { return ce[2] * x + ce[6] * y + ce[10] * z + ce[14]; }
+    for (var ct = 0; ct < cidx.length; ct += 3) {
+      var cxs = [], cys = [], czs = [];
+      for (var ck = 0; ck < 3; ck++) {
+        var cvi = cidx[ct + ck];
+        var clx = cpos[cvi * 3], cly = cpos[cvi * 3 + 1], clz = cpos[cvi * 3 + 2];
+        cxs.push(cwx(clx, cly, clz)); cys.push(cwy(clx, cly, clz)); czs.push(cwz(clx, cly, clz));
+      }
+      var cMinY = Math.min(cys[0], cys[1], cys[2]), cMaxY = Math.max(cys[0], cys[1], cys[2]);
+      if (cMaxY > 0.20 || cMinY < -0.10) continue;
+      var cW = Math.max(cxs[0], cxs[1], cxs[2]) - Math.min(cxs[0], cxs[1], cxs[2]);
+      var cD = Math.max(czs[0], czs[1], czs[2]) - Math.min(czs[0], czs[1], czs[2]);
+      var cFlatTop = (cMaxY - cMinY <= 0.012) && cMaxY >= 0.09 && cMaxY <= 0.14;
+      var cThinFace = cMinY <= 0.03 && cMaxY >= 0.09 && cMaxY <= 0.14 &&
+        Math.min(cW, cD) <= 0.60 && Math.max(cW, cD) >= 0.40;
+      if (!cFlatTop && !cThinFace) continue;
+      var ccx = (cxs[0] + cxs[1] + cxs[2]) / 3, ccz = (czs[0] + czs[1] + czs[2]) / 3;
+      var cIn = false;
+      for (var cpi = 0; cpi < pieces.length; cpi++) {
+        var cpp = pieces[cpi];
+        if (ccx > cpp.x0 + 0.02 && ccx < cpp.x1 - 0.02 && ccz > cpp.z0 + 0.02 && ccz < cpp.z1 - 0.02) { cIn = true; break; }
+      }
+      if (!cIn) continue;
+      var ckey = o.uuid;
+      if (!removals[ckey]) removals[ckey] = { mesh: o, tris: {} };
+      if (!removals[ckey].tris[ct]) { removals[ckey].tris[ct] = true; removedCurbFaces++; }
+    }
+  });
+  stats.removedCurbFaces = removedCurbFaces;
   Object.keys(removals).forEach(function (key) {
     var rem = removals[key], geo = rem.mesh.geometry;
     var idx = geo.index.array, kept = [];
@@ -5273,7 +5495,7 @@ function buildAllRoadOverlays(cityScene) {
         if (mx > pc2.x0 && mx < pc2.x1 && mz > pc2.z0 && mz < pc2.z1) { inRoad = true; break; }
       }
       if (inRoad) continue;
-      if (r.hasSidewalk) {
+      if (r.hasSidewalk && !pointInRoadMouth52(mx, mz)) {   // ?v=52 : bouche de rue = asphalte, pas pavés
         coverWalk.quad([[xs[i], zs[j], xs[i] / 1.2, zs[j] / 1.2], [xs[i], zs[j + 1], xs[i] / 1.2, zs[j + 1] / 1.2],
                         [xs[i + 1], zs[j + 1], xs[i + 1] / 1.2, zs[j + 1] / 1.2], [xs[i + 1], zs[j], xs[i + 1] / 1.2, zs[j] / 1.2]], 0.12);
         coverStats.walkCells++;
@@ -5405,7 +5627,9 @@ var vegetationSets = [], vegetationStats = null, vegetationLodTimer = 0, vegetat
 function buildVegetation(root) {
   if (!scene || vegetationSets.length) return;
   root.updateMatrixWorld(true);
-  var all = VEGETATION_PLACEMENTS.concat(VEGETATION_MANUAL);
+  var all = VEGETATION_PLACEMENTS.concat(VEGETATION_MANUAL).filter(function (v) {
+    return !(v[1] >= 108 && v[1] <= 156 && v[2] >= -238 && v[2] <= -204);   // ?v=52 : parcelle du nouveau local
+  });
   var bySpecies = VEGETATION_SPECIES.map(function () { return []; });
   all.forEach(function (v) { bySpecies[v[0]].push(v); });
   var totalInstances = 0, drawCalls = 0;
@@ -6117,10 +6341,9 @@ function applyFallback(key) {
   } else if (key === 'madridaz-facade') {
     /* Repli façade : corps anthracite simple aux mêmes emprises, la
        porte et le seuil restent cohérents avec les colliders. */
-    var fb = new THREE.Mesh(new THREE.BoxGeometry(14.3, 8, 24),
-      new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.85 }));
-    fb.position.set(103.55, 4, -72); fb.castShadow = true; fb.receiveShadow = true;
-    scene.add(fb);
+    /* ?v=52 : pas de boîte opaque de repli — le bardage/toit
+       procédural de buildMadRidazExterior et la vitrine intérieure
+       transparente restent en place même sans le GLB façade. */
   } else if (key === 'perso') {
     buildPlayer(null);
   } else if (key === 'versil') {
@@ -6187,6 +6410,7 @@ function playClip(name, loop) {
   next.reset();
   next.setLoop(loop === false ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
   next.clampWhenFinished = (loop === false);
+  if (name !== 'walk' && name !== 'run') next.timeScale = 1;   // ?v=52 : clips non-locomotion à vitesse native
   next.enabled = true;
   next.fadeIn(0.25);
   next.play();
@@ -6232,7 +6456,8 @@ function buildMadRidazShowroom() {
   var G = new THREE.Group();
   G.position.set(SHELL_MADRIDAZ_POS.x, MADRIDAZ_FLOOR, SHELL_MADRIDAZ_POS.z);
   scene.add(G);
-  addInteriorBackdrop(G, 0, 5, 0, 70, 26, 50, 'FondInterieurMadRidaz');   // ?v=33 : jamais la map
+  /* ?v=52 : PAS de fond opaque — le showroom est réel derrière la
+     façade, les vitres donnent sur le parvis (deux sens). */
   var tm = ensureTourMats();
   var env = ensureHouseEnv();
   function solid(hex) { return function () { var cv = document.createElement('canvas'); cv.width = cv.height = 64; var c = cv.getContext('2d'); c.fillStyle = hex; c.fillRect(0, 0, 64, 64); return cv; }; }
@@ -6283,7 +6508,7 @@ function buildMadRidazShowroom() {
     });
     return blueMats[key];
   }
-  var glass = new THREE.MeshStandardMaterial({ color: 0x9fc8dc, transparent: true, opacity: 0.28, roughness: 0.12, metalness: 0.4, envMap: env, envMapIntensity: 0.9, depthWrite: false });
+  var glass = new THREE.MeshStandardMaterial({ color: 0x9fc8dc, transparent: true, opacity: 0.18, roughness: 0.12, metalness: 0.4, envMap: env, envMapIntensity: 0.9, depthWrite: false, side: THREE.DoubleSide });   // ?v=52 : vitres deux sens
   function mbox(w, h, d, mat, x, y, z, kind) {
     var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     m.position.set(x, y, z); m.castShadow = false; m.receiveShadow = true; G.add(m);
@@ -6454,13 +6679,36 @@ var madridazExtBuilt = false;
 function buildMadRidazExterior() {
   if (!scene || madridazExtBuilt) return;
   madridazExtBuilt = true;
-  var slab = new THREE.Mesh(new THREE.BoxGeometry(20.7, 0.06, 24), extPbrMaterial('bordure', 10, 12, 0xbfc0c2));
-  slab.position.set(100.35, 0.0, -72); slab.receiveShadow = true; scene.add(slab);
+  /* ?v=52 — nouveau local nord-est : parvis/parking béton au sud
+     (desserte ouest incluse jusqu'à la rue x ~104), bardage
+     anthracite texturé autour du showroom réel (les murs intérieurs
+     bleus restent la face intérieure), toit plat texturé, écriteau
+     ENTRÉE face au parvis. La façade GLB (enseigne de Naya,
+     vitrines transparentes) se pose sur la face sud. */
+  var slab = new THREE.Mesh(new THREE.BoxGeometry(48, 0.06, 9.7), extPbrMaterial('bordure', 24, 5, 0xbfc0c2));
+  slab.position.set(132, 0.0, -211.85); slab.receiveShadow = true; scene.add(slab);
+  var cladMat = extPbrMaterial('bordure', 10, 3, 0x565b63);
+  var roofMat52 = new THREE.MeshStandardMaterial({
+    map: houseTex('ext-toit-diff.jpg', true, 8, 5, extSolid('#33363b')),
+    normalMap: houseTex('ext-toit-nor.jpg', false, 8, 5, flatNorImg),
+    roughnessMap: houseTex('ext-toit-arm.jpg', false, 8, 5, midArmImg),
+    roughness: 1.0, metalness: 0.0, envMap: ensureSkyEnv() || ensureHouseEnv(), envMapIntensity: 0.3
+  });
+  function clad(w, h, d, x, y, z, mat) {
+    var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat || cladMat);
+    m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; scene.add(m); return m;
+  }
+  clad(31.0, 8, 0.3, 132, 4, -235.45);          // nord
+  clad(0.3, 8, 19.0, 116.55, 4, -226);          // ouest
+  clad(0.3, 8, 19.0, 147.45, 4, -226);          // est
+  clad(3.3, 8, 0.3, 118.35, 4, -216.7);         // retour façade ouest
+  clad(3.3, 8, 0.3, 145.65, 4, -216.7);         // retour façade est
+  clad(31.4, 0.25, 19.4, 132, 8.12, -226, roofMat52);   // toit
   var ent = signMesh('ENTRÉE', 1.70, 0.42, '#1c1e22', true);
-  ent.position.set(96.22, 3.62, -72); ent.rotation.y = -Math.PI / 2; scene.add(ent);
+  ent.position.set(132, 3.62, -216.45); ent.rotation.y = 0; scene.add(ent);
   /* ?v=48 : même correction que la façade — calculer avant de geler,
      sinon dalle et écriteau ENTRÉE restaient à l'origine du monde. */
-  slab.updateMatrixWorld(true); ent.updateMatrixWorld(true);
+  scene.updateMatrixWorld(true);
   slab.matrixAutoUpdate = false; ent.matrixAutoUpdate = false;
 }
 function buildVersil(gltf) {
@@ -6484,6 +6732,9 @@ function buildVersil(gltf) {
   gltf.animations.forEach(function (clip) { versilClips[clip.name] = versilMixer.clipAction(clip); });
   ensureVersilWalkClip();
   versilPlayClip(versilClips.sit_talk ? 'sit_talk' : 'idle');   // ?v=48 : assis à son bureau
+  /* ?v=52 : accueil en attente (entrée avant chargement de Versil)
+     consommé dès qu'il existe, si le joueur est dans le local. */
+  if (versilPendingGreeting && S.isInside === 'madridaz') versilOnEnterMadRidaz('build');
 }
 
 /* =====================================================================
@@ -6537,6 +6788,22 @@ function captureBoneRest(root) {
   return map;
 }
 var versilScene = null;                               // état de la scène (null = inactive)
+/* ?v=52 — vie + interactions de Versil. */
+var versilPendingGreeting = false, versilPendingTimer = 0;
+var versilLife = null, versilLifeLastPoi = -1;
+var versilInteractState = null, versilInteractCooldownUntil = 0;
+var versilActionsShown = false, versilBubbleAnchor = 'versil';
+var VERSIL_LIFE_SPEED = 1.59;                         // m/s, foulée native du clip walk greffé
+var VERSIL_POI = [
+  { lx: 0, lz: -2.7, h: 0, name: 'vedette' },
+  { lx: -3, lz: 0.5, h: Math.PI, name: 'centre-allée' },
+  { lx: -6, lz: 2.6, h: 0, name: 'voiture-so' },
+  { lx: -9.8, lz: 1.3, h: -Math.PI / 2, name: 'attente-ouest' },
+  { lx: 6, lz: 2.6, h: 0, name: 'voiture-se' },
+  { lx: 9.3, lz: 1.6, h: 0, name: 'devant-bureau' },
+  { lx: 12.5, lz: 0.9, h: Math.PI / 2, name: 'vélos-est' },
+  { lx: 9.38, lz: -1.62, h: 0, name: 'bureau-assis', sit: true }
+];
 
 function versilPlayClip(name, loop) {
   if (!versilMixer || !versilClips[name]) return;
@@ -6627,6 +6894,7 @@ function versilSitAtDesk() {
 function prepareVersilGreeting() {
   versilBubbleShow(false);
   versilScene = null;
+  versilLife = null; versilInteractState = null;   // ?v=52
   if (!versil) return;
   versil.position.set(mX(VERSIL_SHOW.lx), MADRIDAZ_FLOOR, mZ(VERSIL_SHOW.lz));
   versil.rotation.y = VERSIL_SHOW.h;
@@ -6722,27 +6990,37 @@ function versilPathLength(pts) {
   return L;
 }
 /* Bulle de discussion + bouton Passer (DOM, projetés chaque frame). */
-function versilBubbleShow(on) {
+function versilBubbleShow(on, showSkip) {
   var b = $('versil-bubble'), sk = $('versil-skip');
   if (b) b.classList.toggle('show', !!on);
-  if (sk) sk.classList.toggle('show', !!on);
+  if (sk) sk.classList.toggle('show', !!on && showSkip !== false);
+}
+function versilBubbleSet(text, anchor) {
+  var bt = $('versil-bubble-text');
+  if (bt) bt.textContent = text;
+  versilBubbleAnchor = anchor || 'versil';
 }
 function versilBubblePlace() {
   var b = $('versil-bubble');
-  if (!b || !versil || !camera) return;
-  var v = new THREE.Vector3(versil.position.x, versil.position.y + 2.45, versil.position.z);
+  if (!b || !camera) return;
+  var src = versilBubbleAnchor === 'player' ? player : versil;
+  if (!src) return;
+  var v = new THREE.Vector3(src.position.x, src.position.y + 2.45, src.position.z);
   v.project(camera);
   if (v.z > 1) { b.style.opacity = '0'; return; }
   b.style.opacity = '';
-  b.style.left = ((v.x * 0.5 + 0.5) * window.innerWidth) + 'px';
-  b.style.top = ((-v.y * 0.5 + 0.5) * window.innerHeight) + 'px';
+  /* ?v=52 : position bornée au viewport. */
+  b.style.left = clamp((v.x * 0.5 + 0.5) * window.innerWidth, 100, Math.max(100, window.innerWidth - 100)) + 'px';
+  b.style.top = clamp((-v.y * 0.5 + 0.5) * window.innerHeight, 80, Math.max(80, window.innerHeight - 90)) + 'px';
 }
 function versilSceneEnd(unlock) {
   versilBubbleShow(false);
   if (S.actionCamYaw !== null && versilScene && versilScene.camForced) S.actionCamYaw = null;
   if (unlock) S.inputLocked = false;
   versilScene = null;
-  versilSitAtDesk();   // ?v=48 : toute fin de scène = assis à son bureau
+  /* ?v=52 : fin d'accueil = vie dans le local, plus d'assise
+     définitive au bureau. */
+  if (S.isInside === 'madridaz') versilLifeStart(0.5);
 }
 function versilReturnPath() {
   var home = { x: mX(VERSIL_WALK_HOME.lx), z: mZ(VERSIL_WALK_HOME.lz) };
@@ -6751,15 +7029,13 @@ function versilReturnPath() {
   return path;
 }
 function versilStartReturn(free) {
+  /* ?v=52 : fin/skip de l'accueil -> contrôles rendus et vie. */
   var sc = versilScene;
   versilBubbleShow(false);
   if (S.actionCamYaw !== null && sc && sc.camForced) S.actionCamYaw = null;
-  S.inputLocked = false;   // ?v=48 : contrôles rendus dès le retour, pas après
-  var path = versilReturnPath();
-  if (!path) { versilSceneEnd(false); return; }
-  sc.phase = 'return-free'; sc.t = 0; sc.path = path; sc.seg = 1;
-  sc.returnMax = versilPathLength(path) / VERSIL_WALK_SPEED + 8;
-  versilPlayClip('walk');
+  S.inputLocked = false;
+  versilScene = null;
+  if (S.isInside === 'madridaz') versilLifeStart(0.5);
 }
 /* Passage de la scène (bouton / Échap) : contrôles rendus tout de
    suite, Versil rentre à son bureau en arrière-plan. */
@@ -6768,8 +7044,9 @@ function skipVersilScene() {
   versilStartReturn(true);
 }
 function startVersilScene() {
-  if (versilScene || !versil || !versilMixer || !player) return;
-  if (S.isInside !== 'madridaz' || S.mode !== 'foot') return;
+  if (versilScene) return true;
+  if (!versil || !versilMixer || !player) { versilPendingGreeting = true; return false; }
+  if (S.isInside !== 'madridaz' || S.mode !== 'foot') return false;
   try {
     /* Point d'arrêt à distance de conversation, du côté de Versil.
        Depuis le spawn (0 ; 7,2) et Versil devant la vedette (0 ; -2,7),
@@ -6779,7 +7056,7 @@ function startVersilScene() {
     var dl = Math.hypot(dx, dz) || 1;
     var stopX = px + dx / dl * VERSIL_TALK_DIST, stopZ = pz + dz / dl * VERSIL_TALK_DIST;
     var path = versilScenePath(IGRIDS[4], igridData[4], versil.position.x, versil.position.z, stopX, stopZ);
-    if (!path) return;
+    if (!path) { versilPendingGreeting = true; return false; }   // ?v=52 : retry, plus d'échec silencieux
     cancelWalk();
     S.inputLocked = true;
     playClip('idle');
@@ -6789,29 +7066,33 @@ function startVersilScene() {
       approachMax: versilPathLength(path) / VERSIL_WALK_SPEED + 5
     };
     S.actionCamYaw = playerHeading;   // caméra déjà face à Versil : aucun pivot
-    var bt = $('versil-bubble-text');
-    if (bt) bt.textContent = VERSIL_GREET_TEXT;
+    versilBubbleSet(VERSIL_GREET_TEXT, 'versil');
     var sk = $('versil-skip');
     if (sk) sk.classList.add('show');
     versilPlayClip('walk');
+    versilPendingGreeting = false;
+    return true;
   } catch (e) {
     if (window.console) console.error('[SRT] scène Versil non démarrée :', e);
     S.inputLocked = false;
     versilScene = null;
+    versilPendingGreeting = true;
+    return false;
   }
 }
 /* Avance Versil le long de son trajet (accélération / décélération
    douces, foulée synchronisée) ; renvoie true à l'arrivée. */
-function versilFollowPath(dt) {
-  var sc = versilScene;
+function versilFollowPath(dt) { return versilFollowPathState(versilScene, dt, VERSIL_WALK_SPEED); }
+function versilFollowPathState(sc, dt, baseSpeed) {
+  if (!sc || !sc.path) return true;
   var remaining = 0;
   for (var ri = sc.seg; ri < sc.path.length; ri++) {
     var from = ri === sc.seg ? versil.position : sc.path[ri - 1];
     remaining += Math.hypot(sc.path[ri].x - from.x, sc.path[ri].z - from.z);
   }
-  var easeIn = Math.min(1, 0.45 + sc.t * 1.4);
+  var easeIn = Math.min(1, 0.45 + (sc.t || 0) * 1.4);
   var easeOut = remaining < 1.0 ? Math.max(0.35, remaining) : 1;
-  var speed = VERSIL_WALK_SPEED * easeIn * easeOut;
+  var speed = baseSpeed * easeIn * easeOut;
   if (versilClips.walk) versilClips.walk.timeScale = speed / 1.59;
   var remain = speed * dt;
   while (remain > 0 && sc.seg < sc.path.length) {
@@ -6839,6 +7120,10 @@ function updateVersilScene(dt) {
       return;
     }
     if (sc.phase === 'approach') {
+      /* ?v=52 : bulle affichée dès 0,3 s d'approche (était après
+         ~4,2 s : arrivée + 0,3 s), placée chaque frame. */
+      if (!sc.bubbleOn && sc.t > 0.3) { sc.bubbleOn = true; versilBubbleShow(true); }
+      if (sc.bubbleOn) versilBubblePlace();
       var arrived = versilFollowPath(dt);
       var fx = versil.position.x - player.position.x, fz = versil.position.z - player.position.z;
       playerHeading = angleLerp(playerHeading, Math.atan2(fx, fz), 1 - Math.exp(-3 * dt));
@@ -6863,8 +7148,7 @@ function updateVersilScene(dt) {
         if (sk) sk.classList.add('show');
       }
       versilBubblePlace();
-      if (sc.t > 5.3 && versilCurrentClip === 'greeting') versilPlayClip('talk');
-      if (sc.t > 5.4) versilStartReturn(true);   // ?v=48 : retour en arrière-plan, jeu rendu
+      if (sc.t > 4.0) versilStartReturn(true);   // ?v=52 : greet ~4 s puis vie, jeu rendu
     } else if (sc.phase === 'return-free') {
       var homeArrived = versilFollowPath(dt);
       if (homeArrived || sc.t > (sc.returnMax || 25)) {
@@ -6886,9 +7170,232 @@ function updateVersilScene(dt) {
     versilSceneEnd(true);
   }
 }
+/* ?v=52 — ENTRÉE UNIQUE dans le Local MadRidaz : appelée par
+   enterBuilding, la restauration de sauvegarde et ?goto=madridaz.
+   Si Versil n'est pas encore chargé (ou trajet momentanément
+   impossible), flag pending consommé dans buildVersil / retry. */
+function versilOnEnterMadRidaz(source) {
+  if (S.isInside !== 'madridaz') return;
+  if (!versil || !versilMixer || !player) { versilPendingGreeting = true; return; }
+  if (versilScene || versilInteractState) return;
+  prepareVersilGreeting();
+  if (!startVersilScene()) versilPendingGreeting = true;
+}
+function versilOnExitMadRidaz() {
+  versilPendingGreeting = false;
+  versilLife = null;
+  if (versilInteractState) versilInteractEnd(false);
+  if (versilScene) { versilBubbleShow(false); versilScene = null; S.inputLocked = false; }
+  versilBubbleShow(false);
+  versilActionsShown = false;
+  var va = $('versil-actions'); if (va) va.classList.remove('show');
+}
+function versilLifeStart(delay) {
+  if (S.isInside !== 'madridaz' || !versil || versilScene || versilInteractState) return;
+  versilLife = { phase: 'delay', t: 0, delay: delay || 0, path: null, seg: 1, poi: -1,
+                 pauseDur: 5, faceH: versil.rotation.y, settleFrom: null, nearPause: false };
+}
+function versilLifeChoose() {
+  var life = versilLife;
+  var cands = [];
+  VERSIL_POI.forEach(function (poi, i) {
+    if (i === versilLifeLastPoi) return;   // jamais le même POI deux fois de suite
+    var d = Math.hypot(mX(poi.lx) - versil.position.x, mZ(poi.lz) - versil.position.z);
+    if (d < 1.2) return;
+    var w = 1 / (1 + Math.abs(d - 6));
+    if (d < 3 || d > 9) w *= 0.25;         // tirage pondéré, distance 3-9 m préférée
+    cands.push({ i: i, poi: poi, d: d, w: w });
+  });
+  if (!cands.length) { life.phase = 'delay'; life.t = 0; life.delay = 2; return; }
+  var sitCand = null;
+  cands.forEach(function (c) { if (c.poi.sit) sitCand = c; });
+  var chosen = null;
+  if (sitCand && Math.random() < 0.25) chosen = sitCand;   // assis au bureau ~1 pause sur 4
+  else {
+    var pool = cands.filter(function (c) { return !c.poi.sit; });
+    if (!pool.length) pool = cands;
+    var tot = 0; pool.forEach(function (c) { tot += c.w; });
+    var roll = Math.random() * tot;
+    for (var ci = 0; ci < pool.length; ci++) { roll -= pool[ci].w; if (roll <= 0) { chosen = pool[ci]; break; } }
+    if (!chosen) chosen = pool[pool.length - 1];
+  }
+  var tx = mX(chosen.poi.lx), tz = mZ(chosen.poi.lz);
+  var path = versilScenePath(IGRIDS[4], igridData[4], versil.position.x, versil.position.z, tx, tz);
+  versilLifeLastPoi = chosen.i;
+  if (!path) { life.phase = 'delay'; life.t = 0; life.delay = 1; return; }
+  life.poi = chosen.i; life.path = path; life.seg = 1; life.t = 0;
+  life.phase = 'walk'; life.faceH = chosen.poi.h; life.nearPause = false;
+  versil.position.y = MADRIDAZ_FLOOR;
+  versilPlayClip('walk');
+}
+function updateVersilLife(dt) {
+  /* Retry de l'accueil en attente. */
+  if (versilPendingGreeting && S.isInside === 'madridaz' && versil && !versilScene && !versilInteractState) {
+    versilPendingTimer -= dt;
+    if (versilPendingTimer <= 0) { versilPendingTimer = 0.5; versilOnEnterMadRidaz('retry'); }
+  }
+  if (S.isInside !== 'madridaz' || !versil || versilScene || versilInteractState) return;
+  if (!versilLife) { versilLifeStart(1); return; }
+  var life = versilLife;
+  life.t += dt;
+  var distPlayer = player ? Math.hypot(player.position.x - versil.position.x, player.position.z - versil.position.z) : 99;
+  if (life.phase === 'delay') {
+    if (life.t >= life.delay) versilLifeChoose();
+  } else if (life.phase === 'walk') {
+    if (distPlayer < 1.2) life.nearPause = true;
+    else if (distPlayer > 1.6) life.nearPause = false;
+    if (life.nearPause) {
+      versilPlayClip('idle_stand');
+      versil.rotation.y = angleLerp(versil.rotation.y,
+        Math.atan2(player.position.x - versil.position.x, player.position.z - versil.position.z),
+        1 - Math.exp(-6 * dt));
+      return;
+    }
+    versilPlayClip('walk');
+    if (versilFollowPathState(life, dt, VERSIL_LIFE_SPEED)) {
+      var poi = VERSIL_POI[life.poi];
+      life.t = 0;
+      if (poi && poi.sit) {
+        life.phase = 'settle';
+        life.settleFrom = { x: versil.position.x, y: versil.position.y, z: versil.position.z, h: versil.rotation.y };
+        versilPlayClip(versilClips.sit_talk ? 'sit_talk' : 'idle');
+      } else {
+        life.phase = 'pause';
+        life.pauseDur = 4 + Math.random() * 5;
+        var clips = ['idle_stand', 'talk_1', 'talk_2', 'idle'];
+        versilPlayClip(clips[Math.floor(Math.random() * clips.length)]);
+      }
+    }
+  } else if (life.phase === 'pause') {
+    versil.rotation.y = angleLerp(versil.rotation.y, life.faceH, 1 - Math.exp(-5 * dt));
+    if (life.t >= life.pauseDur) versilLifeChoose();
+  } else if (life.phase === 'settle') {
+    var k = clamp(life.t / 0.6, 0, 1), e = k * k * (3 - 2 * k);
+    versil.position.set(lerp(life.settleFrom.x, mX(VERSIL_HOME.lx), e),
+                        lerp(life.settleFrom.y, VERSIL_SEAT_Y, e),
+                        lerp(life.settleFrom.z, mZ(VERSIL_HOME.lz), e));
+    versil.rotation.y = angleLerp(life.settleFrom.h, VERSIL_HOME.h, e);
+    if (k >= 1) { life.phase = 'sit'; life.t = 0; life.pauseDur = 10 + Math.random() * 6; }
+  } else if (life.phase === 'sit') {
+    if (life.t >= life.pauseDur) {
+      life.phase = 'rise'; life.t = 0;
+      life.settleFrom = { x: versil.position.x, y: versil.position.y, z: versil.position.z, h: versil.rotation.y };
+      versilPlayClip('idle_stand');
+    }
+  } else if (life.phase === 'rise') {
+    var k2 = clamp(life.t / 0.6, 0, 1), e2 = k2 * k2 * (3 - 2 * k2);
+    versil.position.set(lerp(life.settleFrom.x, mX(VERSIL_WALK_HOME.lx), e2),
+                        lerp(life.settleFrom.y, MADRIDAZ_FLOOR, e2),
+                        lerp(life.settleFrom.z, mZ(VERSIL_WALK_HOME.lz), e2));
+    versil.rotation.y = angleLerp(life.settleFrom.h, Math.PI, e2);
+    if (k2 >= 1) versilLifeChoose();
+  }
+}
+/* ?v=52 — INTERACTIONS Versil : Parler / Rire / Danser.
+   busyAction + inputLocked obligatoires (sinon le choix de clip
+   idle écrase les clips d'action). Clips joueur debout uniquement
+   (rap, dance_break) — jamais les clips assis debout. */
+function versilInteract(kind) {
+  if (S.isInside !== 'madridaz' || S.mode !== 'foot' || S.busyAction || versilScene || versilInteractState) return false;
+  if (!versil || !player || Date.now() < versilInteractCooldownUntil) return false;
+  var dist = Math.hypot(player.position.x - versil.position.x, player.position.z - versil.position.z);
+  if (dist > 3.8) return false;
+  versilLife = null;
+  S.busyAction = true; S.inputLocked = true; S.poseAction = 'versil-' + kind;
+  versilInteractState = { kind: kind, phase: 'approach', t: 0, step: 0, path: null, seg: 1,
+                          faceV: 0, faceP: 0 };
+  if (dist > 2.2) {
+    var dx = versil.position.x - player.position.x, dz = versil.position.z - player.position.z;
+    var dl = Math.hypot(dx, dz) || 1;
+    var tx = player.position.x + dx / dl * VERSIL_TALK_DIST;
+    var tz = player.position.z + dz / dl * VERSIL_TALK_DIST;
+    var path = versilScenePath(IGRIDS[4], igridData[4], versil.position.x, versil.position.z, tx, tz);
+    if (path) { versilInteractState.path = path; versilPlayClip('walk'); return true; }
+  }
+  versilInteractStartAct();
+  return true;
+}
+function versilInteractStartAct() {
+  var st = versilInteractState;
+  if (!st) return;
+  st.phase = 'act'; st.t = 0; st.step = 0;
+  if (st.kind === 'dance') { st.faceV = 0; st.faceP = 0; }   // les deux cap 0, face caméra/entrée
+  else {
+    st.faceV = Math.atan2(player.position.x - versil.position.x, player.position.z - versil.position.z);
+    st.faceP = Math.atan2(versil.position.x - player.position.x, versil.position.z - player.position.z);
+  }
+  if (st.kind === 'talk') {
+    versilPlayClip('talk_2'); playClip('rap');
+    versilBubbleSet('Alors, tu cherches quoi comme LowRider ?', 'versil');
+  } else if (st.kind === 'laugh') {
+    versilPlayClip('greeting'); playClip('dance_break');
+    versilBubbleSet('Ah ah ah ! T\'es un vrai fripouille, toi !', 'versil');
+  } else {
+    versilPlayClip('dance_hiphop_2'); playClip('dance_break');
+    versilBubbleSet('Allez, on danse !', 'versil');
+  }
+  versilBubbleShow(true, false);
+  versilBubblePlace();
+}
+function versilInteractEnd(completed) {
+  if (!versilInteractState) return;
+  versilInteractState = null;
+  versilBubbleShow(false);
+  playClip('idle');
+  if (versil) versilPlayClip('idle_stand');
+  S.busyAction = false; S.inputLocked = false; S.poseAction = null;
+  versilInteractCooldownUntil = Date.now() + 3000;
+  if (S.isInside === 'madridaz') versilLifeStart(2);
+}
+function updateVersilInteract(dt) {
+  var st = versilInteractState;
+  if (!st) return;
+  if (S.isInside !== 'madridaz') { versilInteractEnd(false); return; }
+  st.t += dt;
+  if (st.phase === 'approach') {
+    if (!st.path || versilFollowPathState(st, dt, 1.9) || st.t > 8) versilInteractStartAct();
+    return;
+  }
+  versil.rotation.y = angleLerp(versil.rotation.y, st.faceV, 1 - Math.exp(-6 * dt));
+  playerHeading = angleLerp(playerHeading, st.faceP, 1 - Math.exp(-6 * dt));
+  player.rotation.y = playerHeading;
+  versilBubblePlace();
+  if (st.kind === 'talk') {
+    if (st.step === 0 && st.t >= 3.2) {
+      st.step = 1; versilPlayClip('talk_1');
+      versilBubbleSet('J\'ai que des pépites ici, fripouille !', 'versil');
+    }
+    if (st.t >= 6) versilInteractEnd(true);
+  } else if (st.kind === 'laugh') {
+    if (st.t >= 4) versilInteractEnd(true);
+  } else if (st.kind === 'dance') {
+    if (st.step === 0 && st.t >= 4) {
+      st.step = 1;
+      versilCurrentClip = null; versilPlayClip('dance_hiphop_2');
+      playClip('rap');
+    }
+    if (st.t >= 8) versilInteractEnd(true);
+  }
+}
+function updateVersilActionsUI() {
+  var va = $('versil-actions');
+  if (!va) return;
+  var show = false;
+  if (S.isInside === 'madridaz' && S.mode === 'foot' && !S.busyAction && !versilScene &&
+      !versilInteractState && versil && player) {
+    var dist = Math.hypot(player.position.x - versil.position.x, player.position.z - versil.position.z);
+    show = dist < (versilActionsShown ? 3.8 : 3.2);   // hystérésis 3,2 / 3,8 m
+  }
+  versilActionsShown = show;
+  va.classList.toggle('show', show);
+}
 if (typeof window !== 'undefined' && window.addEventListener) {
   window.addEventListener('keydown', function (e) {
-    if (e.code === 'Escape' && versilScene) skipVersilScene();
+    if (e.code === 'Escape' && versilInteractState) versilInteractEnd(false);
+    else if (e.code === 'Escape' && versilScene) skipVersilScene();
+    else if (e.code === 'Digit1' || e.code === 'Numpad1') versilInteract('talk');
+    else if (e.code === 'Digit2' || e.code === 'Numpad2') versilInteract('laugh');
+    else if (e.code === 'Digit3' || e.code === 'Numpad3') versilInteract('dance');
   });
 }
 
@@ -7066,7 +7573,7 @@ function buildPopulation(gltf) {
   }
   /* --- Au téléphone, debout --- */
   var phoneSpots = [
-    [56, 50, -1.2], [56, 70, 1.4], [94, -62, -1.57], [94, -82, -1.57],
+    [56, 50, -1.2], [56, 70, 1.4], [120, -211, Math.PI], [144, -211, Math.PI],   // ?v=52 : parvis du nouveau Local MadRidaz
     [78, -90, 1.57], [92.1, -118, -1.57], [30, -97.2, 3.14], [-40, -110.7, 0],
     [-73.2, 168, 1.57], [-59.1, 206, -1.57], [78, 122, 1.57], [92.1, 32, -1.57],
     [150, -97.2, 3.14], [73.2, 18, -1.57]
@@ -7104,7 +7611,7 @@ function buildPopulation(gltf) {
   });
   /* --- Groupes de discussion (2 par groupe, face à face) --- */
   var talkSpots = [
-    [48, 44], [93.8, -55], [78.6, -132], [-20, -97.8], [-72, 190], [91.5, 92]
+    [48, 44], [132, -208.5], [78.6, -132], [-20, -97.8], [-72, 190], [91.5, 92]   // ?v=52 : groupe au parvis MadRidaz
   ];
   talkSpots.forEach(function (s) {
     var baseH = popRand() * Math.PI * 2;
@@ -7688,20 +8195,40 @@ function readInput() {
 /* ---------- Déplacement du personnage ---------- */
 var walkTarget = null, walkResolve = null, walkSpeed = WALK_SPEED, walkStartTime = 0;
 var walkLastPos = null, walkStallTime = 0;
-function walkTo(x, z, speed) {
+var walkQueue = [], walkFinalHeading = null, walkTolerance = 0.22, walkDeadlineMs = 7000;
+var walkStallWindowT = 0, walkStallWindowPos = null, walkStallWindows = 0;
+var playerSpeedMeasured = 0;   // ?v=52 : vitesse réelle mesurée (après collision), pour timeScale + pas
+/* ?v=52 — walkTo HONNÊTE : file de points (chemin A* intérieur),
+   résout TRUE à l'arrivée réelle, FALSE en cas de blocage/timeout/
+   annulation. Rotation finale douce par angleLerp, jamais de snap.
+   Ease seulement sur le dernier point, stall mesuré par fenêtre
+   de 0,25 s (3 fenêtres sans progression = blocage). */
+function walkTo(x, z, speed, opts) {
+  opts = opts || {};
   return new Promise(function (resolve) {
-    walkTarget = { x: x, z: z };
+    if (walkResolve) walkResolve(false);
+    var pts = (opts.path && opts.path.length) ? opts.path.slice() : [{ x: x, z: z }];
+    walkQueue = pts;
+    walkTarget = walkQueue[0];
     walkSpeed = speed || WALK_SPEED;
     walkResolve = resolve;
+    walkFinalHeading = (typeof opts.finalHeading === 'number') ? opts.finalHeading : null;
+    walkTolerance = opts.tolerance || 0.22;
+    var totalLen = 0, px0 = player ? player.position.x : x, pz0 = player ? player.position.z : z;
+    pts.forEach(function (p) { totalLen += Math.hypot(p.x - px0, p.z - pz0); px0 = p.x; pz0 = p.z; });
+    walkDeadlineMs = Math.max(4000, totalLen / Math.max(0.5, walkSpeed) * 1000 + 4000);
     walkStartTime = Date.now();
     walkLastPos = player ? { x: player.position.x, z: player.position.z } : null;
-    walkStallTime = 0;
+    walkStallTime = 0; walkStallWindowT = 0; walkStallWindows = 0;
+    walkStallWindowPos = walkLastPos;
   });
 }
-function cancelWalk() {
-  if (walkResolve) walkResolve();
-  walkTarget = null; walkResolve = null;
+function finishWalk(ok) {
+  var r = walkResolve;
+  walkTarget = null; walkResolve = null; walkQueue = []; walkFinalHeading = null;
+  if (r) r(!!ok);
 }
+function cancelWalk() { finishWalk(false); }
 /* PASSE FLUIDITÉ (2026-12-20, chantier 6 — retour réel de Naya :
    « les flèches, pas top ») — locomotion ADOUCE : la vitesse du
    personnage n'est plus appliquée d'un coup (démarrages/arrêts secs,
@@ -7722,24 +8249,34 @@ function updatePlayer(dt) {
   if (S.mode !== 'foot' || S.lying || S.sitting) { moveVel.x = 0; moveVel.z = 0; turnVel = 0; return; }
 
   var moving = false, speedNow = 0;
+  var prevPX52 = player.position.x, prevPZ52 = player.position.z;
   if (walkTarget) {
     moveVel.x = 0; moveVel.z = 0; turnVel = 0;
+    /* ?v=52 : stall mesuré par fenêtre de 0,25 s. */
+    walkStallWindowT += dt;
+    if (walkStallWindowT >= 0.25) {
+      var wMoved = walkStallWindowPos ? Math.hypot(player.position.x - walkStallWindowPos.x, player.position.z - walkStallWindowPos.z) : 1;
+      if (wMoved < 0.03) walkStallWindows++; else walkStallWindows = 0;
+      walkStallWindowT = 0;
+      walkStallWindowPos = { x: player.position.x, z: player.position.z };
+    }
     var dx = walkTarget.x - player.position.x, dz = walkTarget.z - player.position.z;
     var dist = Math.hypot(dx, dz);
-    // Blocage franc (cible dans la marge d'un meuble/mur) : on considère
-    // l'arrivée atteinte dès que le personnage ne progresse plus.
-    if (walkLastPos) {
-      var moved = Math.hypot(player.position.x - walkLastPos.x, player.position.z - walkLastPos.z);
-      if (moved < 0.01) walkStallTime += dt; else walkStallTime = 0;
-      walkLastPos = { x: player.position.x, z: player.position.z };
-    }
-    if (dist < 0.22 || walkStallTime > 0.6 || Date.now() - walkStartTime > 7000) { cancelWalk(); }
-    else {
+    var isLastPt = walkQueue.length <= 1;
+    var ptTol = isLastPt ? walkTolerance : 0.30;
+    if (dist < ptTol) {
+      if (!isLastPt) { walkQueue.shift(); walkTarget = walkQueue[0]; }
+      else if (walkFinalHeading !== null &&
+               Math.abs(((walkFinalHeading - playerHeading + Math.PI * 3) % (Math.PI * 2)) - Math.PI) > 0.06) {
+        playerHeading = angleLerp(playerHeading, walkFinalHeading, 1 - Math.exp(-8 * dt));   // rotation finale douce
+      } else finishWalk(true);
+    } else if (walkStallWindows >= 3 || Date.now() - walkStartTime > walkDeadlineMs) {
+      finishWalk(false);   // ?v=52 : échec honnête, pas d'arrivée simulée
+    } else {
       var th = Math.atan2(dx, dz);
       playerHeading = angleLerp(playerHeading, th, 1 - Math.exp(-14 * dt));
-      /* Arrivée en douceur : la marche automatique ralentit sur le
-         dernier mètre au lieu de s'arrêter net sur la cible. */
-      var ease = dist < 1.0 ? Math.max(0.3, dist) : 1;
+      /* Ease seulement sur le DERNIER point du chemin. */
+      var ease = (isLastPt && dist < 1.0) ? Math.max(0.3, dist) : 1;
       var step = Math.min(dist, walkSpeed * ease * dt);
       var res = collideMove(player.position.x, player.position.z, Math.sin(th) * step, Math.cos(th) * step, 0.45, player.position.y, 'player');
       player.position.x = res.x; player.position.z = res.z;
@@ -7777,7 +8314,7 @@ function updatePlayer(dt) {
         mz = Math.cos(playerHeading) * inp.f;
       }
       var sp = (inp.run ? RUN_SPEED : WALK_SPEED) * Math.min(1, inp.mag + 0.25);   // ?v=28 : vitesses synchronisées sur la foulée des clips intacts
-      if (!joy.active && inp.f < 0) sp = 1.2;   // recul : allure réduite (~0,75x la marche, même ratio qu'avant ; on ne court pas à reculons)
+      if (!joy.active && inp.f < 0) sp = BACK_SPEED;   // ?v=52 : recul 1,5 m/s (x1,25), on ne court pas à reculons
       desX = mx * sp; desZ = mz * sp;
     }
     var lamV = (desX !== 0 || desZ !== 0) ? 6.5 : 9.0;   // accélération douce, freinage un peu plus franc
@@ -7796,6 +8333,12 @@ function updatePlayer(dt) {
     moveVel.z = dampTo(moveVel.z, 0, 10, dt);
     turnVel = dampTo(turnVel, 0, 10, dt);
   }
+  /* ?v=52 : vitesse RÉELLE mesurée après collision (lissée). */
+  if (dt > 0) {
+    var meas52 = Math.hypot(player.position.x - prevPX52, player.position.z - prevPZ52) / dt;
+    playerSpeedMeasured = playerSpeedMeasured * 0.65 + meas52 * 0.35;
+    if (meas52 < 0.02) playerSpeedMeasured *= 0.6;
+  }
   player.rotation.y = playerHeading;
   // Sol
   {
@@ -7805,14 +8348,19 @@ function updatePlayer(dt) {
     if (gy > player.position.y) player.position.y = Math.min(gy, player.position.y + 2.4 * dt);
     else player.position.y = Math.max(gy, player.position.y - 14 * dt);
   }
-  if (!S.busyAction) {
-    /* Choix d'animation sur la vitesse AMORTIE, avec hystérésis
-       (?v=28 : course au-dessus de 3,3, retour à la marche sous 2,8 —
-       entre la marche synchronisée 1,59 et la course 5,1) : pas de
-       clignotement walk/run pendant les transitions, et les fondus de
-       playClip (0,25 s) enchaînent repos <-> marche <-> course. */
-    if (moving && speedNow > 0.3) playClip((speedNow > 3.3 || (currentClip === 'run' && speedNow > 2.8)) ? 'run' : 'walk');
-    else playClip('idle');
+  /* ?v=52 — CAUSE DU GLISSEMENT boire/manger : busyAction posé avant
+     walkTo bloquait le choix de clip (idle pendant l'approche).
+     Gate corrigé : pendant une marche automatique, le clip suit la
+     vitesse même en action occupée. Seuils x1,25 : course > 4,0,
+     retour marche < 3,4. timeScale = vitesse mesurée / foulée
+     native, clampé : aucun patinage aux nouvelles vitesses. */
+  if (!S.busyAction || walkTarget) {
+    if (moving && speedNow > 0.3) playClip((speedNow > 4.0 || (currentClip === 'run' && speedNow > 3.4)) ? 'run' : 'walk');
+    else if (!walkTarget) playClip('idle');
+    if (clipActions[currentClip]) {
+      if (currentClip === 'walk') clipActions.walk.timeScale = clamp(playerSpeedMeasured / WALK_STRIDE, 0.35, 1.6);
+      else if (currentClip === 'run') clipActions.run.timeScale = clamp(playerSpeedMeasured / RUN_STRIDE, 0.35, 1.6);
+    }
   }
 }
 
@@ -7866,7 +8414,7 @@ var ORBIT = {
    donc jamais un mur de la coque. Plafonds par grille : maison RDC 3,20 /
    maison étage 6,60 / hall 3,35 / étage studio 6,90. Bande caméra :
    sol + 0,4 m à plafond - 0,3 m. */
-var IGRID_CEIL = [-56.45, -53.40, -56.01, -56.71, -55.50];   // ?v=36 : + showroom MadRidaz (plafond 4,40 m) // ?v=27 : maison 3,55 / maison étage hérité / hall RDC plafond 3,90 / cellule studio plafond 3,20 (sol -59,91)
+var IGRID_CEIL = [-56.45, -53.40, -56.01, -56.71, 4.50];   // ?v=52 : plafond showroom réel (sol 0 + 4,40)   // ?v=36 : + showroom MadRidaz (plafond 4,40 m) // ?v=27 : maison 3,55 / maison étage hérité / hall RDC plafond 3,90 / cellule studio plafond 3,20 (sol -59,91)
 function interiorGridFor(zone, py) {
   if (zone === 'maison') return py < SHELL_HOUSE_POS.y + 2 ? 0 : 1;
   if (zone === 'hall') return 2;
@@ -8883,16 +9431,49 @@ function defineInteractables() {
     return function () {
       if (cdLeft(cfg.id) > 0 || S.busyAction) return;
       S.inputLocked = true; S.busyAction = true; S.poseAction = cfg.id;
-      var chain = Promise.resolve();
-      cfg.via.forEach(function (wp) {
-        chain = chain.then(function () { return walkTo(wp[0], wp[1], WALK_SPEED); });
-      });
-      chain.then(function () {
-        player.position.set(cfg.x, cfg.y, cfg.z);   // placement exact au point d'approche du manifeste
-        playerHeading = cfg.h; player.rotation.y = cfg.h;
+      /* ?v=52 — approche par A* intérieur depuis la position RÉELLE
+         jusqu'au point exact (fini la boucle de 22 m par les via
+         forcés au Local et le snap final de 2,6 m). Segments validés
+         par collisionScore (rayon 0,45, échantillon 0,1 m) ; repli
+         via + segment final MARCHÉ si l'A* échoue. JAMAIS de
+         position.set : arrivée marchée ou échec sans récompense. */
+      var zone52 = cfg.id === 'distributeur-madridaz' ? 'madridaz'
+        : cfg.id === 'distributeur-hall' ? 'hall' : 'maison';
+      var gi52 = interiorGridFor(zone52, player.position.y);
+      var path52 = gi52 >= 0 ? astarInterior(gi52, player.position.x, player.position.z, cfg.x, cfg.z) : null;
+      function segOk52(a, b) {
+        var d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(d / 0.1));
+        for (var i = 0; i <= n; i++) {
+          var sx = a.x + (b.x - a.x) * i / n, sz = a.z + (b.z - a.z) * i / n;
+          if (collisionScore(sx, sz, 0.45, cfg.y, 'player') > 0.045) return false;
+        }
+        return true;
+      }
+      var pts52 = null;
+      if (path52 && path52.length > 1) {
+        var cand52 = path52.slice(1);
+        var last52 = cand52[cand52.length - 1];
+        if (Math.hypot(last52.x - cfg.x, last52.z - cfg.z) > 0.05) cand52.push({ x: cfg.x, z: cfg.z });
+        var ok52 = true, prev52 = { x: player.position.x, z: player.position.z };
+        for (var ci52 = 0; ci52 < cand52.length && ok52; ci52++) { ok52 = segOk52(prev52, cand52[ci52]); prev52 = cand52[ci52]; }
+        if (ok52) pts52 = cand52;
+      }
+      if (!pts52) {
+        pts52 = cfg.via.map(function (wp) { return { x: wp[0], z: wp[1] }; });
+        pts52.push({ x: cfg.x, z: cfg.z });
+      }
+      walkTo(cfg.x, cfg.z, WALK_SPEED, { path: pts52, finalHeading: cfg.h, tolerance: 0.18 }).then(function (arrived52) {
+        var finalDist52 = Math.hypot(player.position.x - cfg.x, player.position.z - cfg.z);
+        if (!arrived52 || finalDist52 >= 0.35) {
+          playClip('idle');
+          S.busyAction = false; S.inputLocked = false; S.poseAction = null;
+          toast('Tu n\'arrives pas à passer, réessaie de plus près.');
+          return null;
+        }
         playClip(cfg.clip);
         return wait(cfg.dur);
-      }).then(function () {
+      }).then(function (waited52) {
+        if (waited52 === null) return;   // échec d'approche : pas de récompense, pas de cooldown
         playClip('idle');
         S.gauges[cfg.gauge] = clamp(S.gauges[cfg.gauge] + cfg.gain, 0, 100);
         refreshGauges(); saveGame();
@@ -9336,7 +9917,7 @@ function enterBuilding(entry) {
   fadeTransition(function () {
     S.isInside = entry.id;
     S.inStudioCell = false;
-    if (entry.id === 'madridaz') prepareVersilGreeting();   // ?v=48 : pendant le fondu, invisible
+    if (entry.id === 'madridaz') prepareVersilGreeting();   // pendant le fondu, invisible
     player.position.set(entry.shell.x + entry.spawn.lx, entry.spawn.y, entry.shell.z + entry.spawn.lz);
     playerHeading = entry.spawn.h;   // yaw aligné sur le sens d'entrée : aucune rotation surprise
     player.rotation.y = playerHeading;
@@ -9346,13 +9927,14 @@ function enterBuilding(entry) {
     S.doorCooldownUntil = Date.now() + 1000;
   }).then(function () {
     buildGuidePath(); saveGame();
-    if (entry.id === 'madridaz') startVersilScene();   // ?v=43 : accueil de Versil à chaque entrée (construction)
+    if (entry.id === 'madridaz') versilOnEnterMadRidaz('enter');   // ?v=52 : entrée unique
   });
 }
 function exitBuilding(entry) {
   cancelWalk();
   setGuideLineVisible(false);
   fadeTransition(function () {
+    if (entry.id === 'madridaz') versilOnExitMadRidaz();   // ?v=52 : sortie annule vie/interaction
     S.isInside = null;
     S.inStudioCell = false;
     player.position.set(entry.anchor.x, 0, entry.anchor.z);
@@ -9716,10 +10298,11 @@ function guideRectBlocked(x, z) {
    garée dans l'allée de la maison ne doit plus pouvoir être frôlée
    par le trait au point de coincer le joueur contre elle ; voir le
    calcul du portail dans guideRectBlocked). */
-function guideVehicleBlocked(x, z) {
+function guideVehicleBlocked(x, z, ignoreSedan) {
   for (var key in vehicles) {
     var v = vehicles[key];
     if (!v || !v.hit || !v.group || v.traffic) continue;   // ?v=47 : le trafic bouge, jamais figé dans le bitmap du guide
+    if (ignoreSedan && (key === 'sedan1' || v === sedan)) continue;   // ?v=52 : en voiture, on ignore sa propre berline
     var dx = x - v.group.position.x, dz = z - v.group.position.z;
     var th = v.group.rotation.y, ct = Math.cos(th), st = Math.sin(th);
     var lx = dx * ct - dz * st, lz = dx * st + dz * ct;
@@ -9750,6 +10333,12 @@ function gridCellFree(cx, cz) {
    même lissage losFree, mêmes gardes 7b/7c — losFree n'est pas
    touché). Repli sur gridCellFree tant que le bitmap n'existe pas. */
 var guideBitmap = null;
+/* ?v=52 — état du suivi du trait : route complète séparée de
+   l'affichage élagué, masques chaussée/voiture, recalculs. */
+var guideRoute = [], guideLastBuildMs = 0;
+var guideDevSince = 0, guideWrongSince = 0, guideMinRemaining = Infinity;
+var guideRoadMask = null, guideCarBlocked = null, guideMasksKey = '';
+var astarCarCache = {}, _astarCarScratch = null;
 function buildGuideBitmap() {
   if (!gridData || guideBitmap) return;
   var bm = new Uint8Array(GRID.nx * GRID.nz);
@@ -9792,7 +10381,7 @@ function nearestFreeCell(cx, cz) {
    l'ouest de la berline — vérifié en simulation du routage complet
    (départ rue -> ancre de la maison, et départ rue -> ancre de la
    tour : chemins trouvés, chaque segment validé à 0,46 m). */
-function losFree(x0, z0, x1, z1) {
+function losFree(x0, z0, x1, z1, ignoreSedan) {
   /* Chantier 7b : échantillonnage resserré de 0,40 à 0,20 m — à
      0,40 m, un segment pouvait encore raser le COIN d'une cellule
      bloquée entre deux échantillons (mesuré en simulation : corde
@@ -9804,7 +10393,7 @@ function losFree(x0, z0, x1, z1) {
   for (var i = 1; i < n; i++) {
     var t = i / n;
     var px = x0 + (x1 - x0) * t, pz = z0 + (z1 - z0) * t;
-    if (gridBlocked(px, pz) || guideRectBlocked(px, pz) || guideVehicleBlocked(px, pz)) return false;   // PASSE N°3 : les RECTS comptent aussi dans les lignes de vue ; VERSION CONSOLIDÉE : les véhicules aussi (B5)
+    if (gridBlocked(px, pz) || guideRectBlocked(px, pz) || guideVehicleBlocked(px, pz, ignoreSedan)) return false;
     /* Chantier 7b (suite) : contrôle de COULOIR sur la grille ville —
        les deux points décalés de ±0,35 m perpendiculairement doivent
        aussi être hors des cellules bloquées, sinon un segment lissé
@@ -9950,7 +10539,7 @@ function astarPathCompute(x0, z0, x1, z1, sc, gc) {
    hauteur par endroits et l'enterrer (depthTest la masquait alors
    entièrement). Le matériau passe donc en depthTest:false + renderOrder
    très élevé + frustumCulled:false : rien ne peut plus la recouvrir. */
-function guideY(x, z, py) { return groundHeightAt(x, z, py) + 0.06; }
+function guideY(x, z, py) { return groundHeightAt(x, z, py) + 0.08; }   // ?v=52 : sol + 0,08 m
 /* PASSE N°3 — A* sur une grille INTÉRIEURE (cellule 0,25 m, murs et
    mobilier rasterisés depuis les GLB) : même structure que astarPath
    (8 directions, pas de coupe de coin, lissage par lignes de vue
@@ -10079,6 +10668,208 @@ function astarInteriorCompute(gi, x0, z0, x1, z1) {
    la demande et l'affichage, le rendu suivant immédiatement dans la
    même frame) et alimente cyanPerf. Le corps historique est dans
    buildGuidePathCompute, inchangé dans son principe. */
+/* ?v=52 — MASQUES VOITURE : roadMask rasterisé depuis les pièces
+   de chaussée réelles, bloqué = bitmap piéton dilaté d'1 cellule,
+   empreinte de spawn de la berline exclue (elle doit pouvoir
+   partir de son allée). */
+function buildGuideMasks() {
+  if (!roadPiecesV48 || !roadPiecesV48.length || !gridData) return false;
+  if (!guideBitmap && loadFinished) buildGuideBitmap();
+  if (!guideBitmap) return false;
+  var key = roadPiecesV48.length + '|' + (guideBitmap ? 1 : 0);
+  if (guideRoadMask && guideMasksKey === key) return true;
+  var W = GRID.nx, H = GRID.nz;
+  guideRoadMask = new Uint8Array(W * H);
+  roadPiecesV48.forEach(function (pc) {
+    var cx0 = Math.max(0, Math.floor((pc.x0 - GRID.ox) / GRID.cell));
+    var cx1 = Math.min(W - 1, Math.floor((pc.x1 - GRID.ox) / GRID.cell));
+    var cz0 = Math.max(0, Math.floor((pc.z0 - GRID.oz) / GRID.cell));
+    var cz1 = Math.min(H - 1, Math.floor((pc.z1 - GRID.oz) / GRID.cell));
+    for (var cz = cz0; cz <= cz1; cz++) for (var cx = cx0; cx <= cx1; cx++) {
+      var wx = GRID.ox + (cx + 0.5) * GRID.cell, wz = GRID.oz + (cz + 0.5) * GRID.cell;
+      if (wx >= pc.x0 && wx <= pc.x1 && wz >= pc.z0 && wz <= pc.z1) guideRoadMask[cz * W + cx] = 1;
+    }
+  });
+  guideCarBlocked = new Uint8Array(W * H);
+  for (var z2 = 0; z2 < H; z2++) for (var x2 = 0; x2 < W; x2++) {
+    var blocked = 0;
+    for (var dz = -1; dz <= 1 && !blocked; dz++) for (var dx = -1; dx <= 1; dx++) {
+      var ax = x2 + dx, az = z2 + dz;
+      if (ax < 0 || az < 0 || ax >= W || az >= H || !guideBitmap[az * W + ax]) { blocked = 1; break; }
+    }
+    guideCarBlocked[z2 * W + x2] = blocked;
+  }
+  var spot = VEHICLE_SPOTS && VEHICLE_SPOTS.sedan1;
+  if (spot) {
+    var hit = (sedan && sedan.hit) ? sedan.hit : { cx: 0, cz: -0.43, hx: 1.52, hz: 3.29 };
+    var ct = Math.cos(spot.ry), st = Math.sin(spot.ry);
+    for (var gz = Math.floor(spot.z - 6); gz <= spot.z + 6; gz++)
+      for (var gx = Math.floor(spot.x - 6); gx <= spot.x + 6; gx++) {
+        var ddx = gx + 0.5 - spot.x, ddz = gz + 0.5 - spot.z;
+        var lx = ddx * ct - ddz * st, lz = ddx * st + ddz * ct;
+        if (lx > hit.cx - hit.hx - 0.46 && lx < hit.cx + hit.hx + 0.46 &&
+            lz > hit.cz - hit.hz - 0.46 && lz < hit.cz + hit.hz + 0.46) {
+          var ccx = Math.floor((gx + 0.5 - GRID.ox) / GRID.cell);
+          var ccz = Math.floor((gz + 0.5 - GRID.oz) / GRID.cell);
+          if (ccx >= 0 && ccz >= 0 && ccx < W && ccz < H) guideCarBlocked[ccz * W + ccx] = 0;
+        }
+      }
+  }
+  guideMasksKey = key;
+  return true;
+}
+function guideRoadAt(x, z) {
+  if (guideRoadMask) {
+    var cx = Math.floor((x - GRID.ox) / GRID.cell), cz = Math.floor((z - GRID.oz) / GRID.cell);
+    if (cx < 0 || cz < 0 || cx >= GRID.nx || cz >= GRID.nz) return false;
+    return guideRoadMask[cz * GRID.nx + cx] === 1;
+  }
+  return rectIndexHitV48(roadIndexV48, x, z);
+}
+/* Destination voiture : projection de l'ancre sur la chaussée la
+   plus proche (départage par le cap d'ancre à ~1 m près). */
+function guideProjectToRoad(x, z, heading) {
+  if (!roadPiecesV48 || !roadPiecesV48.length) return { x: x, z: z };
+  var best = null, bestD = Infinity;
+  roadPiecesV48.forEach(function (pc) {
+    var px = clamp(x, pc.x0, pc.x1), pz = clamp(z, pc.z0, pc.z1);
+    var d = Math.hypot(px - x, pz - z);
+    if (d < bestD) { bestD = d; best = { x: px, z: pz, d: d }; }
+  });
+  if (typeof heading === 'number' && bestD > 0.5) {
+    var hx = Math.sin(heading), hz = Math.cos(heading), bestScore = -Infinity, chosen = best;
+    roadPiecesV48.forEach(function (pc) {
+      var px = clamp(x, pc.x0, pc.x1), pz = clamp(z, pc.z0, pc.z1);
+      var d = Math.hypot(px - x, pz - z);
+      if (d > bestD + 1.0) return;
+      var score = -d + ((px - x) * hx + (pz - z) * hz) / Math.max(1, d);
+      if (score > bestScore) { bestScore = score; chosen = { x: px, z: pz, d: d }; }
+    });
+    best = chosen;
+  }
+  return best;
+}
+function guideCarSegmentOk(a, b, connector) {
+  if (!losFree(a.x, a.z, b.x, b.z, true)) return false;
+  var d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(d / 0.5));
+  var off = 0;
+  for (var i = 0; i <= n; i++) {
+    var px = a.x + (b.x - a.x) * i / n, pz = a.z + (b.z - a.z) * i / n;
+    if (guideRoadAt(px, pz)) continue;
+    /* Connecteur initial/final : hors-chaussée toléré seulement à
+       moins de 35 m de la graine / de la projection (allée,
+       desserte) — jamais un raccourci diagonal à travers les lots. */
+    if (connector === 'start' && Math.hypot(px - a.x, pz - a.z) <= 35) continue;
+    if (connector === 'end' && Math.hypot(px - b.x, pz - b.z) <= 35) continue;
+    off += d / n;
+  }
+  return off <= 1.0 || off <= d * 0.02;
+}
+/* A* VOITURE pondéré : chaussée coût 1, hors chaussée 30, état
+   direction + pénalité de virage, direction initiale = cap,
+   premier pas inverse quasi interdit (demi-tour sur chaussée ou
+   contournement, jamais par le coffre). */
+function astarCarPath(seed, goal, heading) {
+  if (!buildGuideMasks()) return null;
+  var W = GRID.nx, H = GRID.nz;
+  var sc = { cx: Math.floor((seed.x - GRID.ox) / GRID.cell), cz: Math.floor((seed.z - GRID.oz) / GRID.cell) };
+  var gc = { cx: Math.floor((goal.x - GRID.ox) / GRID.cell), cz: Math.floor((goal.z - GRID.oz) / GRID.cell) };
+  var DIRS = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];
+  var initDir = 0, bestAng = Infinity;
+  DIRS.forEach(function (d, i) {
+    var da = Math.abs(((Math.atan2(d[0], d[1]) - heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    if (da < bestAng) { bestAng = da; initDir = i; }
+  });
+  var cacheKey = sc.cx + ',' + sc.cz + ',' + initDir + '>' + gc.cx + ',' + gc.cz;
+  if (cacheKey in astarCarCache) return astarCarCache[cacheKey];
+  function carFree(cx, cz) {
+    return cx >= 0 && cz >= 0 && cx < W && cz < H && !guideCarBlocked[cz * W + cx];
+  }
+  function nearestCarFree(c, preferRoad) {
+    var best = null, bestScore = Infinity;
+    for (var r = 0; r <= 14; r++) {
+      for (var dz = -r; dz <= r; dz++) for (var dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+        var ax = c.cx + dx, az = c.cz + dz;
+        if (!carFree(ax, az)) continue;
+        var score = dx * dx + dz * dz - (preferRoad && guideRoadMask[az * W + ax] ? 1000 : 0);
+        if (score < bestScore) { bestScore = score; best = { cx: ax, cz: az }; }
+      }
+      if (best && (!preferRoad || guideRoadMask[best.cz * W + best.cx])) return best;
+    }
+    return best;
+  }
+  var s = nearestCarFree(sc, false), g = nearestCarFree(gc, true);
+  if (!s || !g) { astarCarCache[cacheKey] = null; return null; }
+  var N = W * H * 8;
+  if (!_astarCarScratch || _astarCarScratch.gScore.length !== N) {
+    _astarCarScratch = { gScore: new Float32Array(N), came: new Int32Array(N), closed: new Uint8Array(N) };
+  }
+  var gScore = _astarCarScratch.gScore, came = _astarCarScratch.came, closed = _astarCarScratch.closed;
+  gScore.fill(Infinity); came.fill(-1); closed.fill(0);
+  var heap = [];
+  function hpush(f, i) { heap.push([f, i]); var c = heap.length - 1; while (c > 0) { var p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; var t = heap[p]; heap[p] = heap[c]; heap[c] = t; c = p; } }
+  function hpop() { var top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; var c = 0; for (;;) { var l = 2 * c + 1, r = l + 1, m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; var t = heap[m]; heap[m] = heap[c]; heap[c] = t; c = m; } } return top; }
+  function heur(cx, cz) { return Math.hypot(cx - g.cx, cz - g.cz); }
+  var startState = (s.cz * W + s.cx) * 8 + initDir;
+  gScore[startState] = 0;
+  hpush(heur(s.cx, s.cz), startState);
+  var TURN = [0, 1.2, 3, 6, 12];
+  var goalState = -1, guard = 0;
+  while (heap.length && guard++ < 900000) {
+    var cur = hpop()[1];
+    if (closed[cur]) continue;
+    closed[cur] = 1;
+    var dir = cur % 8, cell = (cur - dir) / 8;
+    var cx = cell % W, cz = Math.floor(cell / W);
+    if (cx === g.cx && cz === g.cz) { goalState = cur; break; }
+    for (var di = 0; di < 8; di++) {
+      var nx = cx + DIRS[di][0], nz = cz + DIRS[di][1];
+      if (!carFree(nx, nz)) continue;
+      if (di % 2 === 1 && (!carFree(cx + DIRS[di][0], cz) || !carFree(cx, cz + DIRS[di][1]))) continue;
+      var diff = Math.abs(di - dir); if (diff > 4) diff = 8 - diff;
+      var stepLen = (di % 2 === 1) ? 1.41421 : 1;
+      var cost = stepLen * (guideRoadMask[nz * W + nx] ? 1 : 30) + TURN[diff];
+      if (came[cur] === -1 && cx === s.cx && cz === s.cz) {
+        if (diff === 4) cost += 500;        // premier pas inverse interdit
+        else if (diff === 3) cost += 25;
+      }
+      var ni = (nz * W + nx) * 8 + di;
+      var ng = gScore[cur] + cost;
+      if (ng < gScore[ni]) { gScore[ni] = ng; came[ni] = cur; hpush(ng + heur(nx, nz) * 1.6, ni); }   // heuristique pondérée : trajet quasi optimal, calcul bien plus rapide
+    }
+  }
+  if (goalState < 0) { astarCarCache[cacheKey] = null; return null; }
+  var states = [], cur2 = goalState;
+  while (cur2 !== -1) { states.push(cur2); cur2 = came[cur2]; }
+  states.reverse();
+  var pts = [{ x: seed.x, z: seed.z }];
+  states.forEach(function (st) {
+    var cell2 = Math.floor(st / 8);
+    pts.push({ x: GRID.ox + (cell2 % W + 0.5) * GRID.cell, z: GRID.oz + (Math.floor(cell2 / W) + 0.5) * GRID.cell });
+  });
+  pts.push({ x: goal.x, z: goal.z });
+  /* Lissage : losFree (propre berline ignorée) + échantillons sur
+     chaussée hors connecteurs initial/final ; premier segment
+     jamais inverse. */
+  var out = [pts[0]], ai = 0;
+  while (ai < pts.length - 1) {
+    var loB = ai + 1, hiB = Math.min(pts.length - 1, ai + 120);
+    while (loB < hiB) {
+      var midB = (loB + hiB + 1) >> 1;
+      var connector = ai === 0 ? 'start' : (midB === pts.length - 1 ? 'end' : false);
+      if (guideCarSegmentOk(out[out.length - 1], pts[midB], connector)) loB = midB; else hiB = midB - 1;
+    }
+    if (ai === 0 && loB > 1) {
+      var sdx = pts[loB].x - pts[0].x, sdz = pts[loB].z - pts[0].z;
+      var sl = Math.hypot(sdx, sdz) || 1;
+      if ((sdx * Math.sin(heading) + sdz * Math.cos(heading)) / sl < -0.2) loB = 1;
+    }
+    out.push(pts[loB]); ai = loB;
+  }
+  astarCarCache[cacheKey] = out;
+  return out;
+}
 function buildGuidePath() {
   var t0 = performance.now();
   buildGuidePathCompute();
@@ -10094,7 +10885,22 @@ function buildGuidePathCompute() {
   var P = player.position;
   var pts = [];
   function leg(x, z, py) { pts.push({ x: x, z: z, y: guideY(x, z, py) }); }
-  function aleg(x0, z0, x1, z1) {
+  function aleg(x0, z0, x1, z1, carProj) {
+    /* ?v=52 — en voiture : graine 2,5 m devant le pare-chocs, A*
+       routier vers la projection de l'ancre sur la chaussée, puis
+       connecteur final vers l'ancre seulement s'il est libre ;
+       sinon le trait s'arrête au dernier point valide. */
+    if (S.mode === 'car' && sedan && carProj) {
+      var fx52 = Math.sin(sedan.heading), fz52 = Math.cos(sedan.heading);
+      var seed52 = { x: x0 + fx52 * 2.5, z: z0 + fz52 * 2.5 };
+      leg(seed52.x, seed52.z, 0);
+      var cp52 = astarCarPath(seed52, carProj, sedan.heading);
+      if (cp52 && cp52.length > 1) {
+        for (var ci52 = 1; ci52 < cp52.length; ci52++) leg(cp52[ci52].x, cp52[ci52].z, 0);
+        if (losFree(carProj.x, carProj.z, x1, z1, true)) leg(x1, z1, 0);
+      }
+      return;
+    }
     var p = astarPath(x0, z0, x1, z1);
     if (p && p.length > 1) { for (var i = 1; i < p.length; i++) leg(p[i].x, p[i].z, 0); }
     else {
@@ -10126,7 +10932,10 @@ function buildGuidePathCompute() {
        retrouvait contre le mur — le franchissement du seuil (volume
        DoorTrigger, 1 m devant l'ancre) se fait en continuant tout
        droit, sans que le trait ait à le dessiner. */
-    aleg(startX, startZ, entry.anchor.x, entry.anchor.z);   // ?v=50 : départ aux pieds / à la voiture
+    if (S.mode === 'car' && sedan) {
+      aleg(startX, startZ, entry.anchor.x, entry.anchor.z,
+           guideProjectToRoad(entry.anchor.x, entry.anchor.z, entry.anchor.h));
+    } else aleg(startX, startZ, entry.anchor.x, entry.anchor.z);
   }
   var maisonE = interiorById('maison'), studioE = interiorById('studio'), madridazE = interiorById('madridaz');   // ?v=36
   /* ?v=50 : le trait part des PIEDS du personnage, jamais de la
@@ -10149,9 +10958,12 @@ function buildGuidePathCompute() {
   var lastX = startX, lastZ = startZ;
   function ileg(gi, tx, tz) {
     var p = astarInterior(gi, lastX, lastZ, tx, tz);
-    if (p && p.length > 1) { for (var ii = 1; ii < p.length; ii++) leg(p[ii].x, p[ii].z, IGRIDS[gi].floorY); }
-    else leg(tx, tz, IGRIDS[gi].floorY);
-    lastX = tx; lastZ = tz;
+    if (p && p.length > 1) {
+      for (var ii = 1; ii < p.length; ii++) leg(p[ii].x, p[ii].z, IGRIDS[gi].floorY);
+      lastX = tx; lastZ = tz;
+    }
+    /* ?v=52 : plus de repli droit intérieur — échec A* = le trait
+       s'arrête au dernier point valide. */
   }
   function maisonLeg(tx, tz) {
     ileg(0, tx, tz);   // VERSION CONSOLIDÉE : maison de plain-pied — plus de segment « escalier » entre deux grilles, tout est routé sur la grille 0
@@ -10197,9 +11009,10 @@ function buildGuidePathCompute() {
       else if (S.isInside === 'madridaz') madridazLeg(mX(0), mZ(8.6));   // ?v=36 : sortir du showroom d'abord
       else doorLeg(studioE);                                             // en ville : rues -> entrée de la tour
     }
-    guidePath = pts;
+    guidePath = pts; guideRoute = pts.slice();
     guideBuildPos = { x: startX, z: startZ };
-    guideSig = guideSignature();
+    guideSig = guideSignature(); guideLastBuildMs = Date.now();
+    guideDevSince = 0; guideWrongSince = 0; guideMinRemaining = Infinity;
     buildGuideLine();
     return;
   }
@@ -10227,9 +11040,10 @@ function buildGuidePathCompute() {
     else if (S.isInside === 'madridaz') { madridazLeg(mX(0), mZ(8.6)); }   // ?v=36
     else { doorLeg(studioE); }
   }
-  guidePath = pts;
-  guideBuildPos = { x: startX, z: startZ };   // ?v=51 : capot en voiture
-  guideSig = guideSignature();
+  guidePath = pts; guideRoute = pts.slice();
+  guideBuildPos = { x: startX, z: startZ };
+  guideSig = guideSignature(); guideLastBuildMs = Date.now();
+  guideDevSince = 0; guideWrongSince = 0; guideMinRemaining = Infinity;
   buildGuideLine();
 }
 function buildGuideLine() {
@@ -10267,16 +11081,18 @@ function buildGuideLine() {
   var geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setIndex(idx);
-  guideLine = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, fog: false, side: THREE.DoubleSide }));
-  guideLine.renderOrder = 999;
+  /* ?v=52 : depthTest TRUE — le trait ne se dessine plus à travers
+     les murs/voitures (hauteur sol + 0,08 m, voir guideY). */
+  guideLine = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.95, depthWrite: false, depthTest: true, fog: false, side: THREE.DoubleSide }));
+  guideLine.renderOrder = 20;
   guideLine.frustumCulled = false;
   guideLine.visible = true;
   scene.add(guideLine);
   guideCum = [0];
   for (var j = 1; j < guidePath.length; j++) guideCum.push(guideCum[j - 1] + Math.hypot(guidePath[j].x - guidePath[j - 1].x, guidePath[j].z - guidePath[j - 1].z));
   if (!guideDot) {
-    guideDot = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), new THREE.MeshBasicMaterial({ color: 0x67e8f9, depthTest: false, fog: false, transparent: true, opacity: 0.95 }));
-    guideDot.renderOrder = 1000;
+    guideDot = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), new THREE.MeshBasicMaterial({ color: 0x67e8f9, depthTest: true, fog: false, transparent: true, opacity: 0.95 }));
+    guideDot.renderOrder = 21;
     guideDot.frustumCulled = false;
     scene.add(guideDot);
   }
@@ -10288,27 +11104,109 @@ function buildGuideLine() {
 /* ?v=51 : point de départ du trait cyan — pieds du personnage à
    pied, CAPOT (avant de la voiture) en conduite. */
 function guideStartPoint() {
+  /* ?v=52 : départ voiture = POINTE DU PARE-CHOCS (cz + hz + 0,10
+     en local, via localToWorld), plus le capot à 2,85 m qui était
+     à l'intérieur de la berline (nez ~3,29 m). À pied : les pieds. */
   if (S.mode === 'car' && sedan) {
+    var hit = sedan.hit || { cx: 0, cz: -0.43, hz: 3.29 };
+    if (sedan.group && sedan.group.localToWorld && typeof THREE !== 'undefined') {
+      sedan.group.updateMatrixWorld();
+      var wp = sedan.group.localToWorld(new THREE.Vector3(hit.cx, 0, hit.cz + hit.hz + 0.10));
+      return { x: wp.x, z: wp.z };
+    }
     var fx = Math.sin(sedan.heading), fz = Math.cos(sedan.heading);
-    return { x: sedan.group.position.x + fx * 2.85,
-             z: sedan.group.position.z + fz * 2.85 };
+    var rx = Math.cos(sedan.heading), rz = -Math.sin(sedan.heading);
+    var fwd = hit.cz + hit.hz + 0.10;
+    return { x: sedan.group.position.x + fx * fwd + rx * hit.cx,
+             z: sedan.group.position.z + fz * fwd + rz * hit.cx };
   }
   return { x: player.position.x, z: player.position.z };
 }
-function updateGuideStart() {
-  if (!guideLine || !guidePath || guidePath.length < 2 || !player) return;
-  var sp51 = guideStartPoint();
-  var sx = sp51.x, sz = sp51.z;
-  guidePath[0].x = sx; guidePath[0].z = sz;
-  guidePath[0].y = guideY(sx, sz, 0);
+function guideRouteClosest(x, z) {
+  if (!guideRoute || guideRoute.length < 2) return { dist: 99, s: 0, total: 0 };
+  var best = Infinity, bestS = 0, sAcc = 0, total = 0;
+  for (var i = 1; i < guideRoute.length; i++) {
+    var a = guideRoute[i - 1], b = guideRoute[i];
+    var abx = b.x - a.x, abz = b.z - a.z;
+    var segLen = Math.hypot(abx, abz);
+    var t = segLen > 0 ? clamp(((x - a.x) * abx + (z - a.z) * abz) / (segLen * segLen), 0, 1) : 0;
+    var dx = x - (a.x + abx * t), dz = z - (a.z + abz * t);
+    var d = dx * dx + dz * dz;
+    if (d < best) { best = d; bestS = sAcc + segLen * t; }
+    sAcc += segLen; total = sAcc;
+  }
+  return { dist: Math.sqrt(best), s: bestS, total: total };
+}
+function guideRoutePointAt(sTarget) {
+  var sAcc = 0;
+  for (var i = 1; i < guideRoute.length; i++) {
+    var a = guideRoute[i - 1], b = guideRoute[i];
+    var segLen = Math.hypot(b.x - a.x, b.z - a.z);
+    if (sAcc + segLen >= sTarget || i === guideRoute.length - 1) {
+      var t = segLen > 0 ? clamp((sTarget - sAcc) / segLen, 0, 1) : 0;
+      return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t,
+               y: (a.y || 0) + ((b.y || 0) - (a.y || 0)) * t, s: sAcc + segLen };
+    }
+    sAcc += segLen;
+  }
+  var last = guideRoute[guideRoute.length - 1];
+  return { x: last.x, z: last.z, y: last.y || 0, s: sAcc };
+}
+function guideWriteRibbon() {
+  if (!guideLine || !guidePath || guidePath.length < 2) return;
   var pos = guideLine.geometry.attributes.position;
-  if (!pos || pos.count < 4) return;
-  var a = guidePath[0], b = guidePath[1];
-  var dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1;
-  var nx = -dz / l, nz = dx / l, W2 = 0.26;
-  pos.setXYZ(0, a.x + nx * W2, a.y, a.z + nz * W2);
-  pos.setXYZ(1, a.x - nx * W2, a.y, a.z - nz * W2);
+  if (!pos || pos.count !== guidePath.length * 2) { buildGuideLine(); return; }
+  var W2 = 0.26;
+  for (var i = 0; i < guidePath.length; i++) {
+    var p = guidePath[i];
+    var q = guidePath[Math.min(i + 1, guidePath.length - 1)], pv = guidePath[Math.max(i - 1, 0)];
+    var dx = q.x - pv.x, dz = q.z - pv.z, l = Math.hypot(dx, dz) || 1;
+    var nx = -dz / l, nz = dx / l;
+    pos.setXYZ(i * 2, p.x + nx * W2, p.y, p.z + nz * W2);
+    pos.setXYZ(i * 2 + 1, p.x - nx * W2, p.y, p.z - nz * W2);
+  }
   pos.needsUpdate = true;
+  guideCum = [0];
+  for (var j = 1; j < guidePath.length; j++)
+    guideCum.push(guideCum[j - 1] + Math.hypot(guidePath[j].x - guidePath[j - 1].x, guidePath[j].z - guidePath[j - 1].z));
+}
+/* ?v=52 — SUIVI : élagage des points dépassés, point suivant
+   interpolé à >= 3 m devant en voiture (1,5 m à pied), raccourci
+   opportuniste seulement s'il est validé. Fini le guidePath[1]
+   figé qui traversait voiture et bâtiments. */
+function updateGuideStart() {
+  if (!guideRoute || guideRoute.length < 2 || !player) return;
+  var sp = guideStartPoint();
+  var close = guideRouteClosest(sp.x, sp.z);
+  var look = S.mode === 'car' ? 3.2 : 1.6;
+  var targetS = Math.min(close.total, close.s + look);
+  /* Raccourci opportuniste validé (plus loin, ligne de vue libre,
+     chaussée hors connecteur, jamais inverse en voiture). */
+  var sAcc = 0;
+  for (var i = 1; i < guideRoute.length; i++) {
+    var a = guideRoute[i - 1], b = guideRoute[i];
+    sAcc += Math.hypot(b.x - a.x, b.z - a.z);
+    if (sAcc <= targetS || sAcc > close.s + 25) continue;
+    var cand = { x: b.x, z: b.z };
+    var ok = losFree(sp.x, sp.z, cand.x, cand.z, S.mode === 'car');
+    if (ok && S.mode === 'car') {
+      var cdx = cand.x - sp.x, cdz = cand.z - sp.z, cl = Math.hypot(cdx, cdz) || 1;
+      if ((cdx * Math.sin(sedan.heading) + cdz * Math.cos(sedan.heading)) / cl < -0.2) ok = false;
+      else if (close.s > 35 && close.total - sAcc > 35) ok = guideCarSegmentOk(sp, cand, false);
+    }
+    if (ok) targetS = sAcc;
+  }
+  var display = [{ x: sp.x, z: sp.z, y: guideY(sp.x, sp.z, S.isInside ? player.position.y : 0) }];
+  var nextPt = guideRoutePointAt(targetS);
+  display.push({ x: nextPt.x, z: nextPt.z, y: nextPt.y });
+  sAcc = 0;
+  for (var j = 1; j < guideRoute.length; j++) {
+    sAcc += Math.hypot(guideRoute[j].x - guideRoute[j - 1].x, guideRoute[j].z - guideRoute[j - 1].z);
+    if (sAcc > targetS + 0.01) display.push(guideRoute[j]);
+  }
+  if (display.length < 2) display.push(guideRoute[guideRoute.length - 1]);
+  guidePath = display;
+  guideWriteRibbon();
 }
 function setGuideLineVisible(v) {
   if (guideLine) guideLine.visible = v;
@@ -10318,20 +11216,29 @@ function setGuideLineVisible(v) {
    Le tracé lissé ne compte que quelques points : ce test coûte
    quelques dizaines d'opérations par frame, contre un A* complet
    pour l'ancien critère de recalcul (chantier 5). */
-function guideDeviation(x, z) {
-  if (!guidePath || guidePath.length < 2) return 99;
-  var best = Infinity;
-  for (var i = 1; i < guidePath.length; i++) {
-    var a = guidePath[i - 1], b = guidePath[i];
-    var abx = b.x - a.x, abz = b.z - a.z;
-    var l2 = abx * abx + abz * abz;
-    var t = l2 > 0 ? ((x - a.x) * abx + (z - a.z) * abz) / l2 : 0;
-    t = Math.max(0, Math.min(1, t));
-    var dx = x - (a.x + abx * t), dz = z - (a.z + abz * t);
-    var d = dx * dx + dz * dz;
-    if (d < best) best = d;
+function guideDeviation(x, z) { return guideRouteClosest(x, z).dist; }
+/* ?v=52 — recalculs : signature (avec S.mode) immédiate ; écart
+   > 3 m voiture / 2,2 m pied soutenu 0,5 s ; mauvais sens soutenu
+   1 s ou distance restante +10 m ; throttle 0,8 s hors signature. */
+function guideMaybeRebuild(dt) {
+  if (guideSignature() !== guideSig || !guideRoute.length) { buildGuidePath(); return; }
+  var sp = guideStartPoint();
+  var close = guideRouteClosest(sp.x, sp.z);
+  var remaining = Math.max(0, close.total - close.s);
+  if (remaining < guideMinRemaining) guideMinRemaining = remaining;
+  var devMax = S.mode === 'car' ? 3.0 : 2.2;
+  guideDevSince = close.dist > devMax ? guideDevSince + dt : 0;
+  var wrong = false;
+  if (S.mode === 'car' && sedan && Math.abs(sedan.speed || 0) > 2 && remaining > 5) {
+    var ahead = guideRoutePointAt(Math.min(close.total, close.s + 5));
+    var adx = ahead.x - sp.x, adz = ahead.z - sp.z, al = Math.hypot(adx, adz) || 1;
+    var vh = sedan.speed >= 0 ? sedan.heading : sedan.heading + Math.PI;
+    wrong = (Math.sin(vh) * adx + Math.cos(vh) * adz) / al < -0.5;
   }
-  return Math.sqrt(best);
+  guideWrongSince = wrong ? guideWrongSince + dt : 0;
+  var need = guideDevSince >= 0.5 || guideWrongSince >= 1.0 ||
+             remaining > guideMinRemaining + 10;
+  if (need && Date.now() - guideLastBuildMs >= 800) buildGuidePath();
 }
 function updateGuide(dt) {
   if ((!S.guideOn && !S.navTarget) || !player) { setGuideLineVisible(false); return; }
@@ -10343,7 +11250,7 @@ function updateGuide(dt) {
        studio, l'ascenseur n'est plus sur le trajet). */
     var nP = player.position, nDone = false;
     if (S.navTarget === 'maison') nDone = S.isInside === 'maison' || (!S.isInside && Math.hypot(nP.x - HOUSE_POS.x, nP.z - (HOUSE_POS.z + 5.4)) < 1.6);   // chantier 7c : arrivée mesurée à l'EntryAnchor (le point d'approche où le trait se termine), plus au centre de la porte derrière le mur
-    else if (S.navTarget === 'madridaz') nDone = S.isInside === 'madridaz' || (!S.isInside && Math.hypot(nP.x - 94.5, nP.z - (-72)) < 2.2);   // ?v=48 : parvis du Local MadRidaz
+    else if (S.navTarget === 'madridaz') nDone = S.isInside === 'madridaz' || (!S.isInside && Math.hypot(nP.x - MADRIDAZ_ANCHOR.x, nP.z - MADRIDAZ_ANCHOR.z) < 2.2);   // ?v=52 : parvis du nouveau local
     else nDone = S.inStudioCell && Math.hypot(nP.x - cellX(4.38), nP.z - cellZ(-0.55)) < 2.4;   // ?v=27 : bureau de la cellule
     if (nDone) {
       var nWas = S.navTarget;
@@ -10352,7 +11259,7 @@ function updateGuide(dt) {
       if (S.guideOn && S.guideStep <= 3) buildGuidePath();   // le guide du débutant reprend la main s'il était actif
       return;
     }
-    if (guideSignature() !== guideSig || !guidePath.length || guideDeviation(guideStartPoint().x, guideStartPoint().z) > 2.2) buildGuidePath();
+    guideMaybeRebuild(dt);
     setGuideLineVisible(true); updateGuideStart();   // ?v=50 : visible aussi en voiture, départ aux pieds/voiture
     guidePulse += dt;
     if (guideLine && guideLine.material) guideLine.material.opacity = 0.82 + 0.18 * Math.sin(guidePulse * 5);
@@ -10395,7 +11302,7 @@ function updateGuide(dt) {
      segment du trait, guideDeviation) : en suivant le trait, aucun
      recalcul ; les tampons de l'A* sont en outre réutilisés
      (astarScratch). */
-  if (guideSignature() !== guideSig || !guidePath.length || guideDeviation(player.position.x, player.position.z) > 2.2) { buildGuidePath(); }
+  guideMaybeRebuild(dt);
   setGuideLineVisible(true); updateGuideStart();   // ?v=50 : visible aussi en voiture, départ aux pieds/voiture
   // Flux animé : pulsation de la ligne en plus du point qui la parcourt.
   guidePulse += dt;
@@ -10438,14 +11345,14 @@ function endGuide(finished) {
   hideGuideCard();
   if (guideLine) { scene.remove(guideLine); guideLine.geometry.dispose(); guideLine = null; }
   if (guideDot) { scene.remove(guideDot); guideDot = null; }
-  guidePath = [];
+  guidePath = []; guideRoute = [];
   if (!S.firstEmit) SRT2.setObjective('<b>Objectif :</b> découvre ta maison, puis va au studio Shade Radio');
   saveGame();
 }
 /* ---------- Guidage libre des boutons HUD « Maison » / « Studio » ----------
    (passe corrective : remplace les marqueurs flottants supprimés) */
 var guideSig = '';
-function guideSignature() { return S.guideStep + '|' + (S.navTarget || '') + '|' + (S.isInside || '') + '|' + (S.inStudioCell ? 'cell' : 'hall') + '|' + (S.guideOn ? 1 : 0); }
+function guideSignature() { return S.guideStep + '|' + (S.navTarget || '') + '|' + (S.isInside || '') + '|' + (S.inStudioCell ? 'cell' : 'hall') + '|' + (S.guideOn ? 1 : 0) + '|' + S.mode; }   // ?v=52 : mode inclus
 function refreshNavBtns() {
   var bm = $('btn-nav-maison'), bs = $('btn-nav-studio'), bd = $('btn-nav-madridaz');
   if (bm) bm.classList.toggle('active', S.navTarget === 'maison');
@@ -10463,7 +11370,7 @@ function refreshNavBtns() {
 var MAP_PLACES = [
   { id: 'maison',   label: 'Maison',            x: HOUSE_POS.x, z: HOUSE_POS.z + 5.4, color: '#f4c542' },
   { id: 'studio',   label: 'Studio Shade Radio', x: 54.25,      z: 60,                color: '#22d3ee' },
-  { id: 'madridaz', label: 'Local MadRidaz',     x: 94.5,       z: -72,               color: '#ff5a5a' },
+  { id: 'madridaz', label: 'Local MadRidaz',     x: MADRIDAZ_ANCHOR.x, z: MADRIDAZ_ANCHOR.z, color: '#ff5a5a' },   // ?v=52 : nord-est industriel
   { id: 'cafe',     label: 'Café — à venir',       x: 20,   z: -85,  color: '#9aa7c7', future: true },
   { id: 'restaurant', label: 'Restaurant — à venir', x: -20, z: -123, color: '#9aa7c7', future: true },
   { id: 'hopital',  label: 'Hôpital — à venir',    x: 150,  z: 20,   color: '#9aa7c7', future: true }
@@ -10478,7 +11385,7 @@ function mapProject(x, z, w, h) {
 function playerMapPos() {
   if (S.isInside === 'maison') return { x: HOUSE_POS.x, z: HOUSE_POS.z + 5.4 };
   if (S.isInside === 'studio' || S.inStudioCell) return { x: 54.25, z: 60 };
-  if (S.isInside === 'madridaz') return { x: 94.5, z: -72 };
+  if (S.isInside === 'madridaz') return { x: MADRIDAZ_ANCHOR.x, z: MADRIDAZ_ANCHOR.z };
   if (player) return { x: player.position.x, z: player.position.z };
   return { x: PLAYER_START.x, z: PLAYER_START.z };
 }
@@ -10606,6 +11513,7 @@ function maybePrewarmGuide() {
   var zk = (S.isInside || 'out') + '|' + (S.inStudioCell ? 'cell' : 'hall');
   if (zk === _pwZone) return;
   _pwZone = zk;
+  if (S.mode === 'car') return;   // ?v=52 : pas de double A* voiture au précalcul
   prewarmGuideCaches();
 }
 function stopNavGuide() {
@@ -10614,7 +11522,7 @@ function stopNavGuide() {
   if (!S.guideOn) {
     if (guideLine) { scene.remove(guideLine); guideLine.geometry.dispose(); guideLine.material.dispose(); guideLine = null; }
     if (guideDot) guideDot.visible = false;
-    guidePath = [];
+    guidePath = []; guideRoute = [];
   }
 }
 
@@ -10941,10 +11849,10 @@ function updateAudio(dt) {
   /* Pas synchronisés sur les foulées (?v=28, clips intacts) : marche
      1,067 s/cycle à 1,59 m/s = pas de 0,85 m ; course 0,667 s/cycle
      à 5,1 m/s = pas de 1,70 m. La phase avance avec la distance. */
-  if (S.mode === 'foot' && !S.lying && !S.sitting && !S.inputLocked) {
-    var sp = Math.hypot(moveVel.x, moveVel.z);
+  if (S.mode === 'foot' && !S.lying && !S.sitting && (!S.inputLocked || walkTarget)) {   // ?v=52 : pas aussi pendant l'approche boire/manger
+    var sp = Math.max(playerSpeedMeasured, Math.hypot(moveVel.x, moveVel.z));
     if (sp > 0.6) {
-      var run = sp > 3.3;   // ?v=28 : même seuil que le clip « run »
+      var run = sp > 4.0;   // ?v=52 : même seuil que le clip « run » (x1,25)
       stepPhase += (sp * dt) / (run ? 1.70 : 0.85);
       if (stepPhase >= 1) { stepPhase -= 1; playFootstep(run, indoor); }
     }
@@ -10985,7 +11893,10 @@ function animate() {
     updateActionUI();
     safeStep('guide-prewarm', function () { maybePrewarmGuide(); });   // ?v=22 : précalcul Maison/Studio à l'entrée de zone (caches chauds avant le premier clic)
     safeStep('guide', function () { updateGuide(dt); });
-    safeStep('versil-scene', function () { updateVersilScene(dt); });   // ?v=43 : accueil de Versil
+    safeStep('versil-scene', function () { updateVersilScene(dt); });   // accueil de Versil
+    safeStep('versil-life', function () { updateVersilLife(dt); });     // ?v=52 : vie + retry accueil
+    safeStep('versil-interact', function () { updateVersilInteract(dt); });   // ?v=52
+    safeStep('versil-actions', function () { updateVersilActionsUI(); });     // ?v=52
     safeStep('gauges', function () { updateGauges(dt); });
     safeStep('vegetation', function () { updateVegetationLOD(dt); });   // ?v=36 : LOD0 < 60 m, throttlé
     safeStep('population', function () { updatePopulation(dt); });   // ?v=44 : PNJ ville
@@ -11159,6 +12070,10 @@ function startGame() {
           player.position.set(ent0.shell.x + ent0.spawn.lx, ent0.spawn.y, ent0.shell.z + ent0.spawn.lz);
           playerHeading = ent0.spawn.h; camYaw = playerHeading;
         }
+        /* ?v=52 : restauration dans l'ancien local (coque déportée
+           z=600) -> qlx/qlz hors plan -> respawn au nouveau local,
+           aucun blocage. Accueil Versil aussi par cette voie. */
+        versilPendingGreeting = true;
       }
       if (save.isInside === 'maison' && player) {
         /* VERSION CONSOLIDÉE : une ancienne sauvegarde pouvait placer
@@ -11218,6 +12133,7 @@ function startGame() {
       S.guideAsked = true; S.guideOn = false;
       snapInteriorCamera(); // arrivée par hook de test : même snap que les portes (le hook ne réinitialisait pas camPos avant la passe n°2)
       if (gotoName === 'hall') frameHallArrival(); // PASSE POST-?v=15 : même cadrage d'axe que l'arrivée par la porte
+      if (gotoName === 'madridaz') versilPendingGreeting = true;   // ?v=52 : accueil aussi via ?goto=
     }
   }
   if (wasFreshBoot) suppressSave = false; // partie neuve lancée : sauvegardes réactivées
@@ -11325,8 +12241,13 @@ function initUI() {
   });
   $('btn-start').addEventListener('click', function () { if (loadFinished) startGame(); });
   $('btn-action').addEventListener('click', triggerCurrentAction);
-  var vSkip = $('versil-skip');   // ?v=43 : passer la scène d'accueil de Versil
+  var vSkip = $('versil-skip');   // passer la scène d'accueil de Versil
   if (vSkip) vSkip.addEventListener('click', function (e) { e.stopPropagation(); skipVersilScene(); });
+  /* ?v=52 : boutons Parler / Rire / Danser avec Versil. */
+  var vActs = $('versil-actions');
+  if (vActs) vActs.querySelectorAll('button').forEach(function (b) {
+    b.addEventListener('click', function (e) { e.stopPropagation(); versilInteract(b.getAttribute('data-versil-action')); });
+  });
   $('btn-guide-yes').addEventListener('click', function () {
     S.guideAsked = true; S.guideOn = true;
     if (S.guideStep > 3) S.guideStep = 0;
