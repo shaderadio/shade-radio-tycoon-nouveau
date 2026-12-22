@@ -830,7 +830,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '53';
+var ASSET_VERSION = '54';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -857,7 +857,8 @@ var FILES = [
   { key: 'population', label: 'Population de la ville', path: 'population-v44b.glb', size: 2795596 }, // ?v=44b : PNJ réalistes Grab3D CC0 + bancs
   { key: 'portes-bois', label: 'Portes en bois', path: 'portes-bois.glb', size: 248512 }, // ?v=46 : Wooden Interior Door Mint.gg CC0 0 $, toutes les portes sauf l'entrée maison
   { key: 'billard-maison', label: 'Billard de la maison', path: 'billard-maison.glb', size: 616384 }, // ?v=53 suite : Billiard Pool Table Mint.gg CC0 0 $ vérifié, recalé 2,24 x 1,27 x 0,82 m
-  { key: 'livres-maison', label: 'Livres de la bibliothèque', path: 'livres-maison.glb', size: 516408 } // ?v=53 suite : Book Encyclopedia Set Poly Haven CC0 0 $ vérifié, rangée de 20 volumes
+  { key: 'livres-maison', label: 'Livres de la bibliothèque', path: 'livres-maison.glb', size: 516408 }, // ?v=53 suite : Book Encyclopedia Set Poly Haven CC0 0 $ vérifié, rangée de 20 volumes
+  { key: 'fontaine-pierre', label: 'Fontaines en pierre', path: 'fontaine-pierre.glb', size: 160444 } // ?v=54 : Stone Garden Fountain Mint.gg CC0 0 $ vérifié sur la page détail, décimée 9 362 tris, textures 512, Draco
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
 var loaded = {};   // key -> { status, gltf, loadedBytes }
@@ -1914,6 +1915,11 @@ function buildCollidersAndSurfaces() {
      et remplacées par des garées sur trottoirs (parkedSpots). */
   addRect(-132.4, 208.0, -129.2, 212.8, 0, 1.5);
   addRect(168.4, 184.4, 170.8, 189.6, 0, 1.5);
+  /* ?v=54 : colliders des 18 fontaines ville (vasque 3,78 m,
+     hauteur 5,29 m) — le trait cyan les contourne aussi. */
+  FOUNTAIN_CITY_SPOTS.forEach(function (sp) {
+    addRect(sp[0] - 1.85, sp[1] - 1.85, sp[0] + 1.85, sp[1] + 1.85, 0, 5.3);
+  });
   /* ===== TOUR ?v=27 : REZ-DE-CHAUSSÉE SEUL (plan de Naya) =====
      Le 2e étage, l'ascenseur et la régie sont supprimés pour
      l'instant : plus aucun collider d'étage, de cabine ou de Miller.
@@ -2574,6 +2580,121 @@ function buildWoodDoors(gltf) {
   hideOldDoors();
 }
 var citySceneRef = null, vegetationReady = false;
+/* ?v=54 — FONTAINES EN PIERRE (demande de Naya : remplacer TOUTES
+   les anciennes fontaines par une belle fontaine réaliste gratuite).
+   Modèle : « Stone Garden Fountain » Mint.gg, prix 0 $ et licence
+   CC0 1.0 vérifiés sur la page détail
+   (https://mint.gg/free-3d-models/stone-garden-fountain), téléchargé
+   directement (4 416 480 octets, taille exacte annoncée), décimé à
+   9 362 triangles, textures 512, Draco -> fontaine-pierre.glb
+   160 444 octets. Gabarit 1,35 x 1,89 x 1,37 m, origine au centre.
+   Anciennes fontaines : 18 en ville (2 par îlot x 9 îlots, mesurées
+   dans ville-grande.glb : emprise ~7,3 x 7,5 m, hauteur 5,31 m) +
+   Fontaine_Jardin de la maison (1,53 x 1,52 x 1,80 m). Ville :
+   échelle x2,8 -> vasque 3,78 m, hauteur 5,29 m (même hauteur que
+   les anciennes, personnage 2,10 m). Jardin : échelle x1,1 ->
+   1,49 m de vasque, 2,08 m de haut, collider maison inchangé.
+   Eau animée simple : disques d'eau dans les deux vasques + voile
+   de chute translucide, opacité pulsée, masqués au-delà de 130 m.
+   Les anciennes ne sont retirées QUE si le nouveau modèle est
+   chargé (échec de chargement = anciennes conservées). */
+var FOUNTAIN_CITY_SPOTS = [
+  [-116.47, 132.07], [-116.47, 189.35], [-148.13, 38.03], [-148.13, -19.25],
+  [-116.47, -245.93], [-116.47, -188.65], [15.83, 132.07], [15.83, 189.35],
+  [-15.83, 38.03], [-15.83, -19.25], [15.83, -245.93], [15.83, -188.65],
+  [154.27, 208.13], [154.27, 150.85], [185.93, -38.03], [185.93, 19.25],
+  [154.27, -169.87], [154.27, -227.15]
+];
+var fountainTemplate = null, fountainGroups = [], fountainWaterMats = null;
+var oldCityFountainsRemoved = false, fountainCullTimer = 0;
+function removeOldCityFountains(sc) {
+  if (!sc || oldCityFountainsRemoved) return 0;
+  oldCityFountainsRemoved = true;
+  var removed = 0;
+  sc.traverse(function (o) {
+    if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+    o.updateWorldMatrix(true, false);
+    var pos = o.geometry.attributes.position, idx = o.geometry.index;
+    var v = new THREE.Vector3(), keep = [];
+    var triCount = idx ? idx.count / 3 : pos.count / 3;
+    for (var t = 0; t < triCount; t++) {
+      var cx = 0, cy = 0, cz = 0, ids = [];
+      for (var k = 0; k < 3; k++) {
+        var vi = idx ? idx.getX(t * 3 + k) : t * 3 + k; ids.push(vi);
+        v.fromBufferAttribute(pos, vi).applyMatrix4(o.matrixWorld);
+        cx += v.x / 3; cy += v.y / 3; cz += v.z / 3;
+      }
+      var inFountain = false;
+      if (cy > 0.15 && cy < 5.6) {
+        for (var i = 0; i < FOUNTAIN_CITY_SPOTS.length; i++) {
+          if (Math.abs(cx - FOUNTAIN_CITY_SPOTS[i][0]) < 3.8 &&
+              Math.abs(cz - FOUNTAIN_CITY_SPOTS[i][1]) < 3.9) { inFountain = true; break; }
+        }
+      }
+      if (inFountain) { removed++; continue; }
+      keep.push(ids[0], ids[1], ids[2]);
+    }
+    if (keep.length / 3 !== triCount) o.geometry.setIndex(keep);
+  });
+  if (window.console) console.log('[SRT] ?v=54 triangles anciennes fontaines ville retirés :', removed);
+  return removed;
+}
+function placeFountain(x, z, scale, name) {
+  var g = new THREE.Group();
+  g.name = name;
+  var m = fountainTemplate.clone(true);
+  m.scale.setScalar(scale);
+  m.position.y = 0.947 * scale;
+  setShadow(m, true, true);
+  g.add(m);
+  if (!fountainWaterMats) {
+    /* Chute d'eau en filets : texture canvas à rayures verticales
+       défilante (offset animé), pas un cône plein effet cloche. */
+    var fc = document.createElement('canvas'); fc.width = 128; fc.height = 64;
+    var fx = fc.getContext('2d');
+    fx.clearRect(0, 0, 128, 64);
+    for (var fi = 0; fi < 16; fi++) {
+      var grad = fx.createLinearGradient(0, 0, 0, 64);
+      grad.addColorStop(0, 'rgba(210,240,252,0.95)');
+      grad.addColorStop(1, 'rgba(160,220,245,0.25)');
+      fx.fillStyle = grad;
+      fx.fillRect(fi * 8 + 2, 0, 3, 64);
+    }
+    var fallTex = new THREE.CanvasTexture(fc);
+    fallTex.wrapS = fallTex.wrapT = THREE.RepeatWrapping;
+    fallTex.repeat.set(3, 1);
+    fountainWaterMats = {
+      disc: new THREE.MeshStandardMaterial({ color: 0x3d9bc4, roughness: 0.15, metalness: 0.0, transparent: true, opacity: 0.82 }),
+      fall: new THREE.MeshBasicMaterial({ map: fallTex, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })
+    };
+  }
+  var lower = new THREE.Mesh(new THREE.CircleGeometry(0.58 * scale, 28), fountainWaterMats.disc);
+  lower.rotation.x = -Math.PI / 2; lower.position.y = 1.08 * scale; g.add(lower);
+  var upper = new THREE.Mesh(new THREE.CircleGeometry(0.30 * scale, 24), fountainWaterMats.disc);
+  upper.rotation.x = -Math.PI / 2; upper.position.y = 1.58 * scale; g.add(upper);
+  var fall = new THREE.Mesh(new THREE.CylinderGeometry(0.32 * scale, 0.38 * scale, 0.48 * scale, 24, 1, true), fountainWaterMats.fall);
+  fall.position.y = 1.34 * scale; g.add(fall);
+  g.position.set(x, 0, z);
+  g.userData.fountainX = x; g.userData.fountainZ = z;
+  scene.add(g);
+  fountainGroups.push(g);
+  return g;
+}
+function updateFountains(dt) {
+  if (!fountainGroups.length || !fountainWaterMats) return;
+  var t = performance.now() * 0.001;
+  fountainWaterMats.fall.opacity = 0.48 + 0.12 * Math.sin(t * 3.1);
+  if (fountainWaterMats.fall.map) fountainWaterMats.fall.map.offset.y = -((t * 0.9) % 1);
+  fountainWaterMats.disc.opacity = 0.80 + 0.05 * Math.sin(t * 1.7);
+  fountainCullTimer -= dt;
+  if (fountainCullTimer > 0 || !player) return;
+  fountainCullTimer = 0.5;
+  for (var i = 0; i < fountainGroups.length; i++) {
+    var g = fountainGroups[i];
+    var dx = g.userData.fountainX - player.position.x, dz = g.userData.fountainZ - player.position.z;
+    g.visible = (dx * dx + dz * dz) < 130 * 130;
+  }
+}
 function applyAsset(key, gltf) {
   if (!scene) return;
   var sc = gltf.scene;
@@ -2622,6 +2743,7 @@ function applyAsset(key, gltf) {
       if (window.console) console.log('[SRT] ?v=53 triangles ville retirés dans le local :', removed53);
     })();
     citySceneRef = sc;   // ?v=36 : cible du masque végétation si le GLB arrive après   // ?v=26 : textures réelles sur tout l'extérieur
+    if (fountainTemplate) removeOldCityFountains(sc);   // ?v=54 : anciennes fontaines ville remplacées
     buildAllRoadOverlays(sc); // ?v=32 : texture de route de Naya sur TOUTES les routes (extension ?v=30)
     setShadow(sc, false, true);
     scene.add(sc);
@@ -2657,6 +2779,7 @@ function applyAsset(key, gltf) {
        par la vraie porte d'entrée (modèle Mint.gg CC0 chargé à part,
        voir applyAsset 'porte'). Déclencheur d'entrée, ancre de sortie
        et collisions inchangés ; rien devant la porte des deux côtés. */
+    if (fountainTemplate) { var oldGardenFountain = findNode(sc, 'Fontaine_Jardin'); if (oldGardenFountain) permanentHide(oldGardenFountain); }   // ?v=54
     ['Door_glasswall1', 'Door_glasswall2', 'Ground_floor_glasswall'].forEach(function (n) {
       var leaf = findNode(sc, n); if (leaf) leaf.visible = false;   // ?v=53 suite : ancienne baie sud fermée par le mur (entrée au nord)
     });
@@ -2986,6 +3109,17 @@ function applyAsset(key, gltf) {
       if (names.indexOf('Maison_Baignoire') >= 0) return 'baignoire-maison';
       return null;
     });
+  } else if (key === 'fontaine-pierre') {
+    /* ?v=54 : gabarit cloné aux 18 emplacements ville + jardin
+       maison ; anciennes retirées seulement maintenant que le
+       remplacement est chargé. */
+    fountainTemplate = sc;
+    if (citySceneRef) removeOldCityFountains(citySceneRef);
+    if (houseGroup) { var ogf = findNode(houseGroup, 'Fontaine_Jardin'); if (ogf) permanentHide(ogf); }
+    FOUNTAIN_CITY_SPOTS.forEach(function (sp, i) {
+      placeFountain(sp[0], sp[1], 2.8, 'FontainePierreVille' + i);
+    });
+    placeFountain(HOUSE_POS.x + 10.6, HOUSE_POS.z + 3.2, 1.1, 'FontainePierreJardin');
   } else if (key === 'billard-maison') {
     /* ?v=53 suite : vrai billard Mint CC0 au centre de l'espace
        ouvert, dégagements de queue tout autour, aucune porte bloquée. */
@@ -6450,7 +6584,7 @@ function placeVehicle(key, sc) {
 /* Remplaçants si un GLB échoue : le jeu continue (jamais d'écran noir). */
 function applyFallback(key) {
   if (!scene) return;
-  if (key === 'streamer' || key === 'avions' || key === 'population') return;
+  if (key === 'streamer' || key === 'avions' || key === 'population' || key === 'fontaine-pierre') return;   // ?v=54 : échec fontaine = anciennes conservées
   /* ?v=36 : échec silencieux — maison/tour/showroom restent jouables
      (coques procédurales), la végétation du pack reste en place tant
      que le remplacement n'est pas chargé (jamais d'arbres retirés
@@ -12133,6 +12267,7 @@ function animate() {
     safeStep('vegetation', function () { updateVegetationLOD(dt); });   // ?v=36 : LOD0 < 60 m, throttlé
     safeStep('population', function () { updatePopulation(dt); });   // ?v=44 : PNJ ville
     safeStep('traffic', function () { updateTraffic(dt); });         // ?v=47 : trafic boulevard + avenue
+    safeStep('fountains', function () { updateFountains(dt); });     // ?v=54 : eau animée + culling distance
     saveTimer += dt;
     if (saveTimer > 6) { saveTimer = 0; saveGame(); }
   }
