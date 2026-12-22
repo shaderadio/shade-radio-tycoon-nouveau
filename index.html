@@ -180,7 +180,7 @@
       #versil-bubble{position:absolute;transform:translate(-50%,-100%);max-width:min(24rem,86vw);
         background:#fffdf6;color:#14213d;border:2px solid var(--gold);border-radius:16px;
         padding:.65rem .95rem;font-weight:700;font-size:clamp(.92rem,2.6vw,1.05rem);line-height:1.35;
-        box-shadow:0 10px 28px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .3s;z-index:40;}
+        box-shadow:0 10px 28px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .3s;z-index:60;}
       #versil-bubble.show{opacity:1;}
       #versil-bubble .who{display:block;font-family:'Archivo Black','Archivo',sans-serif;
         color:var(--gold-dark);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;margin-bottom:.2rem;}
@@ -432,6 +432,7 @@ var TOWER = { x: 39.8, z: 60.0 };              // centre de la TwistedTower (thr
 var STUDIO_LIFT = 0.05;                        // surélévation du bloc studio
 var STUDIO_FLOOR_RDC = -59.91;                 // sol RDC studio (local 0,04 + lift, coque à -60 m)
 var HOUSE_POS = { x: -92.65, z: 186.24 };      // origine du groupe maison (centre parcelle ≈ -94,5 ; 188)
+var HOUSE_ANCHOR = { x: HOUSE_POS.x, z: HOUSE_POS.z - 5.34, h: Math.PI }; // ?v=53 suite : entrée NORD face à la rue du modèle (z 180,9), sortie face route, accès direct sans contourner par le garage/l'arrière
 var PLAYER_START = { x: -101.45, z: 179.7, h: 0 };  // devant le portail de la maison
 var CHAR_SCALE = 2.10;                         // modèle haut de 1,0 -> 2,10 m dans le jeu
 /* PASSE ?v=28 — PERSONNAGE « MIXAMO PUR » validé par Naya (« c'est
@@ -485,8 +486,8 @@ var STUDIO_CELL_EXIT = { x: 5.35, z: -5.98, h: Math.PI / 2 };  // retour dans le
    on voit le parvis et la rue. Le fondu de seuil est conservé. */
 var SHELL_MADRIDAZ_POS = { x: 132, y: -0.10, z: -226 }; // ?v=52 : showroom réel derrière la façade
 var MADRIDAZ_FLOOR = SHELL_MADRIDAZ_POS.y + 0.10;   // sol du showroom (monde) = 0
-var MADRIDAZ_FACADE = { x: 132, z: -216.7, ry: 0 };   // ?v=52 : façade sud, avant +Z vers le parvis
-var MADRIDAZ_ANCHOR = { x: 132, z: -213.4, h: 0 };    // ?v=52 : parvis, sortie face au parking (sud)
+var MADRIDAZ_FACADE = { x: 122.7, z: -226, ry: -Math.PI / 2 };   // ?v=53 : façade OUEST face à la route (retour Naya : dos gris vu depuis la route)
+var MADRIDAZ_ANCHOR = { x: 119.4, z: -226, h: -Math.PI / 2 };    // ?v=53 : parvis ouest, sortie face à la route
 var HOUSE_FLOOR_RDC = SHELL_HOUSE_POS.y + 0.10;    // sol RDC maison (monde)
 var HOUSE_FLOOR_ETAGE = SHELL_HOUSE_POS.y + 3.29;  // sol étage maison (monde)
 var SAVE_KEY = 'srt2.save.v1';                 // NOUVELLES clés, préfixe srt2. (ancien jeu intouché)
@@ -537,16 +538,16 @@ var bootFreshStart = false;
 var INTERIORS = [
   {
     id: 'maison', label: 'Maison',
-    door: { x0: HOUSE_POS.x - 1.4, z0: HOUSE_POS.z + 2.0, x1: HOUSE_POS.x + 1.4, z1: HOUSE_POS.z + 4.4 },
-    anchor: { x: HOUSE_POS.x, z: HOUSE_POS.z + 5.4, h: 0 },   // ?v=25 (règle de Naya) : en sortant, face à la rue (sud, +z), JAMAIS face à la maison — était π (face à la façade)
+    door: { x0: HOUSE_POS.x - 1.4, z0: HOUSE_POS.z - 4.34, x1: HOUSE_POS.x + 1.4, z1: HOUSE_POS.z - 2.84 },
+    anchor: HOUSE_ANCHOR,   // ?v=25 (règle de Naya) : en sortant, face à la rue (sud, +z), JAMAIS face à la maison — était π (face à la façade)
     shell: SHELL_HOUSE_POS,
     /* PASSE DÉCO + AGRANDISSEMENT (2026-12-21) — coque portée à
        26 x 17 m, plafond 3,55 m (voir buildHouseShell). Le spawn est
        dans la cuisine, juste derrière la porte d'entrée sud (lz 6,6,
        hors du volume exit qui commence à 7,3), cap π = face au nord,
        vers l'intérieur de la maison. */
-    spawn: { lx: 0, lz: 6.6, y: HOUSE_FLOOR_RDC, h: Math.PI },
-    exit: { lx0: -1.3, lz0: 7.3, lx1: 1.3, lz1: 8.9 },
+    spawn: { lx: 0, lz: -6.6, y: HOUSE_FLOOR_RDC, h: 0 },   // ?v=53 suite : entrée nord de la coque, face sud vers l'intérieur
+    exit: { lx0: -1.3, lz0: -8.9, lx1: 1.3, lz1: -7.3 },
     camDist: 2.9
   },
   {
@@ -578,11 +579,11 @@ var INTERIORS = [
        porte sud, cap π (face au nord, vers les lowriders et Versil),
        hors du volume exit (lz >= 8,2). */
     id: 'madridaz', label: 'Local MadRidaz',
-    door: { x0: 130.2, z0: -217.6, x1: 133.8, z1: -215.4 },   // ?v=52 : seuil façade sud du nouveau local
+    door: { x0: 120.4, z0: -227.8, x1: 122.6, z1: -224.2 },   // ?v=53 : seuil façade ouest
     anchor: MADRIDAZ_ANCHOR,
     shell: SHELL_MADRIDAZ_POS,
-    spawn: { lx: 0, lz: 7.2, y: MADRIDAZ_FLOOR, h: Math.PI },
-    exit: { lx0: -1.8, lz0: 8.2, lx1: 1.8, lz1: 9.6 },
+    spawn: { lx: -7.2, lz: 0, y: MADRIDAZ_FLOOR, h: Math.PI / 2 },   // ?v=53 : spawn monde (124,8;-226) face est
+    exit: { lx0: -9.6, lz0: -1.8, lx1: -8.2, lz1: 1.8 },   // ?v=53 : sortie ouest (offsets monde)
     camDist: 2.9
   }
 ];
@@ -722,6 +723,7 @@ var S = {
   inStudioCell: false,     // ?v=27 : le joueur est dans la cellule du petit studio (quinconce), pas dans le hall
   studioDoorCooldownUntil: 0, // ?v=27 : anti-rebond de la porte STUDIO (fondu quinconce)
   lying: false,
+  bathing: false,   // ?v=53 suite : dans la baignoire (pose persistante comme le lit)
   busyAction: false,       // une action minutée est en cours
   inputLocked: false,      // séquences (transitions, voiture…)
   firstEmit: false,
@@ -828,7 +830,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '52';
+var ASSET_VERSION = '53';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -853,7 +855,9 @@ var FILES = [
   { key: 'jeep2',     label: 'Jeep',               path: 'vehicules/jeep2.glb',       size: 323056 },
   { key: 'microbus4', label: 'Microbus',           path: 'vehicules/microbus4.glb',   size: 281152 },
   { key: 'population', label: 'Population de la ville', path: 'population-v44b.glb', size: 2795596 }, // ?v=44b : PNJ réalistes Grab3D CC0 + bancs
-  { key: 'portes-bois', label: 'Portes en bois', path: 'portes-bois.glb', size: 248512 } // ?v=46 : Wooden Interior Door Mint.gg CC0 0 $, toutes les portes sauf l'entrée maison
+  { key: 'portes-bois', label: 'Portes en bois', path: 'portes-bois.glb', size: 248512 }, // ?v=46 : Wooden Interior Door Mint.gg CC0 0 $, toutes les portes sauf l'entrée maison
+  { key: 'billard-maison', label: 'Billard de la maison', path: 'billard-maison.glb', size: 616384 }, // ?v=53 suite : Billiard Pool Table Mint.gg CC0 0 $ vérifié, recalé 2,24 x 1,27 x 0,82 m
+  { key: 'livres-maison', label: 'Livres de la bibliothèque', path: 'livres-maison.glb', size: 516408 } // ?v=53 suite : Book Encyclopedia Set Poly Haven CC0 0 $ vérifié, rangée de 20 volumes
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
 var loaded = {};   // key -> { status, gltf, loadedBytes }
@@ -968,7 +972,7 @@ var ceilings = [];            // { node, x0,x1,z0,z1 (monde) }
 var shellRoofNode = null;     // toit de la coque maison (masqué quand on est dedans)
 var slidingDoors = [];        // { node, axis, closed, open, cx, cz, radius, t, forCar }
 var RECTS = [];               // colliders { x0,x1,z0,z1,y0,y1,who }
-var SOFA_RECT = null, BED_RECT = null, DESK_RECT = null;
+var SOFA_RECT = null, BED_RECT = null, DESK_RECT = null, BATH_RECT = null;
 var SURFACES = [];            // sols { x0,x1,z0,z1,y }
 /* ?v=48 — chaussées réelles et trottoirs surélevés dérivés de la
    géométrie ville (voir buildAllRoadOverlays) : index spatiaux pour
@@ -1018,9 +1022,14 @@ function sSurf(lx0, lz0, lx1, lz1, y) { addSurface(SX(lx0), SZ(lz0), SX(lx1), SZ
 function cellX(x) { return x + STUDIO_CELL_POS.x; }  // cellule studio quinconce : local -> monde
 function cellZ(z) { return z + STUDIO_CELL_POS.z; }
 function cRect(lx0, lz0, lx1, lz1, y0, y1, who) { return addRect(cellX(lx0), cellZ(lz0), cellX(lx1), cellZ(lz1), y0, y1, who); }
-function mX(x) { return x + SHELL_MADRIDAZ_POS.x; }  // showroom MadRidaz : local -> monde
-function mZ(z) { return z + SHELL_MADRIDAZ_POS.z; }
-function mRect(lx0, lz0, lx1, lz1, y0, y1, who) { return addRect(mX(lx0), mZ(lz0), mX(lx1), mZ(lz1), y0, y1, who); }
+/* ?v=53 — showroom pivoté -90° : façade locale +Z -> ouest monde.
+   mondeX = cx - lz ; mondeZ = cz + lx. mX/mZ prennent (lx, lz). */
+function mX(lx, lz) { return SHELL_MADRIDAZ_POS.x - lz; }
+function mZ(lx, lz) { return SHELL_MADRIDAZ_POS.z + lx; }
+function mRect(lx0, lz0, lx1, lz1, y0, y1, who) {
+  var ax = mX(lx0, lz0), az = mZ(lx0, lz0), bx = mX(lx1, lz1), bz = mZ(lx1, lz1);
+  return addRect(Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), y0, y1, who);
+}
 
 /* PASSE ?v=27 — PLAN COTÉ du rez-de-chaussée de la tour et de la
    cellule studio (description de Naya du 2026-12-21 22h59). Repères :
@@ -1099,7 +1108,7 @@ var HOUSE_FURNITURE_V36 = [
   [12.16, -0.71, 12.84, 1.11, 2.30], // Maison_Armoire
   [5.40, 7.50, 5.90, 8.00, 1.66], // Maison_LampadaireChambre
   [12.07, -1.63, 12.57, -1.13, 0.96], // Maison_PlanteChambre
-  [6.17, -8.29, 7.92, -7.41, 0.64], // Maison_Baignoire
+  [6.17, -8.29, 7.92, -7.41, 0.64, 'bath'], // Maison_Baignoire
   [9.62, -8.29, 10.97, -7.75, 1.30], // Maison_MeubleVasque
   [12.14, -8.32, 12.56, -7.58, 0.82], // Maison_WC
   [12.42, -3.61, 12.82, -2.69, 2.00], // Maison_EtagereBain
@@ -1771,6 +1780,91 @@ var VEGETATION_MANUAL = [
   [0, -108, 204, 2.4, 0.85, 0.85, 0.85, -108.4, 203.6, -107.6, 204.4, 9],
   [6, -97, 194, 1.5, 1, 1, 1, -97.55, 193.45, -96.45, 194.55, 1.3]
 ];
+/* ?v=53 suite — voitures figées du pack ville dont l'emprise tombe
+   sur la chaussée élargie ?v=50 (78 sur 80, mesuré sur les pièces de
+   chaussée réelles) : retirées du maillage ville au chargement
+   (demande de Naya : garées hors route uniquement) et sans collider.
+   Les 2 restantes, hors chaussée, gardent leur collider. */
+var PACK_CARS_ON_ROAD = [
+  [-203.6, -164.8, -200.4, -158.4],
+  [-202.0, 106.8, -199.2, 112.4],
+  [-199.2, -184.4, -195.6, -179.2],
+  [-197.2, 0.4, -194.0, 6.8],
+  [-196.0, 159.2, -193.6, 164.0],
+  [-167.2, -298.8, -162.0, -295.2],
+  [-142.4, -151.2, -139.6, -146.0],
+  [-141.2, -219.6, -137.6, -213.6],
+  [-131.6, -19.6, -128.4, -14.0],
+  [-128.0, -6.4, -124.4, -1.2],
+  [-126.8, -28.0, -123.6, -22.0],
+  [-126.4, -62.4, -123.6, -57.2],
+  [-125.6, 5.2, -122.0, 11.2],
+  [-96.4, 85.6, -91.2, 89.2],
+  [-71.2, -269.6, -68.0, -264.0],
+  [-71.2, -214.4, -67.6, -209.6],
+  [-71.2, -60.4, -67.6, -54.4],
+  [-71.2, -28.8, -67.6, -23.6],
+  [-71.2, 16.4, -68.0, 21.6],
+  [-71.2, 162.8, -67.6, 169.2],
+  [-70.8, 123.6, -67.6, 128.8],
+  [-70.4, -165.6, -67.2, -159.6],
+  [-70.0, 8.0, -67.6, 13.2],
+  [-69.6, 174.4, -66.4, 180.4],
+  [-68.8, 108.0, -65.6, 113.6],
+  [-66.8, 1.6, -63.2, 7.6],
+  [-66.4, 56.4, -63.6, 62.0],
+  [-66.4, 146.8, -64.0, 152.0],
+  [-65.2, -186.4, -61.6, -181.2],
+  [-64.8, -12.4, -61.6, -6.4],
+  [-64.0, -230.0, -61.2, -225.2],
+  [-64.0, 40.4, -60.8, 46.0],
+  [-64.0, 192.4, -60.4, 197.2],
+  [-63.2, -219.2, -60.8, -214.4],
+  [-39.6, 79.2, -34.8, 82.8],
+  [-34.0, 80.0, -28.8, 83.6],
+  [-8.4, -186.0, -4.8, -180.0],
+  [-7.6, 228.4, -5.2, 233.2],
+  [-6.0, -195.6, -2.8, -190.0],
+  [2.8, -20.0, 6.0, -14.4],
+  [4.4, -7.6, 8.0, -2.4],
+  [4.8, -28.0, 8.4, -21.6],
+  [5.2, 6.4, 8.8, 12.8],
+  [7.2, -62.0, 10.0, -56.8],
+  [28.0, 84.8, 33.2, 88.4],
+  [35.6, 86.4, 40.4, 90.0],
+  [36.4, -293.2, 41.2, -289.6],
+  [60.8, 121.6, 64.0, 127.2],
+  [61.2, 5.2, 64.0, 10.4],
+  [62.0, -28.4, 65.6, -23.6],
+  [66.0, -47.2, 69.6, -40.8],
+  [66.0, 148.0, 68.8, 153.2],
+  [68.4, -10.4, 71.6, -4.0],
+  [100.0, 111.6, 103.2, 117.6],
+  [100.4, -269.2, 103.6, -262.8],
+  [104.8, -207.2, 108.4, -201.2],
+  [105.6, 23.2, 109.2, 28.4],
+  [106.0, 211.2, 109.2, 216.8],
+  [136.8, -90.4, 142.0, -86.8],
+  [159.6, 22.0, 163.2, 28.4],
+  [161.2, -11.6, 164.4, -5.2],
+  [161.2, 2.4, 164.8, 7.2],
+  [163.6, 11.6, 166.8, 17.6],
+  [174.4, -214.4, 178.0, -209.2],
+  [175.2, -203.2, 178.8, -197.2],
+  [176.8, 142.4, 180.0, 148.8],
+  [204.8, -85.6, 210.0, -82.0],
+  [231.2, -46.8, 234.4, -41.2],
+  [232.4, 143.2, 236.0, 148.4],
+  [232.8, -234.8, 236.4, -229.6],
+  [236.4, 157.6, 239.6, 163.6],
+  [236.8, 53.2, 240.0, 59.2],
+  [237.2, 121.2, 240.4, 127.6],
+  [237.6, -256.8, 241.2, -250.8],
+  [238.0, -220.4, 241.2, -214.4],
+  [238.0, -23.2, 241.2, -18.4],
+  [238.4, 226.8, 241.6, 232.8],
+  [238.8, -151.6, 241.6, -146.0]
+];
 function buildCollidersAndSurfaces() {
   /* ===== TOUR : périmètre extérieur (emprise 32,0 x 40,1), gap = entrée est ===== */
   var tx0 = TOWER.x - 16, tx1 = TOWER.x + 16, tz0 = TOWER.z - 20.05, tz1 = TOWER.z + 20.05;
@@ -1810,59 +1904,16 @@ function buildCollidersAndSurfaces() {
      (guideRectBlocked), donc le guide contourne aussi les voitures.
      PAS de rect pour sedan1 : c'est la voiture CONDUISIBLE, elle
      bouge — son v.hit dynamique continue de la suivre seule. */
-  addRect(68.00, 40.97, 70.80, 47.03, 0, 1.5);   // car2 — trottoir est, rue de la tour (emprise mesurée 2,74 x 6,00)
-  addRect(67.86, 49.46, 70.94, 55.54, 0, 1.5);   // sportcar2 — la sportive ORANGE de la photo (emprise mesurée 3,02 x 6,02)
-  addRect(105.7, -31.2, 108.9, -24.8, 0, 1.5);   // jeep2 — ?v=47 : rue est, trottoir est (quitte l'avenue, voies de trafic libérées)
-  addRect(105.8, 48.5, 108.8, 55.5, 0, 1.5);    // microbus4 — ?v=47 : rue est, trottoir est (quitte l'avenue)
-  /* PASSE ?v=23 (point 9, suite) — VOITURES DU PACK VILLE : le GLB
-     ville-grande contient ~80 voitures décoratives FIGÉES dans le
-     maillage (détectées par analyse voxel du GLB déployé : îlots de
-     géométrie 2,4-3,6 m x 4,8-6,4 m, hauts de 1,6-2,4 m, au sol).
-     La grille ville bakée n'en bloque le centre que pour ~73 %
-     d'entre elles (rasterisation 1 m) — le joueur pouvait donc
-     entrer dans la carrosserie des autres. Un RECT par voiture
-     (emprise voxel mesurée, hauteur 1,5 m) : couverture complète,
-     et le trait cyan les contourne aussi (guideRectBlocked). */
-  addRect(-203.6, -164.8, -200.4, -158.4, 0, 1.5); addRect(-202.0, 106.8, -199.2, 112.4, 0, 1.5);
-  addRect(-199.2, -184.4, -195.6, -179.2, 0, 1.5); addRect(-197.2, 0.4, -194.0, 6.8, 0, 1.5);
-  addRect(-196.0, 159.2, -193.6, 164.0, 0, 1.5); addRect(-167.2, -298.8, -162.0, -295.2, 0, 1.5);
-  addRect(-142.4, -151.2, -139.6, -146.0, 0, 1.5); addRect(-141.2, -219.6, -137.6, -213.6, 0, 1.5);
-  addRect(-132.4, 208.0, -129.2, 212.8, 0, 1.5); addRect(-131.6, -19.6, -128.4, -14.0, 0, 1.5);
-  addRect(-128.0, -6.4, -124.4, -1.2, 0, 1.5); addRect(-126.8, -28.0, -123.6, -22.0, 0, 1.5);
-  addRect(-126.4, -62.4, -123.6, -57.2, 0, 1.5); addRect(-125.6, 5.2, -122.0, 11.2, 0, 1.5);
-  addRect(-96.4, 85.6, -91.2, 89.2, 0, 1.5); addRect(-71.2, -269.6, -68.0, -264.0, 0, 1.5);
-  addRect(-71.2, -214.4, -67.6, -209.6, 0, 1.5); addRect(-71.2, -60.4, -67.6, -54.4, 0, 1.5);
-  addRect(-71.2, -28.8, -67.6, -23.6, 0, 1.5); addRect(-71.2, 16.4, -68.0, 21.6, 0, 1.5);
-  addRect(-71.2, 162.8, -67.6, 169.2, 0, 1.5); addRect(-70.8, 123.6, -67.6, 128.8, 0, 1.5);
-  addRect(-70.4, -165.6, -67.2, -159.6, 0, 1.5); addRect(-70.0, 8.0, -67.6, 13.2, 0, 1.5);
-  addRect(-69.6, 174.4, -66.4, 180.4, 0, 1.5); addRect(-68.8, 108.0, -65.6, 113.6, 0, 1.5);
-  addRect(-66.8, 1.6, -63.2, 7.6, 0, 1.5); addRect(-66.4, 56.4, -63.6, 62.0, 0, 1.5);
-  addRect(-66.4, 146.8, -64.0, 152.0, 0, 1.5); addRect(-65.2, -186.4, -61.6, -181.2, 0, 1.5);
-  addRect(-64.8, -12.4, -61.6, -6.4, 0, 1.5); addRect(-64.0, -230.0, -61.2, -225.2, 0, 1.5);
-  addRect(-64.0, 40.4, -60.8, 46.0, 0, 1.5); addRect(-64.0, 192.4, -60.4, 197.2, 0, 1.5);
-  addRect(-63.2, -219.2, -60.8, -214.4, 0, 1.5); addRect(-39.6, 79.2, -34.8, 82.8, 0, 1.5);
-  addRect(-34.0, 80.0, -28.8, 83.6, 0, 1.5); addRect(-8.4, -186.0, -4.8, -180.0, 0, 1.5);
-  addRect(-7.6, 228.4, -5.2, 233.2, 0, 1.5); addRect(-6.0, -195.6, -2.8, -190.0, 0, 1.5);
-  addRect(2.8, -20.0, 6.0, -14.4, 0, 1.5); addRect(4.4, -7.6, 8.0, -2.4, 0, 1.5);
-  addRect(4.8, -28.0, 8.4, -21.6, 0, 1.5); addRect(5.2, 6.4, 8.8, 12.8, 0, 1.5);
-  addRect(7.2, -62.0, 10.0, -56.8, 0, 1.5); addRect(28.0, 84.8, 33.2, 88.4, 0, 1.5);
-  addRect(35.6, 86.4, 40.4, 90.0, 0, 1.5); addRect(36.4, -293.2, 41.2, -289.6, 0, 1.5);
-  addRect(60.8, 121.6, 64.0, 127.2, 0, 1.5); addRect(61.2, 5.2, 64.0, 10.4, 0, 1.5);
-  addRect(62.0, -28.4, 65.6, -23.6, 0, 1.5); addRect(66.0, -47.2, 69.6, -40.8, 0, 1.5);
-  addRect(66.0, 148.0, 68.8, 153.2, 0, 1.5); addRect(68.4, -10.4, 71.6, -4.0, 0, 1.5);
-  addRect(100.0, 111.6, 103.2, 117.6, 0, 1.5); addRect(100.4, -269.2, 103.6, -262.8, 0, 1.5);
-  addRect(104.8, -207.2, 108.4, -201.2, 0, 1.5); addRect(105.6, 23.2, 109.2, 28.4, 0, 1.5);
-  addRect(106.0, 211.2, 109.2, 216.8, 0, 1.5); addRect(136.8, -90.4, 142.0, -86.8, 0, 1.5);
-  addRect(159.6, 22.0, 163.2, 28.4, 0, 1.5); addRect(161.2, -11.6, 164.4, -5.2, 0, 1.5);
-  addRect(161.2, 2.4, 164.8, 7.2, 0, 1.5); addRect(163.6, 11.6, 166.8, 17.6, 0, 1.5);
-  addRect(168.4, 184.4, 170.8, 189.6, 0, 1.5); addRect(174.4, -214.4, 178.0, -209.2, 0, 1.5);
-  addRect(175.2, -203.2, 178.8, -197.2, 0, 1.5); addRect(176.8, 142.4, 180.0, 148.8, 0, 1.5);
-  addRect(204.8, -85.6, 210.0, -82.0, 0, 1.5); addRect(231.2, -46.8, 234.4, -41.2, 0, 1.5);
-  addRect(232.4, 143.2, 236.0, 148.4, 0, 1.5); addRect(232.8, -234.8, 236.4, -229.6, 0, 1.5);
-  addRect(236.4, 157.6, 239.6, 163.6, 0, 1.5); addRect(236.8, 53.2, 240.0, 59.2, 0, 1.5);
-  addRect(237.2, 121.2, 240.4, 127.6, 0, 1.5); addRect(237.6, -256.8, 241.2, -250.8, 0, 1.5);
-  addRect(238.0, -220.4, 241.2, -214.4, 0, 1.5); addRect(238.0, -23.2, 241.2, -18.4, 0, 1.5);
-  addRect(238.4, 226.8, 241.6, 232.8, 0, 1.5); addRect(238.8, -151.6, 241.6, -146.0, 0, 1.5);
+  addRect(71.10, 40.97, 73.90, 47.03, 0, 1.5);   // car2 — ?v=53 suite : trottoir est, hors chaussée
+  addRect(70.96, 49.46, 74.04, 55.54, 0, 1.5);   // sportcar2 — trottoir est, hors chaussée
+  addRect(108.75, -50.2, 111.95, -43.8, 0, 1.5); // jeep2 — ?v=53 suite : trottoir est rue est
+  addRect(108.85, 48.5, 111.85, 55.5, 0, 1.5);   // microbus4 — trottoir est rue est
+  /* ?v=53 suite : voitures du pack ville — seules les 2 hors
+     chaussée restent (collider ci-dessous) ; les 78 sur la route
+     sont retirées du maillage (PACK_CARS_ON_ROAD, applyAsset ville)
+     et remplacées par des garées sur trottoirs (parkedSpots). */
+  addRect(-132.4, 208.0, -129.2, 212.8, 0, 1.5);
+  addRect(168.4, 184.4, 170.8, 189.6, 0, 1.5);
   /* ===== TOUR ?v=27 : REZ-DE-CHAUSSÉE SEUL (plan de Naya) =====
      Le 2e étage, l'ascenseur et la régie sont supprimés pour
      l'instant : plus aucun collider d'étage, de cabine ou de Miller.
@@ -1913,9 +1964,9 @@ function buildCollidersAndSurfaces() {
   var HY = SHELL_HOUSE_POS.y; // -60 : la coque maison est SOUS la ville
   var HW = [HY, HY + 3.55];   // hauteur des murs de la maison agrandie
   // Périmètre (porte d'entrée au sud, jour x[-1,15 ; 1,15])
-  hRect(-13, 8.35, -1.15, 8.65, HW[0], HW[1]);            // sud, ouest de la porte
-  hRect(1.15, 8.35, 13, 8.65, HW[0], HW[1]);              // sud, est de la porte
-  hRect(-13, -8.65, 13, -8.35, HW[0], HW[1]);             // nord
+  hRect(-13, 8.35, 13, 8.65, HW[0], HW[1]);               // sud plein (?v=53 suite : entrée déplacée au nord)
+  hRect(-13, -8.65, -1.15, -8.35, HW[0], HW[1]);          // nord, ouest de la porte d'entrée face route
+  hRect(1.15, -8.65, 13, -8.35, HW[0], HW[1]);            // nord, est de la porte
   hRect(-13.15, -8.5, -12.85, 8.5, HW[0], HW[1]);          // ouest
   hRect(12.85, -8.5, 13.15, 8.5, HW[0], HW[1]);            // est
   // PASSE RESTRUCTURATION (2026-12-21, demande de Naya) : la cloison P1
@@ -1942,11 +1993,13 @@ function buildCollidersAndSurfaces() {
     var rc = hRect(f[0], f[1], f[2], f[3], HY, HY + f[4]);
     if (f[5] === 'sofa') SOFA_RECT = rc;              // ignoré quand on est assis dessus
     if (f[5] === 'bed') BED_RECT = rc;                // ignoré quand on est couché dedans
+    if (f[5] === 'bath') BATH_RECT = rc;              // ?v=53 suite : ignoré quand on est dans le bain
   });
   hRect(6.02, 6.22, 7.18, 7.38, HY, HY + 0.55);            // pouf 1 (procédural conservé)
   hRect(7.32, 6.52, 8.48, 7.68, HY, HY + 0.55);            // pouf 2
   hRect(12.42, 6.15, 12.87, 6.85, HY, HY + 2.3);           // vitrine à figurines (conservée)
   hRect(11.55, -3.0, 12.25, -2.3, HY, HY + 0.6);           // panier à linge du bain (conservé, décalé ?v=36)
+  hRect(-1.62, 0.17, 0.62, 1.44, HY, HY + 0.82);           // ?v=53 suite : billard centre espace ouvert (2,24 x 1,27)
   /* Sol unique de la maison agrandie (plain-pied) */
   hSurf(-13, -8.5, 13, 8.5, HOUSE_FLOOR_RDC);
   buildHouseGrid();
@@ -1967,7 +2020,8 @@ function buildCollidersAndSurfaces() {
   addRect(CX + 4.19, CZ + 3.31, CX + 5.2, CZ + 3.79, 0, 0.75);
   addRect(CX + 4.84, CZ + 4.76, CX + 5.85, CZ + 5.24, 0, 0.75);
   addRect(CX - 18.64, CZ - 3.3, CX - 11.76, CZ - 3.18, 0, 2.0); // clôture (portail au nord)
-  addRect(CX - 5.89, CZ - 3.3, CX + 6.07, CZ - 3.18, 0, 2.0);
+  addRect(CX - 5.89, CZ - 3.3, CX - 1.35, CZ - 3.18, 0, 2.0);   // ?v=53 suite : jour de clôture devant l'entrée nord
+  addRect(CX + 1.35, CZ - 3.3, CX + 6.07, CZ - 3.18, 0, 2.0);
   addRect(CX + 6.96, CZ - 3.3, CX + 9.0, CZ - 3.18, 0, 2.0);
   addRect(CX - 18.71, CZ - 3.27, CX - 18.59, CZ + 17.25, 0, 2.0);
   addRect(CX - 18.65, CZ + 17.19, CX + 9.0, CZ + 17.31, 0, 2.0);
@@ -1987,14 +2041,15 @@ function buildCollidersAndSurfaces() {
      l'est du parvis. L'ancien emplacement (boulevard) n'a plus ni
      façade, ni dalle, ni collider : trottoir/route restaurés par
      les overlays ?v=50 (exclusions retirées). */
-  addRect(116.7, -235.3, 147.3, -234.9, 0, 8);        // mur nord
-  addRect(116.7, -235.3, 117.1, -216.7, 0, 8);        // mur ouest
-  addRect(146.9, -235.3, 147.3, -216.7, 0, 8);        // mur est
-  addRect(116.7, -217.0, 130.2, -216.4, 0, 8);        // façade sud, ouest de la porte
-  addRect(133.8, -217.0, 147.3, -216.4, 0, 8);        // façade sud, est de la porte
-  addRect(130.2, -216.85, 133.8, -216.55, 0, 8);      // fond de porte (seuil en fondu)
-  addRect(145.3, -211.8, 145.9, -211.2, 0, 6);        // totem enseigne
-  addSurface(108, -216.7, 156, -207, 0.03);           // parvis + parking + desserte ouest
+  /* ?v=53 : bâtiment pivoté, façade ouest face route x~104. */
+  addRect(141.0, -241.3, 141.4, -210.7, 0, 8);        // mur est (fond)
+  addRect(122.7, -241.3, 141.3, -240.9, 0, 8);        // mur nord
+  addRect(122.7, -211.1, 141.3, -210.7, 0, 8);        // mur sud
+  addRect(122.4, -241.3, 123.0, -227.8, 0, 8);        // façade ouest, nord de la porte
+  addRect(122.4, -224.2, 123.0, -210.7, 0, 8);        // façade ouest, sud de la porte
+  addRect(122.55, -227.8, 122.85, -224.2, 0, 8);      // fond de porte (seuil en fondu)
+  addRect(117.2, -209.8, 117.8, -209.2, 0, 6);        // totem enseigne (parvis ouest)
+  addSurface(108, -243, 123, -209, 0.03);             // parvis/parking ouest face route
   /* Showroom quinconce 30 x 18 m, plafond 4,4 m, porte sud 3,6 m. */
   var MY = SHELL_MADRIDAZ_POS.y;
   mRect(-15.3, -9.3, 15.3, -9.0, MY, MY + 4.4);       // mur nord
@@ -2003,7 +2058,7 @@ function buildCollidersAndSurfaces() {
   mRect(-15.3, -9.3, -15.0, 9.3, MY, MY + 4.4);       // mur ouest
   mRect(15.0, -9.3, 15.3, 9.3, MY, MY + 4.4);         // mur est
   MADRIDAZ_FURNITURE.forEach(function (f) { mRect(f[0], f[1], f[2], f[3], MY, MY + f[4]); });
-  addSurface(mX(-15), mZ(-9), mX(15), mZ(9), MADRIDAZ_FLOOR);
+  addSurface(mX(-15, 9), mZ(-15, 9), mX(15, -9), mZ(15, -9), MADRIDAZ_FLOOR);
   buildMadRidazGrid();
 
   /* ===== ?v=36 COLLIDERS VÉGÉTATION =====
@@ -2012,7 +2067,7 @@ function buildCollidersAndSurfaces() {
      Déclarés aux RECTS donc au trait cyan (index spatial, voir
      guideRectBlocked) : le guide contourne arbres et haies. */
   VEGETATION_PLACEMENTS.concat(VEGETATION_MANUAL).forEach(function (v) {
-    if (v[1] >= 108 && v[1] <= 156 && v[2] >= -238 && v[2] <= -204) return;   // ?v=52 : parcelle du nouveau local
+    if (v[1] >= 108 && v[1] <= 156 && v[2] >= -244 && v[2] <= -204) return;   // ?v=52 : parcelle du nouveau local
     var code = v[0], sc = Math.max(v[4], v[6]);
     if (code === 5) { addRect(v[7], v[8], v[9], v[10], 0, 1.3); return; }       // haie
     var r = (code <= 3) ? (code === 1 ? 0.45 : 0.35) * sc : 0.55 * sc;          // tronc / buisson
@@ -2023,7 +2078,7 @@ function buildCollidersAndSurfaces() {
    mobilier dilaté 0,20 m, palier de porte recreusé après mobilier :
    spawn et seuil jamais dans une cellule bloquée). */
 function buildMadRidazGrid() {
-  var ox = mX(-15.25), oz = mZ(-9.25), nx = 122, nz = 74;
+  var ox = mX(0, 9.25), oz = mZ(-15.25, 0), nx = 74, nz = 122;   // ?v=53 : grille pivotée
   var data = new Uint8Array(Math.ceil(nx * nz / 8));
   for (var i = 0; i < data.length; i++) data[i] = 0xFF;
   function setB(cx, cz, blocked) {
@@ -2033,8 +2088,10 @@ function buildMadRidazGrid() {
   }
   function fill(lx0, lz0, lx1, lz1, blocked, dil) {
     dil = dil || 0;
-    var cx0 = Math.floor((mX(lx0 - dil) - ox) / 0.25), cx1 = Math.floor((mX(lx1 + dil) - ox) / 0.25);
-    var cz0 = Math.floor((mZ(lz0 - dil) - oz) / 0.25), cz1 = Math.floor((mZ(lz1 + dil) - oz) / 0.25);
+    var wx0 = mX(lx1 + dil, lz1 + dil), wx1 = mX(lx0 - dil, lz0 - dil);
+    var wz0 = mZ(lx0 - dil, lz0 - dil), wz1 = mZ(lx1 + dil, lz1 + dil);
+    var cx0 = Math.floor((wx0 - ox) / 0.25), cx1 = Math.floor((wx1 - ox) / 0.25);
+    var cz0 = Math.floor((wz0 - oz) / 0.25), cz1 = Math.floor((wz1 - oz) / 0.25);
     for (var cz = cz0; cz <= cz1; cz++) for (var cx = cx0; cx <= cx1; cx++) setB(cx, cz, blocked);
   }
   fill(-15, -9, 15, 9, false);
@@ -2080,7 +2137,7 @@ function buildHouseGrid() {
   // Les jours de porte (dans l'épaisseur des cloisons restantes)
   fill(4.88, -5.8, 5.12, -4.2, false);              // espace ouvert <-> bain (porte P3)
   fill(4.88, 3.4, 5.12, 5.0, false);                // espace ouvert <-> chambre (porte P3)
-  fill(-1.15, 8.35, 1.15, 8.95, false);             // porte d'entrée (sud)
+  fill(-1.15, -8.95, 1.15, -8.35, false);           // porte d'entrée (nord, face route)
   // NB : l'ancien jour P2 x[8,0 ; 9,6] n'est PAS creusé : cloison
   // pleine, non franchissable (chaque pièce fermée n'a qu'une porte).
   // ?v=36 : mobilier réel (emprises du manifeste, dilatées de 0,20 m,
@@ -2092,6 +2149,7 @@ function buildHouseGrid() {
   fill(7.32, 6.52, 8.48, 7.68, true, 0.2);
   fill(12.42, 6.15, 12.87, 6.85, true, 0.2);        // vitrine à figurines
   fill(11.55, -3.0, 12.25, -2.3, true, 0.2);        // panier à linge
+  fill(-1.62, 0.17, 0.62, 1.44, true, 0.2);         // ?v=53 suite : billard
   // Paliers de porte recreusés APRÈS le mobilier (règle ?v=27) :
   fill(4.88, -5.8, 5.12, -4.2, false);              // porte bain
   fill(4.88, 3.4, 5.12, 5.0, false);                // porte chambre
@@ -2100,7 +2158,7 @@ function buildHouseGrid() {
      bloquée par la rasterisation d'un meuble voisin (cause exacte du
      blocage ?v=25/26 : l'îlot dilaté x[0,2 ; 2,4] z[5,0 ; 6,5] se
      rasterisait en cellules x[0 ; 2,5] z[5,0 ; 6,75], spawn inclus). */
-  fill(-1.15, 6.30, 1.15, 8.95, false);             // palier d'entrée + seuil (aucun objet devant la porte)
+  fill(-1.15, -8.95, 1.15, -6.30, false);           // palier d'entrée nord + seuil (aucun objet devant la porte)
   IGRIDS[0].ox = g.ox; IGRIDS[0].oz = g.oz; IGRIDS[0].cell = g.cell;
   IGRIDS[0].nx = g.nx; IGRIDS[0].nz = g.nz; IGRIDS[0].floorY = g.floorY;
   igridData[0] = data;
@@ -2193,6 +2251,7 @@ function circleHitsRects(x, z, r, py, who) {
     if (S.sitting === 'canape' && rc === SOFA_RECT) continue;
     if (S.deskSit && rc === DESK_RECT) continue;
     if (S.lying && rc === BED_RECT) continue;
+    if (S.bathing && rc === BATH_RECT) continue;
     var nx = clamp(x, rc.x0, rc.x1), nz = clamp(z, rc.z0, rc.z1);
     var dx = x - nx, dz = z - nz;
     if (dx * dx + dz * dz < r * r) return true;
@@ -2231,6 +2290,7 @@ function collisionScore(x, z, r, py, who) {
     if (S.sitting === 'canape' && rc === SOFA_RECT) continue;
     if (S.deskSit && rc === DESK_RECT) continue;
     if (S.lying && rc === BED_RECT) continue;
+    if (S.bathing && rc === BATH_RECT) continue;
     var nx = clamp(x, rc.x0, rc.x1), nz = clamp(z, rc.z0, rc.z1);
     var dx = x - nx, dz = z - nz, d2 = dx * dx + dz * dz;
     if (d2 < r * r) {
@@ -2348,10 +2408,10 @@ function findNode(root, name) {
    (maillage fusionné) : aucun code ne peut la « repositionner ». */
 var VEHICLE_SPOTS = {
   sedan1:    { x: -101.48, z: 184.81, ry: Math.PI },        // allée de la maison, nez vers le portail
-  car2:      { x: 69.4, z: 44, ry: 0 },                      // garée le long du trottoir est de la rue de la tour
-  sportcar2: { x: 69.4, z: 52.5, ry: Math.PI },              // même trottoir, 8,5 m derrière car2
-  jeep2:     { x: 107.3, z: -28, ry: Math.PI },             // ?v=47 : garée rue est (avenue libérée pour le trafic)
-  microbus4: { x: 107.3, z: 52, ry: 0 }                     // ?v=47 : garé rue est
+  car2:      { x: 72.5, z: 44, ry: 0 },                      // ?v=53 suite : sur le trottoir est (chaussée x<=70,9), plus sur la route
+  sportcar2: { x: 72.5, z: 52.5, ry: Math.PI },              // même trottoir, 8,5 m derrière car2
+  jeep2:     { x: 110.35, z: -47, ry: Math.PI },            // ?v=53 suite : trottoir est rue est (chaussée x<=108,7), hors carrefour
+  microbus4: { x: 110.35, z: 52, ry: 0 }                    // ?v=53 suite : trottoir est rue est
 };
 /* ?v=36 — enregistre un GLB de mobilier de coque : ombres, matrices
    figées, fondu d'occlusion (Wall Fade) dans l'espace donné. spaceFn /
@@ -2471,8 +2531,14 @@ function buildWoodDoors(gltf) {
   /* 1) Maison, chambre + salle de bain : paires OUVERTES plaquées
      contre la face ouest de la cloison P3 (x local 4,80), de chaque
      côté des seuils z[-5,8;-4,2] et z[3,4;5,0] ; passage libre. */
-  [[-6.20, 'BainNord'], [-3.80, 'BainSud'], [3.00, 'ChambreNord'], [5.40, 'ChambreSud']].forEach(function (d) {
-    door(HX(4.80), HOUSE_FLOOR_RDC, HZ(d[0]), -Math.PI / 2, 0.78, 2.28, 'PorteBoisMaison' + d[1]);
+  /* ?v=53 suite (photo de Naya : portes décalées sur les côtés) :
+     battants REMIS EN FACE des entrées — charnières aux montants des
+     jours (z -5,8/-4,2 bain, 3,4/5,0 chambre), ouverts à ~65° vers
+     l'intérieur de la pièce, passage central libre. */
+  [[-5.8, -1, 'BainNord'], [-4.2, 1, 'BainSud'], [3.4, -1, 'ChambreNord'], [5.0, 1, 'ChambreSud']].forEach(function (d) {
+    var dirX = Math.sin(1.13), dirZ = -d[1] * Math.cos(1.13);   // du montant vers le centre, pivoté vers la pièce (+x)
+    var cxD = 5.0 + dirX * 0.39, czD = d[0] + dirZ * 0.39;
+    door(HX(cxD), HOUSE_FLOOR_RDC, HZ(czD), Math.atan2(-dirZ, dirX), 0.78, 2.28, 'PorteBoisMaison' + d[2]);
   });
   /* 2) Porte STUDIO (hall, face est vers le hall) + porte cellule
      (face ouest vers la cellule), fermées, fondu quinconce inchangé.
@@ -2493,18 +2559,18 @@ function buildWoodDoors(gltf) {
      porte bois centrée 1,90 x 2,30 + panneaux bois latéraux et
      imposte pour remplir la baie 3,6 x 3,4 ; cadre chrome et
      imposte vitrée du GLB conservés au-dessus. */
-  door(131.525, 0, -216.72, 0, 0.95, 2.30, 'PorteBoisMadRidazFacadeG');   // ?v=52 : façade sud du nouveau local
-  door(132.475, 0, -216.72, 0, 0.95, 2.30, 'PorteBoisMadRidazFacadeD');
-  panel(0.85, 3.40, 0.08, 130.625, 1.70, -216.70, 'PanneauBoisMadRidazFacadeG');
-  panel(0.85, 3.40, 0.08, 133.375, 1.70, -216.70, 'PanneauBoisMadRidazFacadeD');
-  panel(1.90, 1.10, 0.08, 132, 2.85, -216.70, 'ImposteBoisMadRidazFacade');
+  door(122.68, 0, -226.475, -Math.PI / 2, 0.95, 2.30, 'PorteBoisMadRidazFacadeG');   // ?v=53 : façade ouest
+  door(122.68, 0, -225.525, -Math.PI / 2, 0.95, 2.30, 'PorteBoisMadRidazFacadeD');
+  panel(0.08, 3.40, 0.85, 122.70, 1.70, -227.375, 'PanneauBoisMadRidazFacadeG');
+  panel(0.08, 3.40, 0.85, 122.70, 1.70, -224.625, 'PanneauBoisMadRidazFacadeD');
+  panel(0.08, 1.10, 1.90, 122.70, 2.85, -226, 'ImposteBoisMadRidazFacade');
   /* 5) Local MadRidaz, showroom (face nord, vers les lowriders) :
      même composition dans la baie sud 3,6 x 3,2, SORTIE inchangée. */
-  door(mX(-0.475), MADRIDAZ_FLOOR, mZ(9.15), Math.PI, 0.95, 2.30, 'PorteBoisMadRidazShowroomG');
-  door(mX(0.475), MADRIDAZ_FLOOR, mZ(9.15), Math.PI, 0.95, 2.30, 'PorteBoisMadRidazShowroomD');
-  panel(0.85, 3.20, 0.08, mX(-1.375), MADRIDAZ_FLOOR + 1.60, mZ(9.15), 'PanneauBoisMadRidazShowroomG');
-  panel(0.85, 3.20, 0.08, mX(1.375), MADRIDAZ_FLOOR + 1.60, mZ(9.15), 'PanneauBoisMadRidazShowroomD');
-  panel(1.90, 0.90, 0.08, mX(0), MADRIDAZ_FLOOR + 2.75, mZ(9.15), 'ImposteBoisMadRidazShowroom');
+  door(mX(-0.475, 9.15), MADRIDAZ_FLOOR, mZ(-0.475, 9.15), Math.PI / 2, 0.95, 2.30, 'PorteBoisMadRidazShowroomG');
+  door(mX(0.475, 9.15), MADRIDAZ_FLOOR, mZ(0.475, 9.15), Math.PI / 2, 0.95, 2.30, 'PorteBoisMadRidazShowroomD');
+  panel(0.08, 3.20, 0.85, mX(-1.375, 9.15), MADRIDAZ_FLOOR + 1.60, mZ(-1.375, 9.15), 'PanneauBoisMadRidazShowroomG');
+  panel(0.08, 3.20, 0.85, mX(1.375, 9.15), MADRIDAZ_FLOOR + 1.60, mZ(1.375, 9.15), 'PanneauBoisMadRidazShowroomD');
+  panel(0.08, 0.90, 1.90, mX(0, 9.15), MADRIDAZ_FLOOR + 2.75, mZ(0, 9.15), 'ImposteBoisMadRidazShowroom');
   hideOldDoors();
 }
 var citySceneRef = null, vegetationReady = false;
@@ -2513,6 +2579,48 @@ function applyAsset(key, gltf) {
   var sc = gltf.scene;
   if (key === 'ville') {
     textureCityExterior(sc);
+    /* ?v=53 — aucun élément ville dans le showroom (retour Naya :
+       route + herbe + poteau traversaient le plancher). Triangles
+       ville dont le centroïde tombe dans l'emprise pivotée du local
+       (x 122,4..141,6 ; z -241,6..-210,4 ; y < 8,5) retirés. */
+    (function () {
+      var removed53 = 0;
+      var packHash53 = {};
+      PACK_CARS_ON_ROAD.forEach(function (r) {
+        for (var gx = Math.floor((r[0] - 0.15) / 20); gx <= Math.floor((r[2] + 0.15) / 20); gx++)
+          for (var gz = Math.floor((r[1] - 0.15) / 20); gz <= Math.floor((r[3] + 0.15) / 20); gz++)
+            (packHash53[gx + ',' + gz] = packHash53[gx + ',' + gz] || []).push(r);
+      });
+      function packCarHit53(x, z) {
+        var cell = packHash53[Math.floor(x / 20) + ',' + Math.floor(z / 20)];
+        if (!cell) return false;
+        for (var i = 0; i < cell.length; i++) {
+          var r = cell[i];
+          if (x > r[0] - 0.15 && x < r[2] + 0.15 && z > r[1] - 0.15 && z < r[3] + 0.15) return true;
+        }
+        return false;
+      }
+      sc.traverse(function (o) {
+        if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+        o.updateWorldMatrix(true, false);
+        var pos = o.geometry.attributes.position, idx = o.geometry.index;
+        var v = new THREE.Vector3(), keep = [];
+        var triCount = idx ? idx.count / 3 : pos.count / 3;
+        for (var t = 0; t < triCount; t++) {
+          var cx = 0, cy = 0, cz = 0, ids = [];
+          for (var k = 0; k < 3; k++) {
+            var vi = idx ? idx.getX(t * 3 + k) : t * 3 + k; ids.push(vi);
+            v.fromBufferAttribute(pos, vi).applyMatrix4(o.matrixWorld);
+            cx += v.x / 3; cy += v.y / 3; cz += v.z / 3;
+          }
+          if (cx > 122.4 && cx < 141.6 && cz > -241.6 && cz < -210.4 && cy < 8.5) { removed53++; continue; }
+          if (cy > 0.12 && cy < 2.8 && packCarHit53(cx, cz)) { removed53++; continue; }   // ?v=53 suite : voiture pack garée sur la chaussée
+          keep.push(ids[0], ids[1], ids[2]);
+        }
+        if (keep.length / 3 !== triCount) o.geometry.setIndex(keep);
+      });
+      if (window.console) console.log('[SRT] ?v=53 triangles ville retirés dans le local :', removed53);
+    })();
     citySceneRef = sc;   // ?v=36 : cible du masque végétation si le GLB arrive après   // ?v=26 : textures réelles sur tout l'extérieur
     buildAllRoadOverlays(sc); // ?v=32 : texture de route de Naya sur TOUTES les routes (extension ?v=30)
     setShadow(sc, false, true);
@@ -2549,8 +2657,30 @@ function applyAsset(key, gltf) {
        par la vraie porte d'entrée (modèle Mint.gg CC0 chargé à part,
        voir applyAsset 'porte'). Déclencheur d'entrée, ancre de sortie
        et collisions inchangés ; rien devant la porte des deux côtés. */
-    ['Door_glasswall1', 'Door_glasswall2'].forEach(function (n) {
-      var leaf = findNode(sc, n); if (leaf) leaf.visible = false;
+    ['Door_glasswall1', 'Door_glasswall2', 'Ground_floor_glasswall'].forEach(function (n) {
+      var leaf = findNode(sc, n); if (leaf) leaf.visible = false;   // ?v=53 suite : ancienne baie sud fermée par le mur (entrée au nord)
+    });
+    /* ?v=53 suite : jour visuel dans la clôture nord, en face de la
+       nouvelle entrée (triangles Fence* dans l'ouverture x ±1,35). */
+    sc.updateMatrixWorld(true);
+    sc.traverse(function (o) {
+      if (!o.isMesh || !/^Fence/.test(o.name || '') || !o.geometry || !o.geometry.attributes.position) return;
+      o.updateWorldMatrix(true, false);
+      var posF = o.geometry.attributes.position, idxF = o.geometry.index;
+      var vF = new THREE.Vector3(), keepF = [];
+      var triF = idxF ? idxF.count / 3 : posF.count / 3;
+      for (var tF = 0; tF < triF; tF++) {
+        var cxF = 0, cyF = 0, czF = 0, idsF = [];
+        for (var kF = 0; kF < 3; kF++) {
+          var viF = idxF ? idxF.getX(tF * 3 + kF) : tF * 3 + kF; idsF.push(viF);
+          vF.fromBufferAttribute(posF, viF).applyMatrix4(o.matrixWorld);
+          cxF += vF.x / 3; cyF += vF.y / 3; czF += vF.z / 3;
+        }
+        if (cxF > HOUSE_POS.x - 1.35 && cxF < HOUSE_POS.x + 1.35 &&
+            czF > HOUSE_POS.z - 3.55 && czF < HOUSE_POS.z - 2.95 && cyF < 2.2) continue;
+        keepF.push(idsF[0], idsF[1], idsF[2]);
+      }
+      if (keepF.length / 3 !== triF) o.geometry.setIndex(keepF);
     });
   } else if (key === 'porte') {
     /* ?v=33 — PORTE D'ENTRÉE DE LA MAISON (demande de Naya : « va
@@ -2564,7 +2694,8 @@ function applyAsset(key, gltf) {
        x1,346 -> 1,85 x 2,52 m, seuil à y 0,02, face avant z ~3,06. */
     sc.name = 'PorteEntreeMaison';
     sc.scale.setScalar(1.346);
-    sc.position.set(HOUSE_POS.x + 0.023, 1.28, HOUSE_POS.z + 2.82);
+    sc.rotation.y = Math.PI;   // ?v=53 suite : face avant vers le nord, la rue
+    sc.position.set(HOUSE_POS.x - 0.023, 1.28, HOUSE_POS.z - 2.82);
     setShadow(sc, true, true);
     scene.add(sc);
   } else if (key === 'avions') {
@@ -2837,12 +2968,42 @@ function applyAsset(key, gltf) {
       var envM = ensureHouseEnv();
       if (o.isMesh && o.material && envM) { o.material.envMap = envM; o.material.envMapIntensity = 0.55; }
     });
+    /* ?v=53 suite : vraies plantes en plus (clones monstera/areca
+       existantes) — entrée nord, coin billard, salle à manger. */
+    [['Maison_PlanteMonsteraSalon', -2.3, -7.7], ['Maison_PlanteArecaSalon', 2.6, -7.7],
+     ['Maison_PlanteMonsteraSalon', -3.4, 2.6], ['Maison_PlanteArecaSalon', -6.2, -7.7]].forEach(function (pl) {
+      var src = sc.getObjectByName(pl[0]);
+      if (!src) return;
+      var cl = src.clone(true);
+      cl.position.x = pl[1]; cl.position.z = pl[2];
+      sc.add(cl);
+    });
     registerShellFurniture(sc, function () { return 'maison'; }, function (o, names) {
       if (names.indexOf('Maison_Frigo') >= 0) return 'frigo-maison';
       if (names.indexOf('Maison_Gaziniere') >= 0) return 'gaziniere-maison';
       if (names.indexOf('Maison_Canape') >= 0) return 'canape';
       if (names.indexOf('Maison_Lit') >= 0) return 'lit';
+      if (names.indexOf('Maison_Baignoire') >= 0) return 'baignoire-maison';
       return null;
+    });
+  } else if (key === 'billard-maison') {
+    /* ?v=53 suite : vrai billard Mint CC0 au centre de l'espace
+       ouvert, dégagements de queue tout autour, aucune porte bloquée. */
+    sc.position.set(HX(-0.5), HOUSE_FLOOR_RDC, HZ(0.8));
+    scene.add(sc);
+    registerShellFurniture(sc, function () { return 'maison'; }, function () { return null; });
+  } else if (key === 'livres-maison') {
+    /* ?v=53 suite : rangées de livres Poly Haven CC0 sur les deux
+       bibliothèques existantes (x 4,66, modules z -7,35 / -6,42),
+       3 niveaux par module, dos vers l'espace ouvert (ouest). */
+    [-7.35, -6.42].forEach(function (mz) {
+      [0.18, 0.72, 1.26].forEach(function (ly) {
+        var row = sc.clone(true);
+        row.rotation.y = Math.PI / 2;
+        row.position.set(HX(4.72), HOUSE_FLOOR_RDC + ly, HZ(mz + 0.28));
+        scene.add(row);
+        registerShellFurniture(row, function () { return 'maison'; }, function () { return null; });
+      });
     });
   } else if (key === 'mobilier-tour-v36') {
     /* ?v=36 — distributeur boissons du hall, panneaux acoustiques,
@@ -2859,10 +3020,10 @@ function applyAsset(key, gltf) {
          (tous les passages < 0,9 m). Le distributeur est donc plaqué
          au mur nord entre les lowriders (-9 ; -8,5), face sud,
          approche libre (-9 ; -7,1) par l'allée entre voitures. */
-      md.position.set(mX(-9) - SHELL_STUDIO_POS.x,
+      md.position.set(mX(-9, -8.5) - SHELL_STUDIO_POS.x,
         (MADRIDAZ_FLOOR + 0.09) - (SHELL_STUDIO_POS.y + STUDIO_LIFT),
-        mZ(-8.5) - SHELL_STUDIO_POS.z);
-      md.rotation.y = 0;                              // face sud (vers l'intérieur du showroom)
+        mZ(-9, -8.5) - SHELL_STUDIO_POS.z);
+      md.rotation.y = -Math.PI / 2;                   // ?v=53 : face ouest locale pivotée (vers l'intérieur)
     }
     /* ?v=44b — textures de Naya sur les panneaux acoustiques du
        studio : velours rouge sur les panneaux rouges (matériau
@@ -2986,6 +3147,7 @@ function applyAsset(key, gltf) {
       });
     }
     sc.position.set(SHELL_MADRIDAZ_POS.x, MADRIDAZ_FLOOR, SHELL_MADRIDAZ_POS.z);
+    sc.rotation.y = -Math.PI / 2;   // ?v=53 : showroom pivoté façade ouest
     scene.add(sc);
     var envL = ensureSkyEnv();
     sc.traverse(function (o) {
@@ -3734,12 +3896,13 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
   }
   // Mur sud (porte vitrée au centre, x[-1,15 ; 1,15])
   wall(-13, 8.35, -3.62, 8.65, wallSalon); wains(-13, 8.35, -3.62, 8.65, 'N', lowSalon, white);
-  wall(-3.38, 8.35, -1.15, 8.65, wallCuisine); wall(1.15, 8.35, 4.88, 8.65, wallCuisine);
-  wains(-3.38, 8.35, -1.15, 8.65, 'N', lowCuisine, white); wains(1.15, 8.35, 4.88, 8.65, 'N', lowCuisine, white);
+  wall(-3.38, 8.35, 4.88, 8.65, wallCuisine);   // ?v=53 suite : sud plein, entrée au nord
+  wains(-3.38, 8.35, 4.88, 8.65, 'N', lowCuisine, white);
   wall(5.12, 8.35, 13, 8.65, wallChambre); wains(5.12, 8.35, 13, 8.65, 'N', lowChambre, white);
   // Mur nord
   wall(-13, -8.65, -3.62, -8.35, wallSalon); wains(-13, -8.65, -3.62, -8.35, 'S', lowSalon, white);
-  wall(-3.38, -8.65, 4.88, -8.35, wallWarm); wains(-3.38, -8.65, 4.88, -8.35, 'S', lowBureau, white);
+  wall(-3.38, -8.65, -1.15, -8.35, wallWarm); wall(1.15, -8.65, 4.88, -8.35, wallWarm);   // ?v=53 suite : jour d'entrée nord x[-1,15;1,15]
+  wains(-3.38, -8.65, -1.15, -8.35, 'S', lowBureau, white); wains(1.15, -8.65, 4.88, -8.35, 'S', lowBureau, white);
   wall(5.12, -8.65, 13, -8.35, wallBain); wains(5.12, -8.65, 13, -8.35, 'S', lowBain, white);
   // Mur ouest (salon) et mur est (bain + chambre)
   wall(-13.15, -8.5, -12.85, 8.5, wallSalon); wains(-13.15, -8.5, -12.85, 8.5, 'E', lowSalon, white);
@@ -3792,13 +3955,13 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
   function trimL(x, z, alongZ, len) { if (alongZ) pbox(0.26, 0.12, len, trimGold, x, 2.48, z, G); else pbox(len, 0.12, 0.26, trimGold, x, 2.48, z, G); }
   trimV(5, -5.8); trimV(5, -4.2); trimL(5, -5.0, true, 1.72);
   trimV(5, 3.4); trimV(5, 5.0); trimL(5, 4.2, true, 1.72);
-  trimV(-1.15, 8.5); trimV(1.15, 8.5); trimL(0, 8.5, false, 2.42);
+  trimV(-1.15, -8.5); trimV(1.15, -8.5); trimL(0, -8.5, false, 2.42);
   /* Portes vitrées coulissantes de l'entrée (proximité, comme avant) */
   var glassMat = new THREE.MeshLambertMaterial({ color: 0x9fd4e8, transparent: true, opacity: 0.42 });
-  var gdL = pbox(1.12, 2.4, 0.06, glassMat, -0.57, 1.2, 8.5, G);
-  var gdR = pbox(1.12, 2.4, 0.06, glassMat, 0.57, 1.2, 8.5, G);
-  slidingDoors.push({ node: gdL, axis: 'x', closed: gdL.position.x, open: gdL.position.x - 1.05, cx: HX(0), cz: HZ(8.5), radius: 2.3, t: 0, houseShell: true });
-  slidingDoors.push({ node: gdR, axis: 'x', closed: gdR.position.x, open: gdR.position.x + 1.05, cx: HX(0), cz: HZ(8.5), radius: 2.3, t: 0, houseShell: true });
+  var gdL = pbox(1.12, 2.4, 0.06, glassMat, -0.57, 1.2, -8.5, G);
+  var gdR = pbox(1.12, 2.4, 0.06, glassMat, 0.57, 1.2, -8.5, G);
+  slidingDoors.push({ node: gdL, axis: 'x', closed: gdL.position.x, open: gdL.position.x - 1.05, cx: HX(0), cz: HZ(-8.5), radius: 2.3, t: 0, houseShell: true });
+  slidingDoors.push({ node: gdR, axis: 'x', closed: gdR.position.x, open: gdR.position.x + 1.05, cx: HX(0), cz: HZ(-8.5), radius: 2.3, t: 0, houseShell: true });
   /* Portes des pièces fermées (règle de Naya : des portes à toutes les
      pièces) : un battant OUVERT plaqué contre la cloison P3, côté
      espace ouvert, à chacun des deux seuils restants — panneau
@@ -3821,7 +3984,7 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
   /* Écriteau SORTIE au-dessus de la porte d'entrée, côté intérieur
      (dans le jour de la porte vitrée, au-dessus des battants coulissants) */
   var exitSign = signMesh('SORTIE', 1.30, 0.32, '#1c1e22', true);
-  exitSign.position.set(0, 2.62, 8.38); exitSign.rotation.y = Math.PI;
+  exitSign.position.set(0, 2.62, -8.38); exitSign.rotation.y = 0;
   G.add(exitSign);
   /* Fausses fenêtres lumineuses AVEC RIDEAUX (la coque est sous la ville :
      aucun vrai jour possible — des panneaux clairs encadrés donnent la
@@ -5170,7 +5333,7 @@ function buildAllRoadOverlays(cityScene) {
       if (swox > 0 && swoz > 0 && swox * swoz > 0.001) return false;
     }
     if (pointInRoadMouth52(rb.cx, rb.cz)) return false;   // ?v=52 : pas de trottoir en bouche de rue
-    if (rb.cx >= 108 && rb.cx <= 156 && rb.cz >= -238 && rb.cz <= -204) return false;   // ?v=52 : parcelle du nouveau Local MadRidaz
+    if (rb.cx >= 108 && rb.cx <= 156 && rb.cz >= -244 && rb.cz <= -204) return false;   // ?v=52 : parcelle du nouveau Local MadRidaz
     if (rb.cx >= -113.4 && rb.cx <= -75.6 && rb.cz >= 94.5 && rb.cz <= 245.7) return false;
     return true;
   }).map(function (rb) { return { x0: rb.x0, z0: rb.z0, x1: rb.x1, z1: rb.z1 }; });
@@ -5358,7 +5521,7 @@ function buildAllRoadOverlays(cityScene) {
       removedSlabs++;
       return;
     }
-    if (rb.cx >= 108 && rb.cx <= 156 && rb.cz >= -238 && rb.cz <= -204) return;   // ?v=52 : nouveau Local MadRidaz
+    if (rb.cx >= 108 && rb.cx <= 156 && rb.cz >= -244 && rb.cz <= -204) return;   // ?v=52 : nouveau Local MadRidaz
     if (rb.cx >= -113.4 && rb.cx <= -75.6 && rb.cz >= 94.5 && rb.cz <= 245.7) return;
     var base = paverPos.length / 3;
     rb.verts.forEach(function (v) {
@@ -5628,7 +5791,7 @@ function buildVegetation(root) {
   if (!scene || vegetationSets.length) return;
   root.updateMatrixWorld(true);
   var all = VEGETATION_PLACEMENTS.concat(VEGETATION_MANUAL).filter(function (v) {
-    return !(v[1] >= 108 && v[1] <= 156 && v[2] >= -238 && v[2] <= -204);   // ?v=52 : parcelle du nouveau local
+    return !(v[1] >= 108 && v[1] <= 156 && v[2] >= -244 && v[2] <= -204);   // ?v=52 : parcelle du nouveau local
   });
   var bySpecies = VEGETATION_SPECIES.map(function () { return []; });
   all.forEach(function (v) { bySpecies[v[0]].push(v); });
@@ -5703,12 +5866,16 @@ function buildHouseExterior() {
     if (alongX) pbox(wdt, 0.9, 0.14, m, x, 0.45, z, G);
     else pbox(0.14, 0.9, wdt, m, x, 0.45, z, G);
   }
-  stoneBand(4.8, -3.75, 3.06, true); stoneBand(4.8, 3.75, 3.06, true);
-  stoneBand(12.3, 0, -3.06, true);
+  stoneBand(12.3, 0, 3.06, true);
+  stoneBand(4.8, -3.75, -3.06, true); stoneBand(4.8, 3.75, -3.06, true);   // ?v=53 suite : soubassement libre au centre nord (entrée)
   stoneBand(6.3, 6.06, 0, false); stoneBand(6.3, -6.06, 0, false);
   /* Perron d'entrée en dalles (surface praticable : marche de 0,14 m) */
-  pbox(3.6, 0.14, 1.9, new THREE.MeshLambertMaterial({ map: slabTexture(1.4, 1.4) }), 0, 0.07, 3.95, G);
-  addSurface(HOUSE_POS.x - 1.8, HOUSE_POS.z + 3.0, HOUSE_POS.x + 1.8, HOUSE_POS.z + 4.9, 0.14);
+  pbox(3.6, 0.14, 1.9, new THREE.MeshLambertMaterial({ map: slabTexture(1.4, 1.4) }), 0, 0.07, -3.95, G);
+  addSurface(HOUSE_POS.x - 1.8, HOUSE_POS.z - 4.9, HOUSE_POS.x + 1.8, HOUSE_POS.z - 3.0, 0.14);
+  /* ?v=53 suite : allée dallée directe du perron nord à la rue
+     (terre-plein en face), bornée de lanternes basses. */
+  pbox(2.4, 0.10, 2.6, new THREE.MeshLambertMaterial({ map: slabTexture(1.2, 1.3) }), 0, 0.05, -6.1, G);
+  addSurface(HOUSE_POS.x - 1.2, HOUSE_POS.z - 7.4, HOUSE_POS.x + 1.2, HOUSE_POS.z - 4.8, 0.10);
   /* Descentes de gouttière aux quatre coins */
   [[-6.14, -3.14], [6.14, -3.14], [-6.14, 3.14], [6.14, 3.14]].forEach(function (c) {
     var ds = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 6.1, 8), metalDark);
@@ -5731,30 +5898,30 @@ function buildHouseExterior() {
     frameBox(0.09, hgt + 0.18, 0.07, x - 1.085, y, z);
     frameBox(0.09, hgt + 0.18, 0.07, x + 1.085, y, z);
   }
-  [-4.04, 0.01, 4.04].forEach(function (x) { winFrame(x, 5.06, -3.04, 1.48); winFrame(x, 2.19, -3.04, 0.78); });
+  [-4.04, 0.01, 4.04].forEach(function (x) { winFrame(x, 5.06, -3.04, 1.48); if (Math.abs(x) > 1) winFrame(x, 2.19, -3.04, 0.78); }); // ?v=53 suite : pas de fenêtre centre nord RDC, c'est la porte
   [-4.04, 0.0, 4.03].forEach(function (x) { winFrame(x, 5.06, 3.04, 1.48); });
   /* ?v=33 : habillage métal noir autour de la nouvelle porte d'entrée
      (1,85 m de large dans l'ouverture de 1,94 m : jours latéraux de
      ~4,5 cm comblés, linteau sous le cadre de baie y 2,60). */
   [-0.945, 0.991].forEach(function (x) {
-    var trim = pbox(0.09, 2.52, 0.08, ensureHouseFrameMat(), x, 1.28, 2.96, G);
+    var trim = pbox(0.09, 2.52, 0.08, ensureHouseFrameMat(), x, 1.28, -2.96, G);
     trim.name = 'HabillagePorteEntreeMetalNaya';
     boxProjectUVs(trim.geometry, 1 / 0.6); ensureUV2(trim.geometry);
   });
-  var lintel = pbox(2.02, 0.09, 0.08, ensureHouseFrameMat(), 0.023, 2.565, 2.96, G);
+  var lintel = pbox(2.02, 0.09, 0.08, ensureHouseFrameMat(), 0.023, 2.565, -2.96, G);
   lintel.name = 'HabillagePorteEntreeMetalNaya';
   boxProjectUVs(lintel.geometry, 1 / 0.6); ensureUV2(lintel.geometry);
   /* Lanternes d'entrée chaudes + halo, et vraie lumière d'accueil */
   [-1.85, 1.85].forEach(function (x) {
-    pbox(0.12, 0.3, 0.1, metalDark, x, 2.35, 3.1, G);
-    pbox(0.08, 0.2, 0.06, lam(0xffc46b, { emissive: 0xa66a00 }), x, 2.35, 3.15, G);
-    var halo = haloSprite(1.15); halo.position.set(x, 2.35, 3.32); G.add(halo);
+    pbox(0.12, 0.3, 0.1, metalDark, x, 2.35, -3.1, G);
+    pbox(0.08, 0.2, 0.06, lam(0xffc46b, { emissive: 0xa66a00 }), x, 2.35, -3.15, G);
+    var halo = haloSprite(1.15); halo.position.set(x, 2.35, -3.32); G.add(halo);
   });
   var entryLight = new THREE.PointLight(0xffd9a0, 0.8, 10, 1.6);
-  entryLight.position.set(HOUSE_POS.x, 2.5, HOUSE_POS.z + 4.4);
+  entryLight.position.set(HOUSE_POS.x, 2.5, HOUSE_POS.z - 4.4);
   scene.add(entryLight);
   /* Bornes lumineuses le long de l'allée d'entrée */
-  [[-1.7, 5.6], [1.7, 5.6], [-1.7, 7.7], [1.7, 7.7]].forEach(function (b) {
+  [[-1.7, -5.6], [1.7, -5.6], [-1.7, -7.0], [1.7, -7.0]].forEach(function (b) {
     pbox(0.09, 0.5, 0.09, metalDark, b[0], 0.25, b[1], G);
     pbox(0.07, 0.07, 0.07, lam(0xffd9a0, { emissive: 0x8a5c00 }), b[0], 0.53, b[1], G);
   });
@@ -5771,7 +5938,7 @@ function buildHouseExterior() {
     addRect(HOUSE_POS.x + s[0] - 0.45, HOUSE_POS.z + s[1] - 0.45, HOUSE_POS.x + s[0] + 0.45, HOUSE_POS.z + s[1] + 0.45, 0, 1.0);
   });
   /* Pots fleuris de part et d'autre du perron */
-  [[-2.35, 4.6], [2.35, 4.6]].forEach(function (p) {
+  [[-2.35, -4.6], [2.35, -4.6]].forEach(function (p) {
     var pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.42, 10), terra);
     pot.position.set(p[0], 0.21, p[1]); G.add(pot);
     var fl = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), hedgeMat);
@@ -6455,6 +6622,7 @@ function buildMadRidazShowroom() {
   madridazBuilt = true;
   var G = new THREE.Group();
   G.position.set(SHELL_MADRIDAZ_POS.x, MADRIDAZ_FLOOR, SHELL_MADRIDAZ_POS.z);
+  G.rotation.y = -Math.PI / 2;   // ?v=53 : showroom pivoté façade ouest
   scene.add(G);
   /* ?v=52 : PAS de fond opaque — le showroom est réel derrière la
      façade, les vitres donnent sur le parvis (deux sens). */
@@ -6512,7 +6680,7 @@ function buildMadRidazShowroom() {
   function mbox(w, h, d, mat, x, y, z, kind) {
     var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     m.position.set(x, y, z); m.castShadow = false; m.receiveShadow = true; G.add(m);
-    if (kind) registerFadeWall(m, mX(x - w / 2), mZ(z - d / 2), mX(x + w / 2), mZ(z + d / 2),
+    if (kind) registerFadeWall(m, mX(x + w / 2, z + d / 2), mZ(x - w / 2, z - d / 2), mX(x - w / 2, z - d / 2), mZ(x + w / 2, z + d / 2),
       'madridaz', MADRIDAZ_FLOOR + y - h / 2, MADRIDAZ_FLOOR + y + h / 2, kind);
     return m;
   }
@@ -6561,7 +6729,7 @@ function buildMadRidazShowroom() {
   ceilGeo.setAttribute('uv2', ceilGeo.attributes.uv);
   var ceilMesh = new THREE.Mesh(ceilGeo, ceilMat);
   ceilMesh.position.set(0, 4.48, 0); ceilMesh.receiveShadow = true; G.add(ceilMesh);
-  registerFadeWall(ceilMesh, mX(-15.3), mZ(-9.3), mX(15.3), mZ(9.3),
+  registerFadeWall(ceilMesh, mX(-15.3, 9.3), mZ(-15.3, 9.3), mX(15.3, -9.3), mZ(15.3, -9.3),
     'madridaz', MADRIDAZ_FLOOR + 4.40, MADRIDAZ_FLOOR + 4.56, 'ceil-mid');
   /* Nid d'abeille : hexagones pointe aux côtés (R = 1,45 m, soit
      2,90 m de large), colonnes décalées d'une demi-hauteur, arêtes
@@ -6603,7 +6771,7 @@ function buildMadRidazShowroom() {
     });
     im.instanceMatrix.needsUpdate = true;
     im.name = name; G.add(im);
-    registerFadeWall(im, mX(-14.6), mZ(-8.0), mX(14.6), mZ(8.0),
+    registerFadeWall(im, mX(-14.6, 8.0), mZ(-14.6, 8.0), mX(14.6, -8.0), mZ(14.6, -8.0),
       'madridaz', MADRIDAZ_FLOOR + 4.30, MADRIDAZ_FLOOR + 4.44, 'ceil-mid');
     return im;
   }
@@ -6685,8 +6853,8 @@ function buildMadRidazExterior() {
      bleus restent la face intérieure), toit plat texturé, écriteau
      ENTRÉE face au parvis. La façade GLB (enseigne de Naya,
      vitrines transparentes) se pose sur la face sud. */
-  var slab = new THREE.Mesh(new THREE.BoxGeometry(48, 0.06, 9.7), extPbrMaterial('bordure', 24, 5, 0xbfc0c2));
-  slab.position.set(132, 0.0, -211.85); slab.receiveShadow = true; scene.add(slab);
+  var slab = new THREE.Mesh(new THREE.BoxGeometry(14.7, 0.06, 34), extPbrMaterial('bordure', 7, 17, 0xbfc0c2));
+  slab.position.set(115.35, 0.0, -226);   // ?v=53 : parvis ouest face route slab.receiveShadow = true; scene.add(slab);
   var cladMat = extPbrMaterial('bordure', 10, 3, 0x565b63);
   var roofMat52 = new THREE.MeshStandardMaterial({
     map: houseTex('ext-toit-diff.jpg', true, 8, 5, extSolid('#33363b')),
@@ -6698,14 +6866,14 @@ function buildMadRidazExterior() {
     var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat || cladMat);
     m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; scene.add(m); return m;
   }
-  clad(31.0, 8, 0.3, 132, 4, -235.45);          // nord
-  clad(0.3, 8, 19.0, 116.55, 4, -226);          // ouest
-  clad(0.3, 8, 19.0, 147.45, 4, -226);          // est
-  clad(3.3, 8, 0.3, 118.35, 4, -216.7);         // retour façade ouest
-  clad(3.3, 8, 0.3, 145.65, 4, -216.7);         // retour façade est
-  clad(31.4, 0.25, 19.4, 132, 8.12, -226, roofMat52);   // toit
+  clad(0.3, 8, 31.0, 141.45, 4, -226);          // est (fond)
+  clad(19.0, 8, 0.3, 132, 4, -241.45);          // nord
+  clad(19.0, 8, 0.3, 132, 4, -210.55);          // sud
+  clad(0.3, 8, 3.3, 122.55, 4, -239.65);        // retour façade nord
+  clad(0.3, 8, 3.3, 122.55, 4, -212.35);        // retour façade sud
+  clad(19.4, 0.25, 31.4, 132, 8.12, -226, roofMat52);   // toit
   var ent = signMesh('ENTRÉE', 1.70, 0.42, '#1c1e22', true);
-  ent.position.set(132, 3.62, -216.45); ent.rotation.y = 0; scene.add(ent);
+  ent.position.set(122.4, 3.62, -226); ent.rotation.y = -Math.PI / 2;   // ?v=53 : ENTRÉE face route scene.add(ent);
   /* ?v=48 : même correction que la façade — calculer avant de geler,
      sinon dalle et écriteau ENTRÉE restaient à l'origine du monde. */
   scene.updateMatrixWorld(true);
@@ -6723,7 +6891,7 @@ function buildVersil(gltf) {
      meublé sans lui) pour son bureau du Local MadRidaz : debout
      derrière le bureau de vente (9,3 ; -0,95 local), face à
      l'entrée (sud, +Z, cap 0), idle d'accueil. */
-  versil.position.set(mX(VERSIL_HOME.lx), VERSIL_SEAT_Y, mZ(VERSIL_HOME.lz));
+  versil.position.set(mX(VERSIL_HOME.lx, VERSIL_HOME.lz), VERSIL_SEAT_Y, mZ(VERSIL_HOME.lx, VERSIL_HOME.lz));
   versil.rotation.y = VERSIL_HOME.h;
   scene.add(versil);
   versilBoneRest = captureBoneRest(inner);   // ?v=48 : retarget clips joueur
@@ -6761,9 +6929,9 @@ function buildVersil(gltf) {
 /* ?v=48 : Versil attend près de la voiture vedette (visible dès
    l'entrée, dans l'axe du spawn), marche droit jusqu'au joueur,
    puis retourne s'ASSEOIR à son bureau (clip sit_talk greffé). */
-var VERSIL_HOME = { lx: 9.3, lz: -0.80, h: 0 };        // assis à son bureau, face entrée
+var VERSIL_HOME = { lx: 9.3, lz: -0.80, h: -Math.PI / 2 };   // ?v=53 cap monde (face entrée ouest)        // assis à son bureau, face entrée
 var VERSIL_WALK_HOME = { lx: 9.38, lz: -1.62 };        // point libre derrière le fauteuil
-var VERSIL_SHOW = { lx: 0, lz: -2.7, h: 0 };           // devant la lowrider vedette, face entrée
+var VERSIL_SHOW = { lx: 0, lz: -2.7, h: -Math.PI / 2 };           // devant la lowrider vedette, face entrée
 var VERSIL_SEAT_Y = MADRIDAZ_FLOOR + 0.13;             // origine clip assis (assise ~0,50 m)
 var VERSIL_GREET_TEXT = 'Hey salut fripouilles! Ici tu peux acheter les meilleurs LowRider du coin, alors n\'hésite pas!';
 var VERSIL_WALK_SPEED = 2.2;                          // m/s (clip recalé : 1,9 / 1,59)
@@ -6884,7 +7052,7 @@ function ensureVersilWalkClip() {
 }
 function versilSitAtDesk() {
   if (!versil) return;
-  versil.position.set(mX(VERSIL_HOME.lx), VERSIL_SEAT_Y, mZ(VERSIL_HOME.lz));
+  versil.position.set(mX(VERSIL_HOME.lx, VERSIL_HOME.lz), VERSIL_SEAT_Y, mZ(VERSIL_HOME.lx, VERSIL_HOME.lz));
   versil.rotation.y = VERSIL_HOME.h;
   versilPlayClip(versilClips.sit_talk ? 'sit_talk' : 'idle');
 }
@@ -6896,7 +7064,7 @@ function prepareVersilGreeting() {
   versilScene = null;
   versilLife = null; versilInteractState = null;   // ?v=52
   if (!versil) return;
-  versil.position.set(mX(VERSIL_SHOW.lx), MADRIDAZ_FLOOR, mZ(VERSIL_SHOW.lz));
+  versil.position.set(mX(VERSIL_SHOW.lx, VERSIL_SHOW.lz), MADRIDAZ_FLOOR, mZ(VERSIL_SHOW.lx, VERSIL_SHOW.lz));
   versil.rotation.y = VERSIL_SHOW.h;
   versilPlayClip('idle');
 }
@@ -7008,12 +7176,14 @@ function versilBubblePlace() {
   var v = new THREE.Vector3(src.position.x, src.position.y + 2.45, src.position.z);
   v.project(camera);
   if (v.z > 1) { b.style.opacity = '0'; return; }
-  b.style.opacity = '';
-  /* ?v=52 : position bornée au viewport. */
-  b.style.left = clamp((v.x * 0.5 + 0.5) * window.innerWidth, 100, Math.max(100, window.innerWidth - 100)) + 'px';
-  b.style.top = clamp((-v.y * 0.5 + 0.5) * window.innerHeight, 80, Math.max(80, window.innerHeight - 90)) + 'px';
+  /* ?v=53 : opacité forcée + bulle À CÔTÉ de la tête (décalée à
+     droite, pointe vers lui), bornée au viewport. */
+  b.style.opacity = '1';
+  b.style.left = clamp((v.x * 0.5 + 0.5) * window.innerWidth + 110, 130, Math.max(130, window.innerWidth - 130)) + 'px';
+  b.style.top = clamp((-v.y * 0.5 + 0.5) * window.innerHeight - 10, 90, Math.max(90, window.innerHeight - 90)) + 'px';
 }
 function versilSceneEnd(unlock) {
+  camZoomT = 1;   // ?v=53 : zoom accueil restauré
   versilBubbleShow(false);
   if (S.actionCamYaw !== null && versilScene && versilScene.camForced) S.actionCamYaw = null;
   if (unlock) S.inputLocked = false;
@@ -7023,7 +7193,7 @@ function versilSceneEnd(unlock) {
   if (S.isInside === 'madridaz') versilLifeStart(0.5);
 }
 function versilReturnPath() {
-  var home = { x: mX(VERSIL_WALK_HOME.lx), z: mZ(VERSIL_WALK_HOME.lz) };
+  var home = { x: mX(VERSIL_WALK_HOME.lx, VERSIL_WALK_HOME.lz), z: mZ(VERSIL_WALK_HOME.lx, VERSIL_WALK_HOME.lz) };
   var path = versilScenePath(IGRIDS[4], igridData[4], versil.position.x, versil.position.z, home.x, home.z);
   if (path) path.push({ x: home.x, z: home.z });
   return path;
@@ -7031,6 +7201,7 @@ function versilReturnPath() {
 function versilStartReturn(free) {
   /* ?v=52 : fin/skip de l'accueil -> contrôles rendus et vie. */
   var sc = versilScene;
+  camZoomT = 1;   // ?v=53 : zoom accueil restauré
   versilBubbleShow(false);
   if (S.actionCamYaw !== null && sc && sc.camForced) S.actionCamYaw = null;
   S.inputLocked = false;
@@ -7066,6 +7237,7 @@ function startVersilScene() {
       approachMax: versilPathLength(path) / VERSIL_WALK_SPEED + 5
     };
     S.actionCamYaw = playerHeading;   // caméra déjà face à Versil : aucun pivot
+    camZoomT = 10 / CAM_INT_DIST;      // ?v=53 : recul max intérieur pendant l'accueil (les deux personnages dans le cadre), restauré en fin de scène
     versilBubbleSet(VERSIL_GREET_TEXT, 'versil');
     var sk = $('versil-skip');
     if (sk) sk.classList.add('show');
@@ -7159,9 +7331,9 @@ function updateVersilScene(dt) {
     } else if (sc.phase === 'settle') {
       var k = clamp(sc.t / 0.6, 0, 1), e = k * k * (3 - 2 * k);
       versil.position.set(
-        lerp(sc.settleFrom.x, mX(VERSIL_HOME.lx), e),
+        lerp(sc.settleFrom.x, mX(VERSIL_HOME.lx, VERSIL_HOME.lz), e),
         lerp(sc.settleFrom.y, VERSIL_SEAT_Y, e),
-        lerp(sc.settleFrom.z, mZ(VERSIL_HOME.lz), e));
+        lerp(sc.settleFrom.z, mZ(VERSIL_HOME.lx, VERSIL_HOME.lz), e));
       versil.rotation.y = angleLerp(sc.settleFrom.h, VERSIL_HOME.h, e);
       if (k >= 1) versilSceneEnd(false);
     }
@@ -7200,7 +7372,7 @@ function versilLifeChoose() {
   var cands = [];
   VERSIL_POI.forEach(function (poi, i) {
     if (i === versilLifeLastPoi) return;   // jamais le même POI deux fois de suite
-    var d = Math.hypot(mX(poi.lx) - versil.position.x, mZ(poi.lz) - versil.position.z);
+    var d = Math.hypot(mX(poi.lx, poi.lz) - versil.position.x, mZ(poi.lx, poi.lz) - versil.position.z);
     if (d < 1.2) return;
     var w = 1 / (1 + Math.abs(d - 6));
     if (d < 3 || d > 9) w *= 0.25;         // tirage pondéré, distance 3-9 m préférée
@@ -7219,7 +7391,7 @@ function versilLifeChoose() {
     for (var ci = 0; ci < pool.length; ci++) { roll -= pool[ci].w; if (roll <= 0) { chosen = pool[ci]; break; } }
     if (!chosen) chosen = pool[pool.length - 1];
   }
-  var tx = mX(chosen.poi.lx), tz = mZ(chosen.poi.lz);
+  var tx = mX(chosen.poi.lx, chosen.poi.lz), tz = mZ(chosen.poi.lx, chosen.poi.lz);
   var path = versilScenePath(IGRIDS[4], igridData[4], versil.position.x, versil.position.z, tx, tz);
   versilLifeLastPoi = chosen.i;
   if (!path) { life.phase = 'delay'; life.t = 0; life.delay = 1; return; }
@@ -7271,9 +7443,9 @@ function updateVersilLife(dt) {
     if (life.t >= life.pauseDur) versilLifeChoose();
   } else if (life.phase === 'settle') {
     var k = clamp(life.t / 0.6, 0, 1), e = k * k * (3 - 2 * k);
-    versil.position.set(lerp(life.settleFrom.x, mX(VERSIL_HOME.lx), e),
+    versil.position.set(lerp(life.settleFrom.x, mX(VERSIL_HOME.lx, VERSIL_HOME.lz), e),
                         lerp(life.settleFrom.y, VERSIL_SEAT_Y, e),
-                        lerp(life.settleFrom.z, mZ(VERSIL_HOME.lz), e));
+                        lerp(life.settleFrom.z, mZ(VERSIL_HOME.lx, VERSIL_HOME.lz), e));
     versil.rotation.y = angleLerp(life.settleFrom.h, VERSIL_HOME.h, e);
     if (k >= 1) { life.phase = 'sit'; life.t = 0; life.pauseDur = 10 + Math.random() * 6; }
   } else if (life.phase === 'sit') {
@@ -7284,10 +7456,10 @@ function updateVersilLife(dt) {
     }
   } else if (life.phase === 'rise') {
     var k2 = clamp(life.t / 0.6, 0, 1), e2 = k2 * k2 * (3 - 2 * k2);
-    versil.position.set(lerp(life.settleFrom.x, mX(VERSIL_WALK_HOME.lx), e2),
+    versil.position.set(lerp(life.settleFrom.x, mX(VERSIL_WALK_HOME.lx, VERSIL_WALK_HOME.lz), e2),
                         lerp(life.settleFrom.y, MADRIDAZ_FLOOR, e2),
-                        lerp(life.settleFrom.z, mZ(VERSIL_WALK_HOME.lz), e2));
-    versil.rotation.y = angleLerp(life.settleFrom.h, Math.PI, e2);
+                        lerp(life.settleFrom.z, mZ(VERSIL_WALK_HOME.lx, VERSIL_WALK_HOME.lz), e2));
+    versil.rotation.y = angleLerp(life.settleFrom.h, Math.PI / 2, e2);   // ?v=53
     if (k2 >= 1) versilLifeChoose();
   }
 }
@@ -7328,8 +7500,11 @@ function versilInteractStartAct() {
     versilPlayClip('talk_2'); playClip('rap');
     versilBubbleSet('Alors, tu cherches quoi comme LowRider ?', 'versil');
   } else if (st.kind === 'laugh') {
-    versilPlayClip('greeting'); playClip('dance_break');
-    versilBubbleSet('Ah ah ah ! T\'es un vrai fripouille, toi !', 'versil');
+    /* ?v=53 : aucun clip « rire » dans les deux GLB (vérifié) —
+       talk des deux côtés + rebond du corps (updateVersilInteract),
+       surtout plus de danse hip-hop. */
+    versilPlayClip('talk_3'); playClip('talk');
+    versilBubbleSet('Ah ah ah ! T\'es une vraie fripouille, toi !', 'versil');
   } else {
     versilPlayClip('dance_hiphop_2'); playClip('dance_break');
     versilBubbleSet('Allez, on danse !', 'versil');
@@ -7367,7 +7542,9 @@ function updateVersilInteract(dt) {
     }
     if (st.t >= 6) versilInteractEnd(true);
   } else if (st.kind === 'laugh') {
-    if (st.t >= 4) versilInteractEnd(true);
+    var bob53 = Math.abs(Math.sin(st.t * 7)) * 0.06;   // ?v=53 : rebond de rire
+    player.rotation.x = bob53; versil.rotation.x = bob53;
+    if (st.t >= 4) { player.rotation.x = 0; versil.rotation.x = 0; versilInteractEnd(true); }
   } else if (st.kind === 'dance') {
     if (st.step === 0 && st.t >= 4) {
       st.step = 1;
@@ -7880,15 +8057,28 @@ function maybeBuildTraffic() {
     }
   });
   // --- Voitures garées : clones le long des trottoirs sans trafic ---
+  /* ?v=53 suite (demande de Naya) : les voitures qui ROULENT sont sur
+     la route goudronnée ; TOUTES les garées sont HORS chaussée —
+     trottoir/bas-côté uniquement. Centres recalculés sur les pièces
+     de chaussée réelles ?v=50 (12,60 m) : emprise entière hors route,
+     vérifié en simulation. Les voitures figées du pack ville qui
+     étaient sur la chaussée élargie sont retirées au chargement
+     (PACK_CARS_ON_ROAD) et compensées par ces garées-ci. */
   var parkedSpots = [
-    // rue de la tour, trottoir est (x 69,4) — car2/sportcar2 d'origine à z 44/52,5
-    ['car2', 69.4, 20, 0], ['jeep2', 69.4, 84, Math.PI], ['microbus4', 69.4, 102, 0],
-    // rue est x 103,95, trottoir est — jeep2/microbus4 d'origine à z -28/52
-    ['sedan1', 107.3, 2, Math.PI], ['sportcar2', 107.3, 84, 0],
-    // rue z -85, trottoir sud
-    ['sedan1', 24, -81.65, Math.PI / 2], ['sportcar2', 44, -81.65, Math.PI / 2],
-    // rue z -123, trottoir nord
-    ['car2', -20, -126.2, -Math.PI / 2]
+    // rue de la tour, trottoir est (chaussée x<=70,9)
+    ['car2', 72.5, 9, 0], ['jeep2', 72.5, 66, Math.PI], ['microbus4', 72.5, 102, 0],
+    // rue est, trottoir est (chaussée x<=108,7)
+    ['sedan1', 110.35, 9.45, Math.PI], ['sportcar2', 110.35, 66, 0],
+    // rue z -85, trottoir sud (chaussée z<=-80,3)
+    ['sedan1', 24, -78.7, Math.PI / 2], ['sportcar2', 44, -78.7, Math.PI / 2],
+    // rue z -123, trottoir nord (chaussée z>=-127,6)
+    ['car2', -28, -129.2, -Math.PI / 2],
+    // boulevard, trottoirs est (x 91,3) et ouest (x 78,8) — chaussée 80,3..89,8
+    ['sedan1', 91.3, -180, Math.PI], ['car2', 91.3, -60, Math.PI], ['jeep2', 91.55, 140, Math.PI],
+    ['sportcar2', 78.55, -140, 0], ['microbus4', 78.8, 60, 0], ['sedan1', 78.8, 180, 0],
+    // avenue, trottoirs sud (z -97,75) et nord (z -110,15) — chaussée -108,7..-99,2
+    ['car2', -100, -97.75, Math.PI / 2], ['jeep2', 140, -97.5, Math.PI / 2],
+    ['sedan1', -40, -110.15, -Math.PI / 2], ['sportcar2', 40, -110.4, -Math.PI / 2]
   ];
   parkedSpots.forEach(function (sp, i) {
     var key = vehicleTemplates[sp[0]] ? sp[0] : avail[i % avail.length];
@@ -8246,7 +8436,7 @@ function updatePlayer(dt) {
   /* ?v=48 : assis au volant pendant la transition — ni sol, ni choix
      d'animation à pied ne doivent écraser la pose assise. */
   if (carSeated) { placeDriverInCar(); moveVel.x = 0; moveVel.z = 0; turnVel = 0; return; }
-  if (S.mode !== 'foot' || S.lying || S.sitting) { moveVel.x = 0; moveVel.z = 0; turnVel = 0; return; }
+  if (S.mode !== 'foot' || S.lying || S.bathing || S.sitting) { moveVel.x = 0; moveVel.z = 0; turnVel = 0; return; }
 
   var moving = false, speedNow = 0;
   var prevPX52 = player.position.x, prevPZ52 = player.position.z;
@@ -9096,7 +9286,7 @@ function updateWallFade(dt) {
        l'émission, la régie pendant le Miller, le lit et le canapé
        pendant leurs poses) — sinon le joueur verrait à travers
        l'objet même qu'il utilise. */
-    var furnExempt = e.kind === 'furn' && ((e.act === 'lit' && S.lying) || (e.act === 'canape' && S.sitting === 'canape') || (e.act === 'bureau-maison' && S.deskSit) || (e.act && S.poseAction === e.act));
+    var furnExempt = e.kind === 'furn' && ((e.act === 'baignoire-maison' && S.bathing) || (e.act === 'lit' && S.lying) || (e.act === 'canape' && S.sitting === 'canape') || (e.act === 'bureau-maison' && S.deskSit) || (e.act && S.poseAction === e.act));
     var occluded = indoor && (segHitsBox(cx, cy, cz, px, pyChest, pz, e) || segHitsBox(cx, cy, cz, px, pyHead, pz, e));
     if (e.forceHide) e.target = 0.45;
     else if (furnExempt) e.target = 1;
@@ -9498,7 +9688,7 @@ function defineInteractables() {
       action: consumeAction(cfg)
     });
   }
-  var footFree = function () { return S.mode === 'foot' && !S.lying && !S.sitting && !S.deskSit; };
+  var footFree = function () { return S.mode === 'foot' && !S.lying && !S.bathing && !S.sitting && !S.deskSit; };
   consumeInteractable({
     id: 'frigo-maison', radius: 2.6, label: 'Boire un coup', clip: 'drink', dur: 3,
     gauge: 'soif', gain: 35, color: '#8fd0ff', toast: 'Tu bois un coup au frigo',
@@ -9523,8 +9713,8 @@ function defineInteractables() {
   consumeInteractable({
     id: 'distributeur-madridaz', radius: 2.6, label: 'Boire un coup', clip: 'drink', dur: 3,
     gauge: 'soif', gain: 35, color: '#8fd0ff', toast: 'Tu bois un coup au distributeur',
-    x: mX(-9), y: MADRIDAZ_FLOOR, z: mZ(-7.1), h: Math.PI,   // devant le distributeur du mur nord, face nord
-    via: [[mX(0), mZ(0.6)], [mX(-7.2), mZ(0.1)], [mX(-7.6), mZ(-2.4)], [mX(-9), mZ(-4.5)]],
+    x: mX(-9, -7.1), y: MADRIDAZ_FLOOR, z: mZ(-9, -7.1), h: Math.PI / 2,   // ?v=53 devant le distributeur, face est locale
+    via: [[mX(0, 0.6), mZ(0, 0.6)], [mX(-7.2, 0.1), mZ(-7.2, 0.1)], [mX(-7.6, -2.4), mZ(-7.6, -2.4)], [mX(-9, -4.5), mZ(-9, -4.5)]],
     available: function () { return footFree() && S.isInside === 'madridaz'; }
   });
   SRT2.registerInteractable({
@@ -9761,6 +9951,42 @@ function defineInteractables() {
       });
     }
   });
+  /* ?v=53 suite — PRENDRE UN BAIN (demande de Naya, comme le lit) :
+     approche marchée côté sud libre, pose couchée lie_down figée
+     dans la cuve (grand axe est-ouest, tête à l'est, dessous du
+     corps à +0,45 sous le rebord 0,64), énergie +3/s, sortie
+     debout au point d'approche. Aucun clip bain n'existe : lie_down
+     mesuré ?v=23 (tête -1,116, orteils +0,62, dessous +0,55). */
+  SRT2.registerInteractable({
+    id: 'baignoire-maison', radius: 2.6,
+    pos: function () { return { x: HX(7.05), z: HZ(-7.85) }; },
+    available: function () { return S.mode === 'foot' && !S.sitting && !S.lying && (S.bathing || S.isInside === 'maison'); },
+    label: function () { return S.bathing ? 'Sortir du bain' : 'Prendre un bain'; },
+    sub: function () { return S.bathing ? '' : 'Détente, +énergie'; },
+    action: function () {
+      if (S.bathing) {
+        S.bathing = false;
+        player.position.set(HX(7.05), HOUSE_FLOOR_RDC, HZ(-6.55));
+        playerHeading = 0;   // face à la pièce (sud)
+        player.rotation.y = playerHeading;
+        snapInteriorCamera();
+        playClip('idle');
+        toast('Énergie : ' + Math.round(S.gauges.energie) + ' %');
+        return;
+      }
+      S.inputLocked = true;
+      walkTo(HX(7.05), HZ(-6.55), WALK_SPEED).then(function () {
+        player.position.set(HX(6.72), HOUSE_FLOOR_RDC - 0.10, HZ(-7.85));
+        playerHeading = -Math.PI / 2;   // tête à l'est, corps le long de la baignoire
+        player.rotation.y = playerHeading;
+        snapInteriorCamera();
+        S.bathing = true;
+        playClip('lie_down', false);
+        S.inputLocked = false;
+        toast('Bain chaud… l\'énergie remonte doucement.');
+      });
+    }
+  });
   SRT2.registerInteractable({
     id: 'poste-emission', radius: 3.0,   // ?v=27 : bureau contre le mur est de la cellule 50 m² ; approche (2,55 ; -0,55) derrière la chaise, spawn cellule à 2,40 m
     pos: function () { return { x: cellX(4.38), z: cellZ(-0.55) }; },  // ?v=30 : centre du bureau streamer
@@ -9946,7 +10172,7 @@ function exitBuilding(entry) {
   }).then(function () { buildGuidePath(); saveGame(); });
 }
 function updateTransitions() {
-  if (!S.started || transitionBusy || S.inputLocked || S.busyAction || S.mode !== 'foot' || !player || S.lying || S.sitting) return;
+  if (!S.started || transitionBusy || S.inputLocked || S.busyAction || S.mode !== 'foot' || !player || S.lying || S.bathing || S.sitting) return;
   /* Porte STUDIO (fondu quinconce ?v=27), avant les seuils de bâtiment. */
   if (S.isInside === 'studio' && Date.now() >= (S.studioDoorCooldownUntil || 0)) {
     var px = player.position.x, pz = player.position.z;
@@ -10992,21 +11218,19 @@ function buildGuidePathCompute() {
      débutant est reconstruit quand le guidage libre s'arrête. */
   if (S.navTarget) {
     if (S.navTarget === 'maison') {
-      if (S.isInside === 'maison') maisonLeg(HX(0), HZ(6.9));            // déjà dedans : vers l'entrée, côté intérieur
+      if (S.isInside === 'maison') { /* ?v=53 suite : déjà arrivé, aucun trait à l'intérieur */ }
       else if (S.isInside === 'studio') studioLeg(SX(13.0), SZ(0), 2);   // sortir de la tour d'abord ; la suite après le franchissement du seuil
-      else if (S.isInside === 'madridaz') madridazLeg(mX(0), mZ(8.6));   // ?v=36 : sortir du showroom d'abord
+      else if (S.isInside === 'madridaz') madridazLeg(mX(0, 8.6), mZ(0, 8.6));   // ?v=36 : sortir du showroom d'abord
       else doorLeg(maisonE);                                             // en ville : rues -> portail -> porte de la maison
     } else if (S.navTarget === 'madridaz') {   // ?v=36 : cible interne (preuves), aucun bouton HUD ajouté
-      if (S.isInside === 'madridaz') madridazLeg(mX(11.3), mZ(0.6));     // à l'est du bureau de Versil (sud fermé par chaises/voitures)
-      else if (S.isInside === 'maison') maisonLeg(HX(0), HZ(6.9));
+      if (S.isInside === 'madridaz') { /* ?v=53 suite : déjà arrivé, aucun trait à l'intérieur */ }
+      else if (S.isInside === 'maison') maisonLeg(HX(0), HZ(-6.9));
       else if (S.isInside === 'studio') studioLeg(SX(13.0), SZ(0), 2);
       else doorLeg(madridazE);                                           // en ville : rues -> parvis MadRidaz
     } else {
-      if (S.isInside === 'studio') {
-        studioLeg(cellX(2.55), cellZ(-0.55), 3);   // ?v=27 : approche du bureau dans la cellule ; depuis le hall, le trait mène à la porte STUDIO puis se reconstruit après le fondu
-      }
-      else if (S.isInside === 'maison') maisonLeg(HX(0), HZ(6.9));       // sortir de la maison d'abord
-      else if (S.isInside === 'madridaz') madridazLeg(mX(0), mZ(8.6));   // ?v=36 : sortir du showroom d'abord
+      if (S.isInside === 'studio') { /* ?v=53 suite : déjà arrivé devant/dans la tour, le trait ne suit pas à l'intérieur */ }
+      else if (S.isInside === 'maison') maisonLeg(HX(0), HZ(-6.9));       // sortir de la maison d'abord
+      else if (S.isInside === 'madridaz') madridazLeg(mX(0, 8.6), mZ(0, 8.6));   // ?v=36 : sortir du showroom d'abord
       else doorLeg(studioE);                                             // en ville : rues -> entrée de la tour
     }
     guidePath = pts; guideRoute = pts.slice();
@@ -11020,24 +11244,24 @@ function buildGuidePathCompute() {
   if (step === 0) {
     if (S.isInside === 'maison') { maisonLeg(HX(-10.0), HZ(0.5)); }   // chantier 7c : cible = le point d'approche DEVANT le canapé (-10,0 ; 0,5 — maison agrandie), pas le centre du canapé qui est dans le meuble
     else if (S.isInside === 'studio') { studioLeg(SX(13.0), SZ(0), 2); }  // vers la sortie de la coque studio
-    else if (S.isInside === 'madridaz') { madridazLeg(mX(0), mZ(8.6)); }   // ?v=36
+    else if (S.isInside === 'madridaz') { madridazLeg(mX(0, 8.6), mZ(0, 8.6)); }   // ?v=36
     else { doorLeg(maisonE); }
   } else if (step === 1) {
-    if (S.isInside === 'maison') { maisonLeg(HX(0), HZ(6.9)); }   // vers la porte d'entrée de la nouvelle maison (sortie)
+    if (S.isInside === 'maison') { maisonLeg(HX(0), HZ(-6.9)); }   // vers la porte d'entrée de la nouvelle maison (sortie)
     else if (S.isInside === 'studio') { studioLeg(SX(STUDIO_CELL_EXIT.x), SZ(STUDIO_CELL_EXIT.z), 2); }
-    else if (S.isInside === 'madridaz') { madridazLeg(mX(0), mZ(8.6)); }   // ?v=36
+    else if (S.isInside === 'madridaz') { madridazLeg(mX(0, 8.6), mZ(0, 8.6)); }   // ?v=36
     else { doorLeg(studioE); }
   } else if (step === 2) {
     if (S.isInside === 'studio') { studioLeg(SX(STUDIO_CELL_EXIT.x), SZ(STUDIO_CELL_EXIT.z), 2); }   // ?v=27 : devant la porte STUDIO, à droite du bar
-    else if (S.isInside === 'maison') { maisonLeg(HX(0), HZ(6.9)); }
-    else if (S.isInside === 'madridaz') { madridazLeg(mX(0), mZ(8.6)); }   // ?v=36
+    else if (S.isInside === 'maison') { maisonLeg(HX(0), HZ(-6.9)); }
+    else if (S.isInside === 'madridaz') { madridazLeg(mX(0, 8.6), mZ(0, 8.6)); }   // ?v=36
     else { doorLeg(studioE); }
   } else if (step === 3) {
     if (S.isInside === 'studio') {
       studioLeg(cellX(2.55), cellZ(-0.55), 3);   // ?v=27 : approche du bureau de la cellule
     }
-    else if (S.isInside === 'maison') { maisonLeg(HX(0), HZ(6.9)); }
-    else if (S.isInside === 'madridaz') { madridazLeg(mX(0), mZ(8.6)); }   // ?v=36
+    else if (S.isInside === 'maison') { maisonLeg(HX(0), HZ(-6.9)); }
+    else if (S.isInside === 'madridaz') { madridazLeg(mX(0, 8.6), mZ(0, 8.6)); }   // ?v=36
     else { doorLeg(studioE); }
   }
   guidePath = pts; guideRoute = pts.slice();
@@ -11249,9 +11473,15 @@ function updateGuide(dt) {
        rez-de-chaussée (?v=24 : fin de l'enchaînement hall -> porte du
        studio, l'ascenseur n'est plus sur le trajet). */
     var nP = player.position, nDone = false;
-    if (S.navTarget === 'maison') nDone = S.isInside === 'maison' || (!S.isInside && Math.hypot(nP.x - HOUSE_POS.x, nP.z - (HOUSE_POS.z + 5.4)) < 1.6);   // chantier 7c : arrivée mesurée à l'EntryAnchor (le point d'approche où le trait se termine), plus au centre de la porte derrière le mur
-    else if (S.navTarget === 'madridaz') nDone = S.isInside === 'madridaz' || (!S.isInside && Math.hypot(nP.x - MADRIDAZ_ANCHOR.x, nP.z - MADRIDAZ_ANCHOR.z) < 2.2);   // ?v=52 : parvis du nouveau local
-    else nDone = S.inStudioCell && Math.hypot(nP.x - cellX(4.38), nP.z - cellZ(-0.55)) < 2.4;   // ?v=27 : bureau de la cellule
+    /* ?v=53 suite (demande de Naya) : dès l'arrivée DEVANT l'endroit
+       demandé, le trait disparaît — il ne suit jamais à l'intérieur.
+       Arrivée mesurée à l'EntryAnchor de chaque lieu (rayon voiture
+       plus large : on s'arrête devant, on descend). */
+    var nAnchor = S.navTarget === 'maison' ? HOUSE_ANCHOR
+      : S.navTarget === 'madridaz' ? MADRIDAZ_ANCHOR : { x: 54.25, z: 60 };
+    var nRadius = S.mode === 'car' ? 6.0 : 2.2;
+    nDone = S.isInside === S.navTarget ||
+      (!S.isInside && Math.hypot(nP.x - nAnchor.x, nP.z - nAnchor.z) < nRadius);
     if (nDone) {
       var nWas = S.navTarget;
       stopNavGuide();
@@ -11368,7 +11598,7 @@ function refreshNavBtns() {
    réelles ?v=48 quand la ville est chargée.
    ===================================================================== */
 var MAP_PLACES = [
-  { id: 'maison',   label: 'Maison',            x: HOUSE_POS.x, z: HOUSE_POS.z + 5.4, color: '#f4c542' },
+  { id: 'maison',   label: 'Maison',            x: HOUSE_ANCHOR.x, z: HOUSE_ANCHOR.z, color: '#f4c542' },
   { id: 'studio',   label: 'Studio Shade Radio', x: 54.25,      z: 60,                color: '#22d3ee' },
   { id: 'madridaz', label: 'Local MadRidaz',     x: MADRIDAZ_ANCHOR.x, z: MADRIDAZ_ANCHOR.z, color: '#ff5a5a' },   // ?v=52 : nord-est industriel
   { id: 'cafe',     label: 'Café — à venir',       x: 20,   z: -85,  color: '#9aa7c7', future: true },
@@ -11383,7 +11613,7 @@ function mapProject(x, z, w, h) {
   };
 }
 function playerMapPos() {
-  if (S.isInside === 'maison') return { x: HOUSE_POS.x, z: HOUSE_POS.z + 5.4 };
+  if (S.isInside === 'maison') return { x: HOUSE_ANCHOR.x, z: HOUSE_ANCHOR.z };
   if (S.isInside === 'studio' || S.inStudioCell) return { x: 54.25, z: 60 };
   if (S.isInside === 'madridaz') return { x: MADRIDAZ_ANCHOR.x, z: MADRIDAZ_ANCHOR.z };
   if (player) return { x: player.position.x, z: player.position.z };
@@ -11478,6 +11708,7 @@ function mapCanvasClick(e) {
 function startNavGuide(target) {
   if (!S.started || !player) return;
   if (S.navTarget === target) { stopNavGuide(); toast('Guidage arrêté.'); return; }   // second clic sur le même bouton : on arrête
+  if (S.isInside === target) { toast('Tu es déjà sur place.'); return; }   // ?v=53 suite : pas de trait à l'intérieur du lieu demandé
   var clickT0 = performance.now();   // ?v=22 : mesure RÉELLE clic -> ligne prête (le rendu suit dans la même frame)
   S.navTarget = target;
   refreshNavBtns();
@@ -11554,6 +11785,7 @@ function updateGauges(dt) {
   g.soif = clamp(g.soif - dt * 0.22, 0, 100);       // ~7,5 min
   var drain = 0.13;
   if (S.lying) g.energie = clamp(g.energie + dt * 7, 0, 100);  // le lit restaure l'énergie
+  else if (S.bathing) g.energie = clamp(g.energie + dt * 3, 0, 100);  // ?v=53 suite : le bain détend (+énergie, plus lent que le sommeil)
   else g.energie = clamp(g.energie - dt * drain, 0, 100);
   refreshGauges();
 }
@@ -11989,9 +12221,9 @@ function initScene() {
   /* ?v=41 : éclairage du showroom MadRidaz renforcé en blanc froid
      sous la grille LED hexagonale (mêmes 3 lumières, pas de coût
      supplémentaire : intensités relevées, portée élargie). */
-  shellLight(mX(-7.5), MADRIDAZ_FLOOR + 4.0, mZ(0), 1.55, 27, 1.6, 0xf2f6ff);
-  shellLight(mX(7.5), MADRIDAZ_FLOOR + 4.0, mZ(0), 1.55, 27, 1.6, 0xf2f6ff);
-  shellLight(mX(0), MADRIDAZ_FLOOR + 4.0, mZ(-5.5), 1.0, 21, 1.6, 0xf2f6ff);
+  shellLight(mX(-7.5, 0), MADRIDAZ_FLOOR + 4.0, mZ(-7.5, 0), 1.55, 27, 1.6, 0xf2f6ff);
+  shellLight(mX(7.5, 0), MADRIDAZ_FLOOR + 4.0, mZ(7.5, 0), 1.55, 27, 1.6, 0xf2f6ff);
+  shellLight(mX(0, -5.5), MADRIDAZ_FLOOR + 4.0, mZ(0, -5.5), 1.0, 21, 1.6, 0xf2f6ff);
 
   window.addEventListener('resize', function () {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -12121,7 +12353,7 @@ function startGame() {
       maison: { x: HX(0), y: HOUSE_FLOOR_RDC, z: HZ(6.6), h: Math.PI, inside: 'maison' },
       hall:   { x: SX(11.6), y: STUDIO_FLOOR_RDC, z: SZ(0), h: -Math.PI / 2, inside: 'studio' },   // ?v=27 : arrivée face au bar d'accueil
       studio: { x: cellX(STUDIO_CELL_SPAWN.x), y: STUDIO_FLOOR_RDC, z: cellZ(STUDIO_CELL_SPAWN.z), h: STUDIO_CELL_SPAWN.h, inside: 'studio', cell: true },   // ?v=27 : cellule quinconce 50 m²
-      madridaz: { x: mX(0), y: MADRIDAZ_FLOOR, z: mZ(7.2), h: Math.PI, inside: 'madridaz' }   // ?v=36 : showroom, face aux lowriders
+      madridaz: { x: mX(0, 7.2), y: MADRIDAZ_FLOOR, z: mZ(0, 7.2), h: Math.PI / 2, inside: 'madridaz' }   // ?v=53 : showroom pivoté, face aux lowriders
     }[gotoName];
     if (GP) {
       player.position.set(GP.x, GP.y, GP.z);
