@@ -168,6 +168,21 @@
         background:var(--panel);border:1px solid var(--panel-line);border-radius:999px;padding:.45rem 1.1rem;
         font-weight:800;font-size:.88rem;opacity:0;transition:opacity .25s;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;}
       #toast.show{opacity:1;}
+      /* ?v=43 — bulle de discussion de Versil + bouton Passer */
+      #versil-bubble{position:absolute;transform:translate(-50%,-100%);max-width:min(24rem,86vw);
+        background:#fffdf6;color:#14213d;border:2px solid var(--gold);border-radius:16px;
+        padding:.65rem .95rem;font-weight:700;font-size:clamp(.92rem,2.6vw,1.05rem);line-height:1.35;
+        box-shadow:0 10px 28px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .3s;z-index:40;}
+      #versil-bubble.show{opacity:1;}
+      #versil-bubble .who{display:block;font-family:'Archivo Black','Archivo',sans-serif;
+        color:var(--gold-dark);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;margin-bottom:.2rem;}
+      #versil-bubble::after{content:'';position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);
+        border:6px solid transparent;border-top:8px solid #fffdf6;}
+      #versil-skip{position:absolute;right:1rem;bottom:calc(6.2rem + var(--bottom-pad));z-index:41;
+        min-height:2.6rem;padding:.5rem 1.1rem;border-radius:999px;font-weight:800;
+        background:var(--panel);color:var(--ink);border:1px solid var(--panel-line);
+        opacity:0;pointer-events:none;transition:opacity .3s;}
+      #versil-skip.show{opacity:1;pointer-events:auto;}
       .floater{position:absolute;font-family:'Archivo Black','Archivo',sans-serif;color:var(--gold2);font-size:1.25rem;
         text-shadow:0 2px 8px rgba(0,0,0,.6);animation:floatUp 1.6s ease-out forwards;pointer-events:none;white-space:nowrap;}
       @keyframes floatUp{0%{opacity:0;transform:translateY(8px);}15%{opacity:1;}100%{opacity:0;transform:translateY(-56px);}}
@@ -247,6 +262,8 @@
         <div id="joystick"><div id="joy-knob"></div></div>
         <button class="btn btn-gold hidden" id="btn-action"><span id="action-label">Action</span><small id="action-sub"></small></button>
         <div id="toast"></div>
+        <div id="versil-bubble"><span class="who">Versil</span><span id="versil-bubble-text"></span></div>
+        <button id="versil-skip">Passer ▸</button>
         <div id="floaters"></div>
       </div>
 
@@ -255,7 +272,7 @@
            fond bleu nuit. L'écran titre n'apparaît qu'après la fin de la
            vidéo ou son passage manuel (bouton, clic, Échap/Entrée). -->
       <div id="screen-intro">
-        <video id="intro-video" src="intro.mp4?v=42" autoplay muted playsinline preload="auto"></video>
+        <video id="intro-video" src="intro.mp4?v=43" autoplay muted playsinline preload="auto"></video>
         <button class="intro-btn" id="btn-intro-sound">🔊 Son</button>
         <button class="intro-btn" id="btn-intro-skip">Passer l'intro ▸</button>
       </div>
@@ -736,7 +753,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '42';
+var ASSET_VERSION = '43';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -5449,9 +5466,11 @@ function buildPlayer(gltf) {
     player.add(inner);
     mixer = new THREE.AnimationMixer(inner);
     clipActions = {};
+    playerRawClips = gltf.animations;   // ?v=43 : greffe du clip walk sur Versil
     gltf.animations.forEach(function (clip) {
       clipActions[clip.name] = mixer.clipAction(clip);
     });
+    ensureVersilWalkClip();
   } else {
     // Remplaçant si le GLB du personnage échoue : capsule bleu nuit et or.
     var cap = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 1.1, 6, 14),
@@ -5714,13 +5733,323 @@ function buildVersil(gltf) {
   versil.rotation.y = 0;
   scene.add(versil);
   versilMixer = new THREE.AnimationMixer(inner);
-  var idleClip = null;
-  gltf.animations.forEach(function (clip) { if (clip.name === 'idle') idleClip = clip; });
-  if (idleClip) {
-    var act = versilMixer.clipAction(idleClip);
-    act.setLoop(THREE.LoopRepeat, Infinity);
-    act.play();
+  versilClips = {}; versilCurrentClip = null;   // ?v=43 : scène d'accueil
+  gltf.animations.forEach(function (clip) { versilClips[clip.name] = versilMixer.clipAction(clip); });
+  ensureVersilWalkClip();
+  versilPlayClip('idle');
+}
+
+/* =====================================================================
+   PASSE ?v=43 — SCÈNE D'ACCUEIL DE VERSIL (Local MadRidaz)
+   Demande de Naya : à l'entrée du showroom, Versil quitte son bureau,
+   s'approche du joueur, le salue et une bulle de discussion affiche
+   son texte exact, puis il retourne à son bureau et le jeu reprend.
+   Déclenchée à CHAQUE entrée pendant la construction (test facile) ;
+   le passage en « première entrée seulement » viendra si Naya le
+   demande. Bouton « Passer ▸ » + touche Échap : les contrôles
+   reviennent aussitôt, Versil rentre à son bureau tout seul.
+   Aucun blocage possible : délais max par phase + filet global,
+   toute erreur termine la scène et rend les contrôles.
+   Marche : le GLB de Versil n'a pas de clip de marche droite (seul
+   « walk_circle ») — on greffe le clip « walk » du personnage de
+   Naya, même squelette Mixamo (noms d'os identiques), même échelle
+   (1,0 unité), foulée synchronisée à 1,59 m/s comme le joueur.
+   Trajet : BFS sur la grille de collision du showroom (IGRIDS[4],
+   mobilier dilaté) + raccourcis en ligne de vue — jamais à travers
+   une voiture ou un meuble. Caméra : cadrage scripté via
+   S.actionCamYaw (mécanisme existant), paramètres validés intacts,
+   retour fluide à la caméra libre en fin de scène.
+   ===================================================================== */
+var VERSIL_HOME = { lx: 9.3, lz: -0.95, h: 0 };       // derrière son bureau, face entrée
+var VERSIL_GREET_TEXT = 'Hey salut fripouilles ! Ici tu peux acheter les meilleurs LowRider du coin , alors n\'hésite pas !';
+var VERSIL_WALK_SPEED = 1.9;                          // m/s (clip recalé : 1,9 / 1,59)
+var VERSIL_TALK_DIST = 1.7;                           // distance de conversation (m)
+var versilClips = {};                                 // actions du mixer de Versil
+var versilCurrentClip = null;
+var playerRawClips = null;                            // clips bruts du GLB joueur (greffe marche)
+var versilScene = null;                               // état de la scène (null = inactive)
+
+function versilPlayClip(name, loop) {
+  if (!versilMixer || !versilClips[name]) return;
+  var next = versilClips[name];
+  if (versilCurrentClip === name && next.isRunning()) return;
+  var prev = versilCurrentClip ? versilClips[versilCurrentClip] : null;
+  next.reset();
+  next.setLoop(loop === false ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
+  next.clampWhenFinished = (loop === false);
+  next.enabled = true;
+  next.fadeIn(0.25);
+  next.play();
+  if (prev && prev !== next) prev.fadeOut(0.25);
+  versilCurrentClip = name;
+}
+/* Greffe du clip « walk » du joueur sur le squelette de Versil :
+   mêmes noms d'os Mixamo, les pistes se lient par nom. Appelée à la
+   construction du joueur ET de Versil (ordre de chargement libre). */
+function ensureVersilWalkClip() {
+  if (!versilMixer || versilClips.walk || !playerRawClips) return;
+  for (var i = 0; i < playerRawClips.length; i++) {
+    if (playerRawClips[i].name === 'walk') {
+      var clip = playerRawClips[i].clone();
+      clip.name = 'walk';
+      var act = versilMixer.clipAction(clip);
+      act.timeScale = VERSIL_WALK_SPEED / 1.59;   // foulée synchronisée, pas de patinage
+      versilClips.walk = act;
+      return;
+    }
   }
+}
+/* BFS sur la grille du showroom (fonction pure, testée en harnais) :
+   g = {ox, oz, cell, nx, nz}, data = bits (1 = bloqué), coordonnées
+   MONDE. Renvoie une liste de points monde lissée en ligne de vue,
+   ou null si aucun trajet. Le départ et l'arrivée sont ramenés à la
+   cellule libre la plus proche (le poste de Versil chevauche
+   l'emprise de son fauteuil dans la grille dilatée). */
+function versilGridFree(g, data, cx, cz) {
+  if (cx < 0 || cz < 0 || cx >= g.nx || cz >= g.nz) return false;
+  var k = cz * g.nx + cx;
+  return ((data[k >> 3] >> (7 - (k & 7))) & 1) === 0;
+}
+function versilNearestFreeCell(g, data, wx, wz) {
+  var cx = Math.floor((wx - g.ox) / g.cell), cz = Math.floor((wz - g.oz) / g.cell);
+  if (versilGridFree(g, data, cx, cz)) return { cx: cx, cz: cz };
+  for (var r = 1; r <= 24; r++) {
+    var best = null, bestD = 1e9;
+    for (var dz = -r; dz <= r; dz++) for (var dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+      if (!versilGridFree(g, data, cx + dx, cz + dz)) continue;
+      var d = dx * dx + dz * dz;
+      if (d < bestD) { bestD = d; best = { cx: cx + dx, cz: cz + dz }; }
+    }
+    if (best) return best;
+  }
+  return null;
+}
+function versilLineFree(g, data, x0, z0, x1, z1) {
+  var dist = Math.hypot(x1 - x0, z1 - z0), steps = Math.max(1, Math.ceil(dist / 0.08));
+  for (var i = 0; i <= steps; i++) {
+    var x = x0 + (x1 - x0) * i / steps, z = z0 + (z1 - z0) * i / steps;
+    var cx = Math.floor((x - g.ox) / g.cell), cz = Math.floor((z - g.oz) / g.cell);
+    if (!versilGridFree(g, data, cx, cz)) return false;
+  }
+  return true;
+}
+function versilScenePath(g, data, sx, sz, tx, tz) {
+  if (!g || !data) return null;
+  var start = versilNearestFreeCell(g, data, sx, sz);
+  var goal = versilNearestFreeCell(g, data, tx, tz);
+  if (!start || !goal) return null;
+  var nx = g.nx, nz = g.nz;
+  var prev = new Int32Array(nx * nz).fill(-2);
+  var queue = [start.cz * nx + start.cx];
+  prev[start.cz * nx + start.cx] = -1;
+  var goalK = goal.cz * nx + goal.cx, found = false;
+  for (var qi = 0; qi < queue.length; qi++) {
+    var k = queue[qi];
+    if (k === goalK) { found = true; break; }
+    var cx = k % nx, cz = (k - cx) / nx;
+    var dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+    for (var d = 0; d < 8; d++) {
+      var ax = cx + dirs[d][0], az = cz + dirs[d][1];
+      if (!versilGridFree(g, data, ax, az)) continue;
+      if (d >= 4 && (!versilGridFree(g, data, cx + dirs[d][0], cz) ||
+                     !versilGridFree(g, data, cx, cz + dirs[d][1]))) continue; // pas de coin coupé
+      var ak = az * nx + ax;
+      if (prev[ak] !== -2) continue;
+      prev[ak] = k; queue.push(ak);
+    }
+  }
+  if (!found && prev[goalK] === -2) return null;
+  var cells = [], cur = goalK;
+  while (cur !== -1) { cells.push(cur); cur = prev[cur]; }
+  cells.reverse();
+  var pts = cells.map(function (k) {
+    var cx = k % nx, cz = (k - cx) / nx;
+    return { x: g.ox + (cx + 0.5) * g.cell, z: g.oz + (cz + 0.5) * g.cell };
+  });
+  /* Extrémités : point exact seulement si sa cellule est libre,
+     sinon centre de la cellule libre la plus proche (le poste de
+     Versil chevauche l'emprise de son fauteuil dans la grille). */
+  var sCell = { cx: Math.floor((sx - g.ox) / g.cell), cz: Math.floor((sz - g.oz) / g.cell) };
+  if (versilGridFree(g, data, sCell.cx, sCell.cz)) pts[0] = { x: sx, z: sz };
+  var tCell = { cx: Math.floor((tx - g.ox) / g.cell), cz: Math.floor((tz - g.oz) / g.cell) };
+  if (versilGridFree(g, data, tCell.cx, tCell.cz)) pts.push({ x: tx, z: tz });
+  /* Lissage : raccourcis en ligne de vue vérifiée sur la grille. */
+  var smooth = [pts[0]], i = 0;
+  while (i < pts.length - 1) {
+    var j = pts.length - 1;
+    while (j > i + 1 && !versilLineFree(g, data, pts[i].x, pts[i].z, pts[j].x, pts[j].z)) j--;
+    smooth.push(pts[j]); i = j;
+  }
+  return smooth;
+}
+function versilPathLength(pts) {
+  var L = 0;
+  for (var i = 1; i < pts.length; i++) L += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+  return L;
+}
+/* Bulle de discussion + bouton Passer (DOM, projetés chaque frame). */
+function versilBubbleShow(on) {
+  var b = $('versil-bubble'), sk = $('versil-skip');
+  if (b) b.classList.toggle('show', !!on);
+  if (sk) sk.classList.toggle('show', !!on);
+}
+function versilBubblePlace() {
+  var b = $('versil-bubble');
+  if (!b || !versil || !camera) return;
+  var v = new THREE.Vector3(versil.position.x, versil.position.y + 2.45, versil.position.z);
+  v.project(camera);
+  if (v.z > 1) { b.style.opacity = '0'; return; }
+  b.style.opacity = '';
+  b.style.left = ((v.x * 0.5 + 0.5) * window.innerWidth) + 'px';
+  b.style.top = ((-v.y * 0.5 + 0.5) * window.innerHeight) + 'px';
+}
+function versilSceneEnd(unlock) {
+  versilBubbleShow(false);
+  if (S.actionCamYaw !== null && versilScene && versilScene.camForced) S.actionCamYaw = null;
+  if (unlock) S.inputLocked = false;
+  versilScene = null;
+  versilPlayClip('idle');
+}
+/* Passage de la scène (bouton / Échap) : contrôles rendus tout de
+   suite, Versil rentre à son bureau en arrière-plan. */
+function skipVersilScene() {
+  if (!versilScene || versilScene.phase === 'return-free') return;
+  versilBubbleShow(false);
+  if (S.actionCamYaw !== null && versilScene.camForced) S.actionCamYaw = null;
+  S.inputLocked = false;
+  var home = { x: mX(VERSIL_HOME.lx), z: mZ(VERSIL_HOME.lz) };
+  var path = versilScenePath(IGRIDS[4], igridData[4], versil.position.x, versil.position.z, home.x, home.z);
+  if (!path) { versil.position.set(home.x, MADRIDAZ_FLOOR, home.z); versil.rotation.y = VERSIL_HOME.h; versilScene = null; versilPlayClip('idle'); return; }
+  path.push({ x: home.x, z: home.z });   // segment final exact jusqu'au poste
+  versilScene.phase = 'return-free';
+  versilScene.path = path; versilScene.seg = 1; versilScene.t = 0;
+  versilPlayClip('walk');
+}
+function startVersilScene() {
+  if (versilScene || !versil || !versilMixer || !player) return;
+  if (S.isInside !== 'madridaz' || S.mode !== 'foot') return;
+  try {
+    /* Point d'arrêt : à distance de conversation du joueur, du côté
+       de Versil. Si le joueur est mal placé (contre un mur/voiture),
+       la cellule libre la plus proche prend le relais. */
+    var px = player.position.x, pz = player.position.z;
+    var hx = mX(VERSIL_HOME.lx), hz = mZ(VERSIL_HOME.lz);
+    var dx = hx - px, dz = hz - pz, dl = Math.hypot(dx, dz) || 1;
+    var stopX = px + dx / dl * VERSIL_TALK_DIST, stopZ = pz + dz / dl * VERSIL_TALK_DIST;
+    var path = versilScenePath(IGRIDS[4], igridData[4], versil.position.x, versil.position.z, stopX, stopZ);
+    if (!path) return;   // aucun trajet sûr : pas de scène, jeu normal
+    cancelWalk();
+    S.inputLocked = true;
+    playClip('idle');
+    versilScene = {
+      phase: 'approach', t: 0, total: 0, path: path, seg: 1,
+      stopX: stopX, stopZ: stopZ, bubbleOn: false, camForced: true,
+      approachMax: versilPathLength(path) / VERSIL_WALK_SPEED + 6
+    };
+    /* Cadrage : caméra derrière le joueur, face à Versil qui arrive.
+       Mécanisme scripté existant, paramètres caméra intacts. */
+    S.actionCamYaw = Math.atan2(dx, dz);
+    var bt = $('versil-bubble-text');
+    if (bt) bt.textContent = VERSIL_GREET_TEXT;
+    var sk = $('versil-skip');
+    if (sk) sk.classList.add('show');
+    versilPlayClip('walk');
+  } catch (e) {
+    if (window.console) console.error('[SRT] scène Versil non démarrée :', e);
+    S.inputLocked = false;
+    versilScene = null;
+  }
+}
+/* Avance Versil le long de son trajet ; renvoie true à l'arrivée. */
+function versilFollowPath(dt) {
+  var sc = versilScene;
+  var remain = VERSIL_WALK_SPEED * dt;
+  while (remain > 0 && sc.seg < sc.path.length) {
+    var target = sc.path[sc.seg];
+    var dx = target.x - versil.position.x, dz = target.z - versil.position.z;
+    var dist = Math.hypot(dx, dz);
+    if (dist < 0.05) { sc.seg++; continue; }
+    var step = Math.min(dist, remain);
+    versil.position.x += dx / dist * step;
+    versil.position.z += dz / dist * step;
+    var th = Math.atan2(dx, dz);
+    versil.rotation.y = angleLerp(versil.rotation.y, th, 1 - Math.exp(-10 * dt));
+    remain -= step;
+    if (step >= dist) sc.seg++;
+  }
+  return sc.seg >= sc.path.length;
+}
+function updateVersilScene(dt) {
+  if (!versilScene) return;
+  try {
+    var sc = versilScene;
+    sc.t += dt; sc.total += dt;
+    /* Filets anti-blocage : délai global + sortie du showroom. */
+    if (sc.total > 45 || (sc.phase !== 'return-free' && S.isInside !== 'madridaz')) {
+      var home0 = { x: mX(VERSIL_HOME.lx), z: mZ(VERSIL_HOME.lz) };
+      versil.position.set(home0.x, MADRIDAZ_FLOOR, home0.z);
+      versil.rotation.y = VERSIL_HOME.h;
+      versilSceneEnd(true);
+      return;
+    }
+    if (sc.phase === 'approach') {
+      var arrived = versilFollowPath(dt);
+      /* Le joueur pivote doucement face à Versil pendant l'approche. */
+      var fx = versil.position.x - player.position.x, fz = versil.position.z - player.position.z;
+      playerHeading = angleLerp(playerHeading, Math.atan2(fx, fz), 1 - Math.exp(-3 * dt));
+      S.actionCamYaw = playerHeading;
+      if (arrived || sc.t > sc.approachMax) {
+        sc.phase = 'greet'; sc.t = 0;
+        var gx = player.position.x - versil.position.x, gz = player.position.z - versil.position.z;
+        versil.rotation.y = Math.atan2(gx, gz);   // face au joueur
+        playerHeading = Math.atan2(-gx, -gz);
+        S.actionCamYaw = playerHeading;
+        versilPlayClip('greeting', false);
+      }
+    } else if (sc.phase === 'greet') {
+      if (!sc.bubbleOn && sc.t > 0.45) {
+        sc.bubbleOn = true;
+        versilBubbleShow(true);
+        var sk = $('versil-skip');
+        if (sk) sk.classList.add('show');
+      }
+      versilBubblePlace();
+      /* Salut (5,3 s) puis parole pendant la lecture de la bulle. */
+      if (sc.t > 5.3 && versilCurrentClip === 'greeting') versilPlayClip('talk');
+      if (sc.t > 9.0) {
+        versilBubbleShow(false);
+        var home = { x: mX(VERSIL_HOME.lx), z: mZ(VERSIL_HOME.lz) };
+        var back = versilScenePath(IGRIDS[4], igridData[4], versil.position.x, versil.position.z, home.x, home.z);
+        if (!back) {
+          versil.position.set(home.x, MADRIDAZ_FLOOR, home.z);
+          versil.rotation.y = VERSIL_HOME.h;
+          versilSceneEnd(true);
+          return;
+        }
+        back.push({ x: home.x, z: home.z });   // segment final exact jusqu'au poste
+        sc.phase = 'return'; sc.t = 0; sc.path = back; sc.seg = 1;
+        sc.returnMax = versilPathLength(back) / VERSIL_WALK_SPEED + 6;
+        versilPlayClip('walk');
+      }
+    } else if (sc.phase === 'return' || sc.phase === 'return-free') {
+      var homeArrived = versilFollowPath(dt);
+      var maxT = sc.phase === 'return' ? (sc.returnMax || 20) : 30;
+      if (homeArrived || sc.t > maxT) {
+        versil.position.set(mX(VERSIL_HOME.lx), MADRIDAZ_FLOOR, mZ(VERSIL_HOME.lz));
+        versil.rotation.y = VERSIL_HOME.h;
+        versilSceneEnd(sc.phase === 'return');
+      }
+    }
+  } catch (e) {
+    if (window.console) console.error('[SRT] scène Versil interrompue :', e);
+    versilSceneEnd(true);   // jamais de contrôles perdus
+  }
+}
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('keydown', function (e) {
+    if (e.code === 'Escape' && versilScene) skipVersilScene();
+  });
 }
 
 /* ---------- Entrées : clavier (ZQSD/WASD/flèches) + joystick ---------- */
@@ -7432,7 +7761,10 @@ function enterBuilding(entry) {
     snapInteriorCamera(); // SNAP d'arrivée : placement explicite ≥ 2,6 m dans la coque (voir passe n°2)
     if (entry.id === 'studio') frameHallArrival(); // PASSE POST-?v=15 : arrivée hall recadrée sur l'axe du logo (le snap générique partait en diagonale)
     S.doorCooldownUntil = Date.now() + 1000;
-  }).then(function () { buildGuidePath(); saveGame(); });
+  }).then(function () {
+    buildGuidePath(); saveGame();
+    if (entry.id === 'madridaz') startVersilScene();   // ?v=43 : accueil de Versil à chaque entrée (construction)
+  });
 }
 function exitBuilding(entry) {
   cancelWalk();
@@ -8780,6 +9112,7 @@ function animate() {
     updateActionUI();
     safeStep('guide-prewarm', function () { maybePrewarmGuide(); });   // ?v=22 : précalcul Maison/Studio à l'entrée de zone (caches chauds avant le premier clic)
     safeStep('guide', function () { updateGuide(dt); });
+    safeStep('versil-scene', function () { updateVersilScene(dt); });   // ?v=43 : accueil de Versil
     safeStep('gauges', function () { updateGauges(dt); });
     safeStep('vegetation', function () { updateVegetationLOD(dt); });   // ?v=36 : LOD0 < 60 m, throttlé
     saveTimer += dt;
@@ -9117,6 +9450,8 @@ function initUI() {
   });
   $('btn-start').addEventListener('click', function () { if (loadFinished) startGame(); });
   $('btn-action').addEventListener('click', triggerCurrentAction);
+  var vSkip = $('versil-skip');   // ?v=43 : passer la scène d'accueil de Versil
+  if (vSkip) vSkip.addEventListener('click', function (e) { e.stopPropagation(); skipVersilScene(); });
   $('btn-guide-yes').addEventListener('click', function () {
     S.guideAsked = true; S.guideOn = true;
     if (S.guideStep > 3) S.guideStep = 0;
