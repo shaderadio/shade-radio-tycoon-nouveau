@@ -84,18 +84,142 @@
       #btn-start{margin-top:.9rem;width:100%;}
       #btn-start:disabled{opacity:.45;cursor:wait;transform:none;}
 
-      /* ---------- HUD ---------- */
+      /* =====================================================================
+   ?v=48 — CARTE REPÈRE DE LA VILLE (demande de Naya : retrouver les
+   lieux, clic = trait cyan). Lieux existants guidables : maison,
+   studio/tour, Local MadRidaz. Café / restaurant / hôpital :
+   emplacements FUTURS marqués « à venir », aucun bâtiment inventé,
+   aucun guidage vers eux. Routes dessinées depuis les chaussées
+   réelles ?v=48 quand la ville est chargée.
+   ===================================================================== */
+var MAP_PLACES = [
+  { id: 'maison',   label: 'Maison',            x: HOUSE_POS.x, z: HOUSE_POS.z + 5.4, color: '#f4c542' },
+  { id: 'studio',   label: 'Studio Shade Radio', x: 54.25,      z: 60,                color: '#22d3ee' },
+  { id: 'madridaz', label: 'Local MadRidaz',     x: 94.5,       z: -72,               color: '#ff5a5a' },
+  { id: 'cafe',     label: 'Café — à venir',       x: 20,   z: -85,  color: '#9aa7c7', future: true },
+  { id: 'restaurant', label: 'Restaurant — à venir', x: -20, z: -123, color: '#9aa7c7', future: true },
+  { id: 'hopital',  label: 'Hôpital — à venir',    x: 150,  z: 20,   color: '#9aa7c7', future: true }
+];
+var MAP_BOUNDS = { x0: -240, x1: 240, z0: -300, z1: 300 };
+function mapProject(x, z, w, h) {
+  return {
+    x: (x - MAP_BOUNDS.x0) / (MAP_BOUNDS.x1 - MAP_BOUNDS.x0) * w,
+    y: (z - MAP_BOUNDS.z0) / (MAP_BOUNDS.z1 - MAP_BOUNDS.z0) * h
+  };
+}
+function playerMapPos() {
+  if (S.isInside === 'maison') return { x: HOUSE_POS.x, z: HOUSE_POS.z + 5.4 };
+  if (S.isInside === 'studio' || S.inStudioCell) return { x: 54.25, z: 60 };
+  if (S.isInside === 'madridaz') return { x: 94.5, z: -72 };
+  if (player) return { x: player.position.x, z: player.position.z };
+  return { x: PLAYER_START.x, z: PLAYER_START.z };
+}
+function drawCityMap() {
+  var cv = $('map-canvas');
+  if (!cv || !cv.getContext) return;
+  var ctx = cv.getContext('2d'), w = cv.width, h = cv.height;
+  ctx.fillStyle = '#0e1a3d'; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#12234f';
+  for (var gx = 0; gx < w; gx += 45) ctx.fillRect(gx, 0, 1, h);
+  for (var gz = 0; gz < h; gz += 45) ctx.fillRect(0, gz, w, 1);
+  /* Chaussées réelles */
+  ctx.fillStyle = 'rgba(148,178,255,0.55)';
+  if (roadPiecesV48 && roadPiecesV48.length) {
+    roadPiecesV48.forEach(function (pc) {
+      var a = mapProject(pc.x0, pc.z0, w, h), b = mapProject(pc.x1, pc.z1, w, h);
+      ctx.fillRect(a.x, a.y, Math.max(1.5, b.x - a.x), Math.max(1.5, b.y - a.y));
+    });
+  } else {
+    var b1 = mapProject(80.32, -300, w, h), b2 = mapProject(89.77, 300, w, h);
+    ctx.fillRect(b1.x, 0, b2.x - b1.x, h);
+    var a1 = mapProject(-240, -108.66, w, h), a2 = mapProject(240, -99.21, w, h);
+    ctx.fillRect(0, a1.y, w, a2.y - a1.y);
+  }
+  ctx.font = '700 17px Archivo, Arial, sans-serif';
+  ctx.textBaseline = 'middle';
+  MAP_PLACES.forEach(function (pl) {
+    var p = mapProject(pl.x, pl.z, w, h);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, pl.future ? 8 : 11, 0, Math.PI * 2);
+    ctx.fillStyle = pl.color; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+    ctx.fillStyle = pl.future ? '#aeb9d8' : '#ffffff';
+    var tx = Math.min(w - 8, p.x + 16);
+    ctx.textAlign = tx > w - 190 ? 'right' : 'left';
+    if (ctx.textAlign === 'right') tx = p.x - 16;
+    ctx.fillText(pl.label, tx, p.y);
+  });
+  var pp = playerMapPos(), pm = mapProject(pp.x, pp.z, w, h);
+  ctx.beginPath(); ctx.arc(pm.x, pm.y, 9, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff'; ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = '#22d3ee'; ctx.stroke();
+  ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left';
+  ctx.fillText('Toi', pm.x + 14, pm.y - 14);
+  ctx.fillStyle = '#aeb9d8'; ctx.font = '700 14px Archivo, Arial, sans-serif';
+  ctx.fillText('Nord ↑', 12, 18);
+}
+var mapButtonsBuilt = false;
+function buildMapPlaceButtons() {
+  if (mapButtonsBuilt) return;
+  mapButtonsBuilt = true;
+  var box = $('map-places');
+  if (!box) return;
+  MAP_PLACES.forEach(function (pl) {
+    var b = document.createElement('button');
+    b.className = 'map-place' + (pl.future ? ' future' : '');
+    b.textContent = pl.label;
+    b.addEventListener('click', function () {
+      if (pl.future) { toast(pl.label.replace(' — à venir', '') + ' : pas encore construit, ça arrive plus tard.'); return; }
+      closeCityMap();
+      startNavGuide(pl.id);
+    });
+    box.appendChild(b);
+  });
+}
+function openCityMap() {
+  buildMapPlaceButtons();
+  $('modal-menu').classList.add('hidden');
+  $('modal-map').classList.remove('hidden');
+  drawCityMap();
+}
+function closeCityMap() { $('modal-map').classList.add('hidden'); }
+function mapCanvasClick(e) {
+  var cv = $('map-canvas');
+  var r = cv.getBoundingClientRect();
+  var mx = (e.clientX - r.left) / r.width * cv.width;
+  var my = (e.clientY - r.top) / r.height * cv.height;
+  var best = null, bestD = 42;
+  MAP_PLACES.forEach(function (pl) {
+    var p = mapProject(pl.x, pl.z, cv.width, cv.height);
+    var d = Math.hypot(mx - p.x, my - p.y);
+    if (d < bestD) { bestD = d; best = pl; }
+  });
+  if (!best) return;
+  if (best.future) { toast(best.label.replace(' — à venir', '') + ' : pas encore construit, ça arrive plus tard.'); return; }
+  closeCityMap();
+  startNavGuide(best.id);
+}
+
+/* ---------- HUD ---------- */
       #hud{position:absolute;inset:0;pointer-events:none;z-index:20;}
       #hud .pe{pointer-events:auto;}
       .hud-topleft{position:absolute;top:calc(.55rem + env(safe-area-inset-top,0px));left:.6rem;display:flex;flex-direction:column;gap:.32rem;}
       /* Boutons repères Maison / Studio (passe corrective : remplacent les
          marqueurs flottants supprimés) — discrets, dans le style du jeu,
          présents uniquement dans le HUD donc uniquement en jeu. */
-      #nav-btns{display:flex;gap:.35rem;margin-top:.18rem;}
+      #nav-btns{display:flex;gap:.35rem;margin-top:.18rem;flex-wrap:wrap;max-width:min(92vw,34rem);}
       .nav-btn{pointer-events:auto;background:var(--panel);border:1.5px solid rgba(103,232,249,.5);color:var(--ink);
         border-radius:999px;padding:.36rem .85rem;font-weight:800;font-size:.78rem;letter-spacing:.02em;cursor:pointer;min-height:2.1rem;}
       .nav-btn:active{transform:translateY(1px);}
       .nav-btn.active{background:rgba(34,211,238,.30);border-color:#22d3ee;color:#a5f3fc;}
+      /* ?v=48 — carte repère de la ville (menu + bouton Carte) */
+      .map-card{width:min(94vw,780px);max-height:94vh;overflow:auto;}
+      #map-canvas{display:block;width:100%;height:auto;aspect-ratio:4/3;background:#0b1533;border:1.5px solid rgba(103,232,249,.45);border-radius:16px;cursor:pointer;}
+      .map-places{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.7rem;}
+      .map-place{pointer-events:auto;background:rgba(34,211,238,.14);border:1.5px solid rgba(103,232,249,.55);color:var(--ink);
+        border-radius:999px;padding:.45rem .9rem;font-weight:800;font-size:.82rem;cursor:pointer;min-height:2.4rem;}
+      .map-place.future{opacity:.62;border-style:dashed;cursor:default;}
+      .map-note{color:var(--ink-dim);font-weight:700;font-size:.85rem;line-height:1.45;margin:.7rem 0 0;}
       .gauge{display:flex;align-items:center;gap:.45rem;background:var(--panel);border:1px solid rgba(255,255,255,.14);
         border-radius:999px;padding:.28rem .6rem .28rem .45rem;min-height:2rem;}
       .gauge svg{flex:0 0 auto;}
@@ -232,6 +356,8 @@
           <div id="nav-btns">
             <button class="nav-btn pe" id="btn-nav-maison">Maison</button>
             <button class="nav-btn pe" id="btn-nav-studio">Studio</button>
+            <button class="nav-btn pe" id="btn-nav-madridaz">Local MadRidaz</button>
+            <button class="nav-btn pe" id="btn-nav-map">Carte</button>
           </div>
         </div>
         <div class="hud-topcenter">
@@ -318,10 +444,24 @@
         <div class="card">
           <h2>MENU</h2>
           <div class="row">
+            <button class="btn btn-ghost" id="btn-menu-map">CARTE DE LA VILLE</button>
             <button class="btn btn-ghost" id="btn-menu-goal">LE BUT DU JEU</button>
             <button class="btn btn-ghost" id="btn-menu-fullscreen">PLEIN ÉCRAN</button>
             <button class="btn btn-danger" id="btn-menu-reset">RECOMMENCER À ZÉRO</button>
             <button class="btn btn-gold" id="btn-menu-close">RETOUR AU JEU</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ?v=48 : carte repère de la ville -->
+      <div class="modal hidden" id="modal-map">
+        <div class="card map-card">
+          <h2>CARTE DE LA VILLE</h2>
+          <canvas id="map-canvas" width="900" height="675"></canvas>
+          <div class="map-places" id="map-places"></div>
+          <p class="map-note">Clique sur un lieu existant (sur la carte ou dans la liste) : la ligne cyan te guidera jusqu'à lui. Les lieux marqués « à venir » ne sont pas encore construits.</p>
+          <div class="row">
+            <button class="btn btn-gold" id="btn-map-close">RETOUR AU JEU</button>
           </div>
         </div>
       </div>
@@ -758,7 +898,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '47';
+var ASSET_VERSION = '48';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -900,6 +1040,33 @@ var slidingDoors = [];        // { node, axis, closed, open, cx, cz, radius, t, 
 var RECTS = [];               // colliders { x0,x1,z0,z1,y0,y1,who }
 var SOFA_RECT = null, BED_RECT = null, DESK_RECT = null;
 var SURFACES = [];            // sols { x0,x1,z0,z1,y }
+/* ?v=48 — chaussées réelles et trottoirs surélevés dérivés de la
+   géométrie ville (voir buildAllRoadOverlays) : index spatiaux pour
+   groundHeightAt (pieds sur le trottoir, pas dedans). */
+var roadPiecesV48 = [], sidewalkRectsV48 = [];
+var roadIndexV48 = null, sidewalkIndexV48 = null, sidewalkStatsV48 = null;
+function rectIndexV48(rects, cell) {
+  var idx = {};
+  rects.forEach(function (r) {
+    var cx0 = Math.floor(r.x0 / cell), cx1 = Math.floor(r.x1 / cell);
+    var cz0 = Math.floor(r.z0 / cell), cz1 = Math.floor(r.z1 / cell);
+    for (var cx = cx0; cx <= cx1; cx++) for (var cz = cz0; cz <= cz1; cz++) {
+      var k = cx + ',' + cz;
+      (idx[k] || (idx[k] = [])).push(r);
+    }
+  });
+  return { cell: cell, idx: idx };
+}
+function rectIndexHitV48(index, x, z) {
+  if (!index) return false;
+  var list = index.idx[Math.floor(x / index.cell) + ',' + Math.floor(z / index.cell)];
+  if (!list) return false;
+  for (var i = 0; i < list.length; i++) {
+    var r = list[i];
+    if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) return true;
+  }
+  return false;
+}
 
 function addRect(x0, z0, x1, z1, y0, y1, who) {
   var r = { x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y0: y0, y1: y1, who: who || 'both' };
@@ -2057,6 +2224,14 @@ function buildTowerGrids() {
 var STAIR_RECT = { x0: 1e7, x1: 1e7 + 1, z0: 1e7, z1: 1e7 + 1 };
 function groundHeightAt(x, z, py) {
   var g = py < -20 ? -Infinity : 0; // sous la ville (coques) : pas de sol à 0
+  /* ?v=48 : le personnage MONTE sur le trottoir surélevé du pack
+     (dessus mesuré y = 0,116 + voile pavés 0,004) au lieu d'y enfoncer
+     les pieds ; sur la chaussée réelle, il pose les pieds sur le voile
+     asphalte de Naya (y = 0,022). */
+  if (py > -20 && py < 2) {
+    if (rectIndexHitV48(sidewalkIndexV48, x, z)) g = Math.max(g, 0.12);
+    else if (rectIndexHitV48(roadIndexV48, x, z)) g = Math.max(g, 0.022);
+  }
   for (var i = 0; i < SURFACES.length; i++) {
     var s = SURFACES[i];
     if (x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1 && s.y <= py + 0.55 && s.y > g) g = s.y;
@@ -2099,6 +2274,59 @@ function circleHitsGrid(x, z, r, py) {
    Le point d'accès à la portière (local (2,15 ; 1,2)) reste à 0,82 m
    de l'emprise de la berline — au-delà du rayon joueur (0,45 m) :
    « monter en voiture » continue de fonctionner. */
+/* ?v=48 — score de pénétration : 0 = libre, > 0 = profondeur
+   d'enfoncement dans un collider (rectangles, véhicules orientés,
+   cellules de grille bloquées). Sert à la dépenetration de
+   collideMove : si le personnage se retrouve DÉJÀ dans un obstacle
+   (voiture de trafic qui l'a rattrapé, spawn, marge de grille), tout
+   pas qui n'aggrave pas la pénétration est autorisé — il peut donc
+   toujours ressortir, jamais coincé dans une voiture ou un mur. */
+function collisionScore(x, z, r, py, who) {
+  var score = 0;
+  for (var i = 0; i < RECTS.length; i++) {
+    var rc = RECTS[i];
+    if (rc.who !== 'both' && rc.who !== who) continue;
+    if (py + 1.7 < rc.y0 || py > rc.y1) continue;
+    if (S.sitting === 'canape' && rc === SOFA_RECT) continue;
+    if (S.deskSit && rc === DESK_RECT) continue;
+    if (S.lying && rc === BED_RECT) continue;
+    var nx = clamp(x, rc.x0, rc.x1), nz = clamp(z, rc.z0, rc.z1);
+    var dx = x - nx, dz = z - nz, d2 = dx * dx + dz * dz;
+    if (d2 < r * r) {
+      var pen = (d2 > 1e-9) ? (r - Math.sqrt(d2))
+        : r + Math.min(x - rc.x0, rc.x1 - x, z - rc.z0, rc.z1 - z);
+      if (pen > score) score = pen;
+    }
+  }
+  if (who === 'player' && !S.isInside) {
+    for (var key in vehicles) {
+      var v = vehicles[key];
+      if (!v || !v.hit || !v.group) continue;
+      var ddx = x - v.group.position.x, ddz = z - v.group.position.z;
+      if (ddx * ddx + ddz * ddz > 64) continue;
+      var th = v.group.rotation.y, ct = Math.cos(th), st = Math.sin(th);
+      var lx = ddx * ct - ddz * st, lz = ddx * st + ddz * ct;
+      var qx = clamp(lx, v.hit.cx - v.hit.hx, v.hit.cx + v.hit.hx);
+      var qz = clamp(lz, v.hit.cz - v.hit.hz, v.hit.cz + v.hit.hz);
+      var ex = lx - qx, ez = lz - qz, e2 = ex * ex + ez * ez;
+      if (e2 < r * r) {
+        var vpen = (e2 > 1e-9) ? (r - Math.sqrt(e2))
+          : r + Math.min(lx - (v.hit.cx - v.hit.hx), (v.hit.cx + v.hit.hx) - lx,
+                         lz - (v.hit.cz - v.hit.hz), (v.hit.cz + v.hit.hz) - lz);
+        if (vpen > score) score = vpen;
+      }
+    }
+  }
+  if (!S.isInside && py < 2.6) {
+    var gr = Math.max(0.16, Math.min(0.7, r * 0.4)), blocked = 0;
+    var pts = [[0,0],[gr,0],[-gr,0],[0,gr],[0,-gr]];
+    for (var gi2 = 0; gi2 < pts.length; gi2++)
+      if (gridBlocked(x + pts[gi2][0], z + pts[gi2][1])) blocked++;
+    score += blocked * 0.04;
+  }
+  if (circleHitsInterior(x, z, r, py)) score += 0.04;
+  return score;
+}
 function circleHitsVehicles(x, z, r) {
   for (var key in vehicles) {
     var v = vehicles[key];
@@ -2123,11 +2351,30 @@ function collideMove(px, pz, dx, dz, r, py, who) {
   var steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.18));
   var sx = dx / steps, sz = dz / steps;
   var cx = px, cz = pz;
+  function blocked(x, z) {
+    return (!S.isInside && circleHitsGrid(x, z, r, py)) ||
+           circleHitsRects(x, z, r, py, who) ||
+           circleHitsInterior(x, z, r, py) ||
+           (who === 'player' && !S.isInside && circleHitsVehicles(x, z, r));
+  }
+  /* ?v=48 : dépenetration — depuis une position déjà enfoncée, un pas
+     qui n'augmente pas le score de pénétration passe (glissement le
+     long de la carrosserie / sortie du mur) ; depuis une position
+     libre, aucun pas pénétrant ne passe. Jamais coincé. */
+  var startScore = blocked(cx, cz) ? collisionScore(cx, cz, r, py, who) : 0;
   for (var i = 0; i < steps; i++) {
     var nx = cx + sx;
-    if ((!S.isInside && circleHitsGrid(nx, cz, r, py)) || circleHitsRects(nx, cz, r, py, who) || circleHitsInterior(nx, cz, r, py) || (who === 'player' && !S.isInside && circleHitsVehicles(nx, cz, r))) nx = cx;
+    if (blocked(nx, cz)) {
+      if (startScore > 0 && collisionScore(nx, cz, r, py, who) <= startScore + 1e-6) {
+        startScore = collisionScore(nx, cz, r, py, who);
+      } else nx = cx;
+    } else startScore = 0;
     var nz = cz + sz;
-    if ((!S.isInside && circleHitsGrid(nx, nz, r, py)) || circleHitsRects(nx, nz, r, py, who) || circleHitsInterior(nx, nz, r, py) || (who === 'player' && !S.isInside && circleHitsVehicles(nx, nz, r))) nz = cz;
+    if (blocked(nx, nz)) {
+      if (startScore > 0 && collisionScore(nx, nz, r, py, who) <= startScore + 1e-6) {
+        startScore = collisionScore(nx, nz, r, py, who);
+      } else nz = cz;
+    } else startScore = 0;
     cx = nx; cz = nz;
   }
   return { x: cx, z: cz };
@@ -2171,10 +2418,29 @@ var VEHICLE_SPOTS = {
    MadRidaz_DistributeurBoissons vit dans le GLB tour mais dans
    l'espace madridaz ; frigo/gazinière/distributeurs sont exemptés du
    fondu pendant leur action boire/manger). */
+/* ?v=48 — masquage PERMANENT : les anciennes portes, anciens posters
+   et l'ancienne plaque disque d'or étaient seulement visible=false,
+   mais enregistrés dans le Wall Fade qui les ré-affichait
+   (updateWallFade, branche de récupération). Désormais marqués
+   permanentHide : jamais enregistrés, jamais ré-affichés. */
+function permanentHide(o) {
+  if (!o) return;
+  o.traverse(function (n) {
+    n.userData.permanentHide = true;
+    n.visible = false;
+  });
+}
+function isPermanentHidden(o) {
+  for (var q = o; q; q = q.parent) {
+    if (q.userData && q.userData.permanentHide) return true;
+    if (q.visible === false) return true;
+  }
+  return false;
+}
 function registerShellFurniture(root, spaceFn, exemptFn) {
   root.updateMatrixWorld(true);
   root.traverse(function (o) {
-    if (!o.isMesh) return;
+    if (!o.isMesh || isPermanentHidden(o)) return;
     var names = [], n = o;
     while (n) { if (n.name) names.push(n.name); n = n.parent; }
     o.castShadow = true; o.receiveShadow = true;
@@ -2218,9 +2484,9 @@ var portesBoisReady = false;
 function hideOldDoors() {
   if (!scene) return;
   scene.traverse(function (o) {
-    if (/^AnciennePorte/.test(o.name || '')) o.visible = false;
-    if (o.name === 'Porte_Entree_Gauche' || o.name === 'Porte_Entree_Droite') o.visible = false;
-    if (/^MadRidazFacade_(PorteG|PorteD|PoigneeG|PoigneeD)$/.test(o.name || '')) o.visible = false;
+    if (/^AnciennePorte/.test(o.name || '')) permanentHide(o);
+    if (o.name === 'Porte_Entree_Gauche' || o.name === 'Porte_Entree_Droite') permanentHide(o);
+    if (/^MadRidazFacade_(PorteG|PorteD|PoigneeG|PoigneeD)$/.test(o.name || '')) permanentHide(o);
   });
 }
 function buildWoodDoors(gltf) {
@@ -2427,12 +2693,12 @@ function applyAsset(key, gltf) {
       if (!lg) return;
       sc.updateMatrixWorld(true);
       var c0 = new THREE.Box3().setFromObject(lg).getCenter(new THREE.Vector3());
-      lg.scale.multiplyScalar(0.45);
+      lg.scale.multiplyScalar(0.30);   // ?v=48 : 4,9 x 2,52 m -> 1,47 x 0,76 m, entièrement visible
       lg.rotation.y += Math.PI;
       lg.updateMatrixWorld(true);
       var c1 = new THREE.Box3().setFromObject(lg).getCenter(new THREE.Vector3());
       lg.position.x += cellX(4.84) - c1.x;
-      lg.position.y += (STUDIO_FLOOR_RDC + 2.62) - c1.y;
+      lg.position.y += (STUDIO_FLOOR_RDC + 2.50) - c1.y;   // ?v=48 : haut à +2,88 m, sous le plafond 3,20 m
       lg.position.z += cellZ(-0.55) - c1.z;
     })();
     // ?v=46 : battants d'entrée tour remplacés par les portes bois
@@ -2567,7 +2833,7 @@ function applyAsset(key, gltf) {
        l'ancienne plaque (x mur ouest, y 2,09, z 299,45 local coque),
        grand format 0,87 x 1,27 m. */
     sc.traverse(function (o) {
-      if (/^PlaqueOr_/.test(o.name || '')) o.visible = false;
+      if (/^PlaqueOr_/.test(o.name || '')) permanentHide(o);
     });
     (function () {
       var grp = new THREE.Group();
@@ -2719,11 +2985,18 @@ function applyAsset(key, gltf) {
     scene.add(sc);
     if (portesBoisReady) hideOldDoors();   // ?v=46 : portes vitrées façade -> bois
     var envF = ensureSkyEnv();
+    /* ?v=48 — CAUSE DU « GROS CARRÉ NOIR » : les matrices locales
+       étaient gelées (matrixAutoUpdate=false) AVANT
+       updateMatrixWorld ; en three r147 le gel empêche le calcul,
+       chaque pièce gardait une matrice identité et toute la façade
+       s'effondrait au centre du groupe. On calcule d'abord, on gèle
+       ensuite. */
+    sc.updateMatrixWorld(true);
     sc.traverse(function (o) {
-      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.matrixAutoUpdate = false; }
+      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
       if (o.isMesh && o.material && envF) { o.material.envMap = envF; o.material.envMapIntensity = 0.5; }
     });
-    gltf.scene.updateMatrixWorld(true);
+    sc.traverse(function (o) { o.matrixAutoUpdate = false; });
   } else if (key === 'madridaz-lowriders' || key === 'madridaz-mobilier') {
     /* ?v=36 — showroom quinconce : voitures/vélos et mobilier déjà en
        coordonnées locales cellule (30 x 18 m), base y=0. Le
@@ -2731,11 +3004,11 @@ function applyAsset(key, gltf) {
        distributeur boissons (nœud du GLB tour) prend sa place. */
     if (key === 'madridaz-mobilier') {
       var gen = sc.getObjectByName('MadRidazMobilier_Distributeur');
-      if (gen) gen.visible = false;
+      if (gen) permanentHide(gen);
       /* ?v=47 : les 5 affiches blanches d'origine sont remplacées par
          les posters de Naya en cadre doré (buildMadRidazShowroom). */
       sc.traverse(function (o) {
-        if (/^MadRidazMobilier_Poster/.test(o.name || '')) o.visible = false;
+        if (/^MadRidazMobilier_Poster/.test(o.name || '')) permanentHide(o);
       });
       /* ?v=40 — tapis d'attente : velours rouge de Naya sur les
          matériaux carpet / carpetDarker du GLB (teinte plus sombre
@@ -3582,7 +3855,7 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
     lf.name = 'AnciennePorteMaison';
     var hd = pbox(0.04, 0.04, 0.20, trimGold, 4.81, 1.05, handleZ, G);
     hd.name = 'AnciennePorteMaisonPoignee';
-    if (portesBoisReady) { lf.visible = false; hd.visible = false; }
+    if (portesBoisReady) { permanentHide(lf); permanentHide(hd); }
   }
   doorLeaf(-6.62, -5.98);   // porte de la SALLE DE BAIN (seuil z[-5,8 ; -4,2], battant au nord du seuil)
   doorLeaf(5.82, 5.18);     // porte de la CHAMBRE (seuil z[3,4 ; 5,0], battant au sud du seuil)
@@ -4762,10 +5035,110 @@ function buildAllRoadOverlays(cityScene) {
         a.branches.push({ dir: 'N', lo: Math.max(a.x0, b.x0), hi: Math.min(a.x1, b.x1) });
     }
   }
+  /* ?v=48 — TROTTOIRS / DALLES SUR CHAUSSÉE (retour PC de Naya).
+     Mesures sur ville-grande.glb : les tuiles Roads font souvent
+     18,9 x 18,9 m et CONTIENNENT la chaussée (9,45 m au centre) PLUS
+     les trottoirs surélevés (matériau Color, dessus y = 0,116). Le
+     voile asphalte ?v=32 peignait toute la tuile : les dalles de
+     trottoir ressortaient « au milieu de la route ». Désormais :
+     - chaussée réelle = bande centrale 9,45 m des tuiles carrées à
+       trottoirs (union des bandes aux carrefours), tuile entière
+       seulement sans trottoir surélevé mesuré ;
+     - triangles surélevés dont le centroïde tombe DANS la chaussée
+       réelle : retirés du maillage ville (dalles supprimées) ;
+     - triangles surélevés hors chaussée : voile pavés de Naya
+       par-dessus (y + 0,004) + hauteur de sol 0,12 pour le joueur. */
+  var raised = [];
+  cityScene.traverse(function (o) {
+    if (!o.isMesh || !o.material || Array.isArray(o.material) ||
+        (o.material.name !== 'Color' && o.material.name !== 'Color.001') ||
+        !o.geometry || !o.geometry.index || !o.geometry.attributes.position) return;
+    o.updateWorldMatrix(true, false);
+    var pos = o.geometry.attributes.position.array;
+    var idx = o.geometry.index.array;
+    var e = o.matrixWorld.elements;
+    for (var t = 0; t < idx.length; t += 3) {
+      var verts = [], ok = true;
+      for (var k = 0; k < 3; k++) {
+        var vi = idx[t + k];
+        var lx = pos[vi * 3], ly = pos[vi * 3 + 1], lz = pos[vi * 3 + 2];
+        var wx = e[0] * lx + e[4] * ly + e[8] * lz + e[12];
+        var wy = e[1] * lx + e[5] * ly + e[9] * lz + e[13];
+        var wz = e[2] * lx + e[6] * ly + e[10] * lz + e[14];
+        if (wy < 0.09 || wy > 0.14) { ok = false; break; }
+        verts.push([wx, wy, wz]);
+      }
+      if (!ok) continue;
+      var ys = verts.map(function (v) { return v[1]; });
+      if (Math.max(ys[0], ys[1], ys[2]) - Math.min(ys[0], ys[1], ys[2]) > 0.012) continue;
+      var xs = verts.map(function (v) { return v[0]; });
+      var zs = verts.map(function (v) { return v[2]; });
+      var bx0 = Math.min(xs[0], xs[1], xs[2]), bx1 = Math.max(xs[0], xs[1], xs[2]);
+      var bz0 = Math.min(zs[0], zs[1], zs[2]), bz1 = Math.max(zs[0], zs[1], zs[2]);
+      if (bx1 - bx0 < 0.05 || bz1 - bz0 < 0.05) continue;
+      raised.push({ x0: bx0, z0: bz0, x1: bx1, z1: bz1,
+                    cx: (xs[0] + xs[1] + xs[2]) / 3, cz: (zs[0] + zs[1] + zs[2]) / 3,
+                    mesh: o, tri: t, verts: verts });
+    }
+  });
+  var raisedNear = raised.filter(function (rb) {
+    for (var i = 0; i < rects.length; i++) {
+      var r = rects[i];
+      if (rb.x1 >= r.x0 - 1 && rb.x0 <= r.x1 + 1 && rb.z1 >= r.z0 - 1 && rb.z0 <= r.z1 + 1) return true;
+    }
+    return false;
+  });
+  function raisedOverlapArea(r) {
+    var area = 0;
+    for (var i = 0; i < raisedNear.length; i++) {
+      var rb = raisedNear[i];
+      var ox = Math.min(rb.x1, r.x1) - Math.max(rb.x0, r.x0);
+      var oz = Math.min(rb.z1, r.z1) - Math.max(rb.z0, r.z0);
+      if (ox > 0 && oz > 0) area += ox * oz;
+    }
+    return area / 2;   // paires de triangles : boîtes identiques comptées double
+  }
+  var pieces = [];
+  rects.forEach(function (r) {
+    var w = r.x1 - r.x0, d = r.z1 - r.z0;
+    var dirs = {};
+    r.branches.forEach(function (b) { dirs[b.dir] = true; });
+    var nDirs = Object.keys(dirs).length;
+    var vertical = null;
+    if (w < 13 && d > 13) vertical = true;
+    else if (d < 13 && w > 13) vertical = false;
+    else if (nDirs === 2 && dirs.N && dirs.S) vertical = true;
+    else if (nDirs === 2 && dirs.E && dirs.W) vertical = false;
+    var hasSidewalk = raisedOverlapArea(r) > 0.01 * w * d;
+    var cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+    if (vertical === true) {
+      if (w < 13 || !hasSidewalk) pieces.push({ x0: r.x0, z0: r.z0, x1: r.x1, z1: r.z1, kind: 'marked-v' });
+      else pieces.push({ x0: cx - 4.725, z0: r.z0, x1: cx + 4.725, z1: r.z1, kind: 'marked-v' });
+    } else if (vertical === false) {
+      if (d < 13 || !hasSidewalk) pieces.push({ x0: r.x0, z0: r.z0, x1: r.x1, z1: r.z1, kind: 'marked-h' });
+      else pieces.push({ x0: r.x0, z0: cz - 4.725, x1: r.x1, z1: cz + 4.725, kind: 'marked-h' });
+    } else if (!hasSidewalk || nDirs === 0) {
+      pieces.push({ x0: r.x0, z0: r.z0, x1: r.x1, z1: r.z1, kind: 'plain' });
+    } else {
+      if (dirs.N || dirs.S) pieces.push({ x0: cx - 4.725, z0: r.z0, x1: cx + 4.725, z1: r.z1, kind: 'plain' });
+      if (dirs.E || dirs.W) pieces.push({ x0: r.x0, z0: cz - 4.725, x1: r.x1, z1: cz + 4.725, kind: 'plain' });
+      if (!dirs.N && !dirs.S && !dirs.E && !dirs.W)
+        pieces.push({ x0: r.x0, z0: r.z0, x1: r.x1, z1: r.z1, kind: 'plain' });
+    }
+  });
+  roadPiecesV48 = pieces;
+  roadIndexV48 = rectIndexV48(pieces, 16);
+  sidewalkRectsV48 = raisedNear.filter(function (rb) {
+    if (rectIndexHitV48(roadIndexV48, rb.cx, rb.cz)) return false;
+    if (rb.cx >= 90 && rb.cx <= 110.7 && rb.cz >= -84 && rb.cz <= -60) return false;
+    if (rb.cx >= -113.4 && rb.cx <= -75.6 && rb.cz >= 94.5 && rb.cz <= 245.7) return false;
+    return true;
+  }).map(function (rb) { return { x0: rb.x0, z0: rb.z0, x1: rb.x1, z1: rb.z1 }; });
+  sidewalkIndexV48 = rectIndexV48(sidewalkRectsV48, 8);
   // 3. Géométries fusionnées : marquées / carrefours / passages.
   function makeBuilder() {
     return { pos: [], nor: [], uv: [], idx: [],
-      quad: function (corners, y) {   // corners: [[x,z,u,v] x4] ordre (x0,z0)(x0,z1)(x1,z1)(x1,z0)
+      quad: function (corners, y) {
         var base = this.pos.length / 3;
         for (var c = 0; c < 4; c++) {
           this.pos.push(corners[c][0], y, corners[c][1]);
@@ -4794,41 +5167,28 @@ function buildAllRoadOverlays(cityScene) {
     var ph = Math.abs(((x / 9.45) % 2 + 2) % 2 - 1);
     return 0.16 + ph * 0.24;
   }
-  rects.forEach(function (r) {
-    var w = r.x1 - r.x0, d = r.z1 - r.z0;
-    var dirs = {};
-    r.branches.forEach(function (b) { dirs[b.dir] = true; });
-    var nDirs = Object.keys(dirs).length;
-    var vertical = null;
-    if (w < 13 && d > 13) vertical = true;
-    else if (d < 13 && w > 13) vertical = false;
-    else if (nDirs === 2 && dirs.N && dirs.S) vertical = true;
-    else if (nDirs === 2 && dirs.E && dirs.W) vertical = false;
-    if (vertical !== null) {
-      if (vertical) {
-        marked.quad([[r.x0, r.z0, 0, r.z0 / w], [r.x0, r.z1, 0, r.z1 / w],
-                     [r.x1, r.z1, 1, r.z1 / w], [r.x1, r.z0, 1, r.z0 / w]], 0.022);
-        stats.vertical++;
-      } else {
-        marked.quad([[r.x0, r.z0, 0, r.x0 / d], [r.x0, r.z1, 1, r.x0 / d],
-                     [r.x1, r.z1, 1, r.x1 / d], [r.x1, r.z0, 0, r.x1 / d]], 0.022);
-        stats.horizontal++;
-      }
-      stats.areaMarked += w * d;
+  pieces.forEach(function (pc) {
+    var w = pc.x1 - pc.x0, d = pc.z1 - pc.z0;
+    if (pc.kind === 'marked-v') {
+      marked.quad([[pc.x0, pc.z0, 0, pc.z0 / w], [pc.x0, pc.z1, 0, pc.z1 / w],
+                   [pc.x1, pc.z1, 1, pc.z1 / w], [pc.x1, pc.z0, 1, pc.z0 / w]], 0.022);
+      stats.vertical++; stats.areaMarked += w * d;
+    } else if (pc.kind === 'marked-h') {
+      marked.quad([[pc.x0, pc.z0, 0, pc.x0 / d], [pc.x0, pc.z1, 1, pc.x0 / d],
+                   [pc.x1, pc.z1, 1, pc.x1 / d], [pc.x1, pc.z0, 0, pc.x1 / d]], 0.022);
+      stats.horizontal++; stats.areaMarked += w * d;
     } else {
-      // Carrefour / virage / impasse : asphalte seul, subdivisé 2x2
-      // pour le miroir de la sous-zone sans lignes.
-      var mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2;
-      var gx = [r.x0, mx, r.x1], gz = [r.z0, mz, r.z1];
-      for (var a = 0; a < 2; a++) for (var b = 0; b < 2; b++) {
+      var nx = Math.max(1, Math.ceil(w / 9.45)), nz = Math.max(1, Math.ceil(d / 9.45));
+      for (var a = 0; a < nx; a++) for (var b = 0; b < nz; b++) {
+        var gx0 = pc.x0 + w * a / nx, gx1 = pc.x0 + w * (a + 1) / nx;
+        var gz0 = pc.z0 + d * b / nz, gz1 = pc.z0 + d * (b + 1) / nz;
         junctions.quad([
-          [gx[a], gz[b], asphaltU(gx[a]), gz[b] / 9.45],
-          [gx[a], gz[b + 1], asphaltU(gx[a]), gz[b + 1] / 9.45],
-          [gx[a + 1], gz[b + 1], asphaltU(gx[a + 1]), gz[b + 1] / 9.45],
-          [gx[a + 1], gz[b], asphaltU(gx[a + 1]), gz[b] / 9.45]], 0.022);
+          [gx0, gz0, asphaltU(gx0), gz0 / 9.45],
+          [gx0, gz1, asphaltU(gx0), gz1 / 9.45],
+          [gx1, gz1, asphaltU(gx1), gz1 / 9.45],
+          [gx1, gz0, asphaltU(gx1), gz0 / 9.45]], 0.022);
       }
-      stats.junctions++;
-      stats.areaJunctions += w * d;
+      stats.junctions++; stats.areaJunctions += w * d;
     }
   });
   var roadMat = new THREE.MeshStandardMaterial({
@@ -4860,22 +5220,36 @@ function buildAllRoadOverlays(cityScene) {
     });
     return iv.filter(function (a) { return a[1] - a[0] > 0.4; });
   }
-  rects.forEach(function (r) {
+  /* ?v=48 : bordures le long de la CHAUSSÉE RÉELLE (pièces), plus le
+     long des tuiles entières ; hauteur posée sur le trottoir quand il
+     y en a un (0,122), sinon au sol (0,026). */
+  pieces.forEach(function (pc) {
     ['N', 'S', 'E', 'W'].forEach(function (dir) {
-      var cuts = r.branches.filter(function (b) { return b.dir === dir; })
-        .map(function (b) { return [b.lo, b.hi]; });
-      var along = (dir === 'N' || dir === 'S') ? [r.x0, r.x1] : [r.z0, r.z1];
+      var cuts = [];
+      pieces.forEach(function (op) {
+        if (op === pc) return;
+        if (dir === 'N' && Math.abs(op.z1 - pc.z0) < 0.05)
+          cuts.push([Math.max(op.x0, pc.x0), Math.min(op.x1, pc.x1)]);
+        if (dir === 'S' && Math.abs(op.z0 - pc.z1) < 0.05)
+          cuts.push([Math.max(op.x0, pc.x0), Math.min(op.x1, pc.x1)]);
+        if (dir === 'W' && Math.abs(op.x1 - pc.x0) < 0.05)
+          cuts.push([Math.max(op.z0, pc.z0), Math.min(op.z1, pc.z1)]);
+        if (dir === 'E' && Math.abs(op.x0 - pc.x1) < 0.05)
+          cuts.push([Math.max(op.z0, pc.z0), Math.min(op.z1, pc.z1)]);
+      });
+      var along = (dir === 'N' || dir === 'S') ? [pc.x0, pc.x1] : [pc.z0, pc.z1];
       freeIntervals(along[0], along[1], cuts).forEach(function (iv) {
         var x0, z0, x1, z1;
-        if (dir === 'N') { x0 = iv[0]; x1 = iv[1]; z0 = r.z0 - 0.35; z1 = r.z0; }
-        else if (dir === 'S') { x0 = iv[0]; x1 = iv[1]; z0 = r.z1; z1 = r.z1 + 0.35; }
-        else if (dir === 'W') { z0 = iv[0]; z1 = iv[1]; x0 = r.x0 - 0.35; x1 = r.x0; }
-        else { z0 = iv[0]; z1 = iv[1]; x0 = r.x1; x1 = r.x1 + 0.35; }
+        if (dir === 'N') { x0 = iv[0]; x1 = iv[1]; z0 = pc.z0 - 0.35; z1 = pc.z0; }
+        else if (dir === 'S') { x0 = iv[0]; x1 = iv[1]; z0 = pc.z1; z1 = pc.z1 + 0.35; }
+        else if (dir === 'W') { z0 = iv[0]; z1 = iv[1]; x0 = pc.x0 - 0.35; x1 = pc.x0; }
+        else { z0 = iv[0]; z1 = iv[1]; x0 = pc.x1; x1 = pc.x1 + 0.35; }
         var key = [x0, z0, x1, z1].map(function (v) { return Math.round(v * 20) / 20; }).join(',');
         if (bordureSeen[key]) return;
         bordureSeen[key] = true;
+        var cy = rectIndexHitV48(sidewalkIndexV48, (x0 + x1) / 2, (z0 + z1) / 2) ? 0.122 : 0.026;
         bordure.quad([[x0, z0, x0 / 1.2, z0 / 1.2], [x0, z1, x0 / 1.2, z1 / 1.2],
-                      [x1, z1, x1 / 1.2, z1 / 1.2], [x1, z0, x1 / 1.2, z0 / 1.2]], 0.026);
+                      [x1, z1, x1 / 1.2, z1 / 1.2], [x1, z0, x1 / 1.2, z0 / 1.2]], cy);
         bordureStrips++; bordureArea += (x1 - x0) * (z1 - z0);
       });
     });
@@ -4893,9 +5267,69 @@ function buildAllRoadOverlays(cityScene) {
   group.add(marked.mesh(roadMat, 'RoutesMarqueesNaya'));
   group.add(junctions.mesh(roadMat, 'CarrefoursNaya'));
   group.add(bordure.mesh(bordureMat, 'BorduresNaya'));
+  /* ?v=48 : pavés de Naya sur les vrais trottoirs surélevés, retrait
+     des dalles surélevées tombées dans la chaussée réelle. */
+  var paverPos = [], paverUv = [], paverIdx = [], removedSlabs = 0;
+  var removals = {};
+  raisedNear.forEach(function (rb) {
+    if (rectIndexHitV48(roadIndexV48, rb.cx, rb.cz)) {
+      var key = rb.mesh.uuid;
+      if (!removals[key]) removals[key] = { mesh: rb.mesh, tris: {} };
+      removals[key].tris[rb.tri] = true;
+      removedSlabs++;
+      return;
+    }
+    if (rb.cx >= 90 && rb.cx <= 110.7 && rb.cz >= -84 && rb.cz <= -60) return;
+    if (rb.cx >= -113.4 && rb.cx <= -75.6 && rb.cz >= 94.5 && rb.cz <= 245.7) return;
+    var base = paverPos.length / 3;
+    rb.verts.forEach(function (v) {
+      paverPos.push(v[0], v[1] + 0.004, v[2]);
+      paverUv.push(v[0] / 1.2, v[2] / 1.2);
+    });
+    paverIdx.push(base, base + 1, base + 2);
+  });
+  Object.keys(removals).forEach(function (key) {
+    var rem = removals[key], geo = rem.mesh.geometry;
+    var idx = geo.index.array, kept = [];
+    for (var t = 0; t < idx.length; t += 3) {
+      if (rem.tris[t]) continue;
+      kept.push(idx[t], idx[t + 1], idx[t + 2]);
+    }
+    geo.setIndex(kept);
+    geo.computeBoundingSphere();
+  });
+  if (paverPos.length) {
+    var pgeo = new THREE.BufferGeometry();
+    pgeo.setAttribute('position', new THREE.Float32BufferAttribute(paverPos, 3));
+    var pnor = [];
+    for (var pi = 0; pi < paverPos.length / 3; pi++) pnor.push(0, 1, 0);
+    pgeo.setAttribute('normal', new THREE.Float32BufferAttribute(pnor, 3));
+    pgeo.setAttribute('uv', new THREE.Float32BufferAttribute(paverUv, 2));
+    pgeo.setAttribute('uv2', new THREE.Float32BufferAttribute(paverUv.slice(), 2));
+    pgeo.setIndex(paverIdx);
+    pgeo.computeBoundingSphere();
+    var pmat = new THREE.MeshStandardMaterial({
+      map: T.trottoirDiff, normalMap: T.trottoirNor,
+      aoMap: T.trottoirArm, aoMapIntensity: 0.85, roughnessMap: T.trottoirArm,
+      roughness: 1.0, metalness: 0.0,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+    });
+    pmat.normalScale.set(0.65, 0.65);
+    var pmesh = new THREE.Mesh(pgeo, pmat);
+    pmesh.name = 'TrottoirsPavesNaya';
+    pmesh.receiveShadow = true; pmesh.castShadow = false; pmesh.matrixAutoUpdate = false;
+    group.add(pmesh);
+  }
   group.matrixAutoUpdate = false;
   cityScene.add(group);
+  stats.roadPieces = pieces.length;
+  stats.sidewalkRects = sidewalkRectsV48.length;
+  stats.removedSlabs = removedSlabs;
+  stats.paverTris = paverIdx.length / 3;
   roadOverlayStats = stats;
+  sidewalkStatsV48 = stats;
+  if (window.console) console.info('[SRT ?v=48] chaussées/trottoirs :', stats);
+  if (typeof refreshParkedVehicleHeights === 'function') refreshParkedVehicleHeights();
   return group;
 }
 /* =====================================================================
@@ -5023,7 +5457,7 @@ function updateVegetationLOD(dt) {
       var v = set.list[i];
       var near = Math.hypot(v[1] - px, v[2] - pz) < 60;
       if ((set.lod === 0) !== near) continue;
-      dummy.position.set(v[1], 0, v[2]);
+      dummy.position.set(v[1], groundHeightAt(v[1], v[2], 0), v[2]);   // ?v=48
       dummy.rotation.set(0, v[3], 0);
       dummy.scale.set(v[4], v[5], v[6]);
       dummy.updateMatrix();
@@ -5442,7 +5876,7 @@ function buildTowerGroundFloor() {
   var handle = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), gold);
   handle.position.set(SX(3.84), FR + 1.05, SZ(STUDIO_DOOR.z + 0.44)); G.add(handle);
   oldStudioDoor.push(handle);
-  oldStudioDoor.forEach(function (m, i) { m.name = 'AnciennePorteStudio' + i; if (portesBoisReady) m.visible = false; });
+  oldStudioDoor.forEach(function (m, i) { m.name = 'AnciennePorteStudio' + i; if (portesBoisReady) permanentHide(m); });
 
   /* PASSE ?v=29 — PARQUET SUR 100 % DU SOL DU HALL (photo de Naya :
      grande zone bleu clair au milieu = le ciel vu à travers le TROU
@@ -5502,7 +5936,7 @@ function buildTowerGroundFloor() {
   var handle2 = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), gold);
   handle2.position.set(cellX(4.72), FR + 1.05, cellZ(1.41)); G.add(handle2);
   oldCellDoor.push(handle2);
-  oldCellDoor.forEach(function (m, i) { m.name = 'AnciennePorteCellule' + i; if (portesBoisReady) m.visible = false; });
+  oldCellDoor.forEach(function (m, i) { m.name = 'AnciennePorteCellule' + i; if (portesBoisReady) permanentHide(m); });
   /* Canapé 2 places, table basse et plantes de la cellule :
      vrais modèles 3D gratuits (mobilier-tour.glb, ?v=29), disque
      d'or au-dessus du canapé (GLB studio déplacé). Tapis seul ici. */
@@ -5572,7 +6006,7 @@ function buildSasSignage() {
    s'arrête tout seul à l'arrivée. */
 function placeVehicle(key, sc) {
   var spot = VEHICLE_SPOTS[key];
-  sc.position.set(spot.x, 0, spot.z);
+  sc.position.set(spot.x, groundHeightAt(spot.x, spot.z, 0), spot.z);   // ?v=48
   sc.rotation.y = spot.ry;
   setShadow(sc, true, true);
   scene.add(sc);
@@ -5721,6 +6155,7 @@ function buildPlayer(gltf) {
     mixer = new THREE.AnimationMixer(inner);
     clipActions = {};
     playerRawClips = gltf.animations;   // ?v=43 : greffe du clip walk sur Versil
+    playerBoneRest = captureBoneRest(inner);   // ?v=48 : retarget Versil
     gltf.animations.forEach(function (clip) {
       clipActions[clip.name] = mixer.clipAction(clip);
     });
@@ -5869,13 +6304,13 @@ function buildMadRidazShowroom() {
   [-0.9, 0.9].forEach(function (cx, i) {                                    // ?v=46 : anciens battants vitrés nommés, masqués par la double porte bois
     var gl = mbox(1.76, 3.2, 0.06, glass, cx, 1.6, 9.15);
     gl.name = 'AnciennePorteMadRidazVitre' + i;
-    if (portesBoisReady) gl.visible = false;
+    if (portesBoisReady) permanentHide(gl);
     mbox(1.8, 0.1, 0.1, anth, cx, 3.16, 9.15);
     mbox(1.8, 0.1, 0.1, anth, cx, 0.05, 9.15);
   });
   var mh1 = mbox(0.08, 0.7, 0.08, anth, -0.12, 1.05, 9.05); mh1.name = 'AnciennePorteMadRidazPoigneeG';
   var mh2 = mbox(0.08, 0.7, 0.08, anth, 0.12, 1.05, 9.05); mh2.name = 'AnciennePorteMadRidazPoigneeD';
-  if (portesBoisReady) { mh1.visible = false; mh2.visible = false; }
+  if (portesBoisReady) { permanentHide(mh1); permanentHide(mh2); }
   /* Bandeau du fond nord + cimaise : même texture bleue teintée
      bleu profond (?v=39, remplace l'accent rouge) + plinthes. */
   mbox(30, 1.0, 0.06, wallBlue(30, 1.0, 0x7d94b8), 0, 3.85, -8.97);
@@ -6020,8 +6455,10 @@ function buildMadRidazExterior() {
   slab.position.set(100.35, 0.0, -72); slab.receiveShadow = true; scene.add(slab);
   var ent = signMesh('ENTRÉE', 1.70, 0.42, '#1c1e22', true);
   ent.position.set(96.22, 3.62, -72); ent.rotation.y = -Math.PI / 2; scene.add(ent);
-  slab.matrixAutoUpdate = false; ent.matrixAutoUpdate = false;
+  /* ?v=48 : même correction que la façade — calculer avant de geler,
+     sinon dalle et écriteau ENTRÉE restaient à l'origine du monde. */
   slab.updateMatrixWorld(true); ent.updateMatrixWorld(true);
+  slab.matrixAutoUpdate = false; ent.matrixAutoUpdate = false;
 }
 function buildVersil(gltf) {
   if (!gltf) return;
@@ -6035,14 +6472,15 @@ function buildVersil(gltf) {
      meublé sans lui) pour son bureau du Local MadRidaz : debout
      derrière le bureau de vente (9,3 ; -0,95 local), face à
      l'entrée (sud, +Z, cap 0), idle d'accueil. */
-  versil.position.set(mX(9.3), MADRIDAZ_FLOOR, mZ(-0.95));
-  versil.rotation.y = 0;
+  versil.position.set(mX(VERSIL_HOME.lx), VERSIL_SEAT_Y, mZ(VERSIL_HOME.lz));
+  versil.rotation.y = VERSIL_HOME.h;
   scene.add(versil);
+  versilBoneRest = captureBoneRest(inner);   // ?v=48 : retarget clips joueur
   versilMixer = new THREE.AnimationMixer(inner);
   versilClips = {}; versilCurrentClip = null;   // ?v=43 : scène d'accueil
   gltf.animations.forEach(function (clip) { versilClips[clip.name] = versilMixer.clipAction(clip); });
   ensureVersilWalkClip();
-  versilPlayClip('idle');
+  versilPlayClip(versilClips.sit_talk ? 'sit_talk' : 'idle');   // ?v=48 : assis à son bureau
 }
 
 /* =====================================================================
@@ -6066,13 +6504,35 @@ function buildVersil(gltf) {
    S.actionCamYaw (mécanisme existant), paramètres validés intacts,
    retour fluide à la caméra libre en fin de scène.
    ===================================================================== */
-var VERSIL_HOME = { lx: 9.3, lz: -0.95, h: 0 };       // derrière son bureau, face entrée
-var VERSIL_GREET_TEXT = 'Hey salut fripouilles ! Ici tu peux acheter les meilleurs LowRider du coin , alors n\'hésite pas !';
-var VERSIL_WALK_SPEED = 1.9;                          // m/s (clip recalé : 1,9 / 1,59)
+/* ?v=48 : Versil attend près de la voiture vedette (visible dès
+   l'entrée, dans l'axe du spawn), marche droit jusqu'au joueur,
+   puis retourne s'ASSEOIR à son bureau (clip sit_talk greffé). */
+var VERSIL_HOME = { lx: 9.3, lz: -0.80, h: 0 };        // assis à son bureau, face entrée
+var VERSIL_WALK_HOME = { lx: 9.38, lz: -1.62 };        // point libre derrière le fauteuil
+var VERSIL_SHOW = { lx: 0, lz: -2.7, h: 0 };           // devant la lowrider vedette, face entrée
+var VERSIL_SEAT_Y = MADRIDAZ_FLOOR + 0.13;             // origine clip assis (assise ~0,50 m)
+var VERSIL_GREET_TEXT = 'Hey salut fripouilles! Ici tu peux acheter les meilleurs LowRider du coin, alors n\'hésite pas!';
+var VERSIL_WALK_SPEED = 2.2;                          // m/s (clip recalé : 1,9 / 1,59)
 var VERSIL_TALK_DIST = 1.7;                           // distance de conversation (m)
 var versilClips = {};                                 // actions du mixer de Versil
 var versilCurrentClip = null;
 var playerRawClips = null;                            // clips bruts du GLB joueur (greffe marche)
+var playerBoneRest = null, versilBoneRest = null;     // ?v=48 : repos des squelettes (retarget)
+/* ?v=48 — capture position/rotation de repos de chaque os, clé = nom
+   sans ponctuation (mixamorigHips). Sert au retarget des clips du
+   joueur sur Versil : les deux GLB n'ont ni les mêmes unités
+   (joueur en cm, armature x0,0057, Z-up ; Versil en mètres Y-up)
+   ni les mêmes rotations de repos. Sans conversion, la greffe
+   ?v=43 envoyait Versil sous le sol pendant la marche — c'est le
+   « il apparaît de nulle part » de Naya. */
+function captureBoneRest(root) {
+  var map = {};
+  root.traverse(function (o) {
+    if (o.isBone) map[o.name.replace(/[^A-Za-z0-9]/g, '')] =
+      { pos: o.position.clone(), quat: o.quaternion.clone() };
+  });
+  return map;
+}
 var versilScene = null;                               // état de la scène (null = inactive)
 
 function versilPlayClip(name, loop) {
@@ -6093,17 +6553,81 @@ function versilPlayClip(name, loop) {
    mêmes noms d'os Mixamo, les pistes se lient par nom. Appelée à la
    construction du joueur ET de Versil (ordre de chargement libre). */
 function ensureVersilWalkClip() {
-  if (!versilMixer || versilClips.walk || !playerRawClips) return;
-  for (var i = 0; i < playerRawClips.length; i++) {
-    if (playerRawClips[i].name === 'walk') {
-      var clip = playerRawClips[i].clone();
-      clip.name = 'walk';
-      var act = versilMixer.clipAction(clip);
-      act.timeScale = VERSIL_WALK_SPEED / 1.59;   // foulée synchronisée, pas de patinage
-      versilClips.walk = act;
-      return;
+  if (!versilMixer || !playerRawClips || !playerBoneRest || !versilBoneRest) return;
+  /* ?v=48 : greffe walk (marche) ET sit_talk (assis à son bureau,
+     vendeur qui parle) — même squelette Mixamo, pistes liées par nom. */
+  ['walk', 'sit_talk'].forEach(function (name) {
+    if (versilClips[name]) return;
+    for (var i = 0; i < playerRawClips.length; i++) {
+      if (playerRawClips[i].name === name) {
+        var clip = playerRawClips[i].clone();
+        clip.name = name;
+        /* ?v=48 — RETARGET joueur -> Versil (cause du « apparaît de
+           nulle part » : greffe brute ?v=43, Versil sous le sol
+           pendant toute la marche, visible seulement à l'arrivée
+           quand son clip greeting propre reprenait).
+           - positions des os enfants : constantes = repos Versil
+             (les offsets joueur sont en cm, ceux de Versil en m) ;
+           - position des hanches : (x, -z, y) x 0,005012 — passage
+             Z-up cm -> Y-up m, vérifié sur le repos : le repos
+             joueur [0,-3,4,-80,7] donne [0, 0,405, -0,017], le
+             repos Versil réel est [0, 0,405, -0,013] ;
+           - rotations : q' = reposVersil x reposJoueur^-1 x q ;
+           - échelles : 1. */
+        clip.tracks.forEach(function (track) {
+          var dot = track.name.lastIndexOf('.');
+          var bone = track.name.slice(0, dot).replace(/[^A-Za-z0-9]/g, '');
+          var prop = track.name.slice(dot + 1);
+          var restP = playerBoneRest[bone], restV = versilBoneRest[bone];
+          if (!restP || !restV) return;
+          var vals = track.values;
+          if (prop === 'position') {
+            for (var k = 0; k + 2 < vals.length; k += 3) {
+              if (bone === 'mixamorigHips') {
+                var px = vals[k], py = vals[k + 1], pz = vals[k + 2];
+                vals[k] = px * 0.005012;
+                vals[k + 1] = -pz * 0.005012;
+                vals[k + 2] = py * 0.005012;
+              } else {
+                vals[k] = restV.pos.x; vals[k + 1] = restV.pos.y; vals[k + 2] = restV.pos.z;
+              }
+            }
+          } else if (prop === 'quaternion') {
+            var corr = restV.quat.clone().multiply(restP.quat.clone().invert());
+            var q = new THREE.Quaternion();
+            for (var k2 = 0; k2 + 3 < vals.length; k2 += 4) {
+              q.set(vals[k2], vals[k2 + 1], vals[k2 + 2], vals[k2 + 3]);
+              q.premultiply(corr);
+              vals[k2] = q.x; vals[k2 + 1] = q.y; vals[k2 + 2] = q.z; vals[k2 + 3] = q.w;
+            }
+          } else if (prop === 'scale') {
+            for (var k3 = 0; k3 < vals.length; k3++) vals[k3] = 1;
+          }
+        });
+        var act = versilMixer.clipAction(clip);
+        if (name === 'walk') act.timeScale = VERSIL_WALK_SPEED / 1.59;
+        versilClips[name] = act;
+        return;
+      }
     }
-  }
+  });
+}
+function versilSitAtDesk() {
+  if (!versil) return;
+  versil.position.set(mX(VERSIL_HOME.lx), VERSIL_SEAT_Y, mZ(VERSIL_HOME.lz));
+  versil.rotation.y = VERSIL_HOME.h;
+  versilPlayClip(versilClips.sit_talk ? 'sit_talk' : 'idle');
+}
+/* ?v=48 : replacé pendant le fondu d'entrée (invisible) près de la
+   voiture vedette — plus d'apparition de nulle part, plus de longue
+   traversée depuis le bureau. */
+function prepareVersilGreeting() {
+  versilBubbleShow(false);
+  versilScene = null;
+  if (!versil) return;
+  versil.position.set(mX(VERSIL_SHOW.lx), MADRIDAZ_FLOOR, mZ(VERSIL_SHOW.lz));
+  versil.rotation.y = VERSIL_SHOW.h;
+  versilPlayClip('idle');
 }
 /* BFS sur la grille du showroom (fonction pure, testée en harnais) :
    g = {ox, oz, cell, nx, nz}, data = bits (1 = bloqué), coordonnées
@@ -6215,47 +6739,53 @@ function versilSceneEnd(unlock) {
   if (S.actionCamYaw !== null && versilScene && versilScene.camForced) S.actionCamYaw = null;
   if (unlock) S.inputLocked = false;
   versilScene = null;
-  versilPlayClip('idle');
+  versilSitAtDesk();   // ?v=48 : toute fin de scène = assis à son bureau
+}
+function versilReturnPath() {
+  var home = { x: mX(VERSIL_WALK_HOME.lx), z: mZ(VERSIL_WALK_HOME.lz) };
+  var path = versilScenePath(IGRIDS[4], igridData[4], versil.position.x, versil.position.z, home.x, home.z);
+  if (path) path.push({ x: home.x, z: home.z });
+  return path;
+}
+function versilStartReturn(free) {
+  var sc = versilScene;
+  versilBubbleShow(false);
+  if (S.actionCamYaw !== null && sc && sc.camForced) S.actionCamYaw = null;
+  S.inputLocked = false;   // ?v=48 : contrôles rendus dès le retour, pas après
+  var path = versilReturnPath();
+  if (!path) { versilSceneEnd(false); return; }
+  sc.phase = 'return-free'; sc.t = 0; sc.path = path; sc.seg = 1;
+  sc.returnMax = versilPathLength(path) / VERSIL_WALK_SPEED + 8;
+  versilPlayClip('walk');
 }
 /* Passage de la scène (bouton / Échap) : contrôles rendus tout de
    suite, Versil rentre à son bureau en arrière-plan. */
 function skipVersilScene() {
-  if (!versilScene || versilScene.phase === 'return-free') return;
-  versilBubbleShow(false);
-  if (S.actionCamYaw !== null && versilScene.camForced) S.actionCamYaw = null;
-  S.inputLocked = false;
-  var home = { x: mX(VERSIL_HOME.lx), z: mZ(VERSIL_HOME.lz) };
-  var path = versilScenePath(IGRIDS[4], igridData[4], versil.position.x, versil.position.z, home.x, home.z);
-  if (!path) { versil.position.set(home.x, MADRIDAZ_FLOOR, home.z); versil.rotation.y = VERSIL_HOME.h; versilScene = null; versilPlayClip('idle'); return; }
-  path.push({ x: home.x, z: home.z });   // segment final exact jusqu'au poste
-  versilScene.phase = 'return-free';
-  versilScene.path = path; versilScene.seg = 1; versilScene.t = 0;
-  versilPlayClip('walk');
+  if (!versilScene || versilScene.phase === 'return-free' || versilScene.phase === 'settle') return;
+  versilStartReturn(true);
 }
 function startVersilScene() {
   if (versilScene || !versil || !versilMixer || !player) return;
   if (S.isInside !== 'madridaz' || S.mode !== 'foot') return;
   try {
-    /* Point d'arrêt : à distance de conversation du joueur, du côté
-       de Versil. Si le joueur est mal placé (contre un mur/voiture),
-       la cellule libre la plus proche prend le relais. */
+    /* Point d'arrêt à distance de conversation, du côté de Versil.
+       Depuis le spawn (0 ; 7,2) et Versil devant la vedette (0 ; -2,7),
+       c'est (0 ; 5,5) : une seule ligne droite sur le tapis, ~3,7 s. */
     var px = player.position.x, pz = player.position.z;
-    var hx = mX(VERSIL_HOME.lx), hz = mZ(VERSIL_HOME.lz);
-    var dx = hx - px, dz = hz - pz, dl = Math.hypot(dx, dz) || 1;
+    var dx = versil.position.x - px, dz = versil.position.z - pz;
+    var dl = Math.hypot(dx, dz) || 1;
     var stopX = px + dx / dl * VERSIL_TALK_DIST, stopZ = pz + dz / dl * VERSIL_TALK_DIST;
     var path = versilScenePath(IGRIDS[4], igridData[4], versil.position.x, versil.position.z, stopX, stopZ);
-    if (!path) return;   // aucun trajet sûr : pas de scène, jeu normal
+    if (!path) return;
     cancelWalk();
     S.inputLocked = true;
     playClip('idle');
     versilScene = {
       phase: 'approach', t: 0, total: 0, path: path, seg: 1,
       stopX: stopX, stopZ: stopZ, bubbleOn: false, camForced: true,
-      approachMax: versilPathLength(path) / VERSIL_WALK_SPEED + 6
+      approachMax: versilPathLength(path) / VERSIL_WALK_SPEED + 5
     };
-    /* Cadrage : caméra derrière le joueur, face à Versil qui arrive.
-       Mécanisme scripté existant, paramètres caméra intacts. */
-    S.actionCamYaw = Math.atan2(dx, dz);
+    S.actionCamYaw = playerHeading;   // caméra déjà face à Versil : aucun pivot
     var bt = $('versil-bubble-text');
     if (bt) bt.textContent = VERSIL_GREET_TEXT;
     var sk = $('versil-skip');
@@ -6267,10 +6797,20 @@ function startVersilScene() {
     versilScene = null;
   }
 }
-/* Avance Versil le long de son trajet ; renvoie true à l'arrivée. */
+/* Avance Versil le long de son trajet (accélération / décélération
+   douces, foulée synchronisée) ; renvoie true à l'arrivée. */
 function versilFollowPath(dt) {
   var sc = versilScene;
-  var remain = VERSIL_WALK_SPEED * dt;
+  var remaining = 0;
+  for (var ri = sc.seg; ri < sc.path.length; ri++) {
+    var from = ri === sc.seg ? versil.position : sc.path[ri - 1];
+    remaining += Math.hypot(sc.path[ri].x - from.x, sc.path[ri].z - from.z);
+  }
+  var easeIn = Math.min(1, 0.45 + sc.t * 1.4);
+  var easeOut = remaining < 1.0 ? Math.max(0.35, remaining) : 1;
+  var speed = VERSIL_WALK_SPEED * easeIn * easeOut;
+  if (versilClips.walk) versilClips.walk.timeScale = speed / 1.59;
+  var remain = speed * dt;
   while (remain > 0 && sc.seg < sc.path.length) {
     var target = sc.path[sc.seg];
     var dx = target.x - versil.position.x, dz = target.z - versil.position.z;
@@ -6280,7 +6820,7 @@ function versilFollowPath(dt) {
     versil.position.x += dx / dist * step;
     versil.position.z += dz / dist * step;
     var th = Math.atan2(dx, dz);
-    versil.rotation.y = angleLerp(versil.rotation.y, th, 1 - Math.exp(-10 * dt));
+    versil.rotation.y = angleLerp(versil.rotation.y, th, 1 - Math.exp(-8 * dt));
     remain -= step;
     if (step >= dist) sc.seg++;
   }
@@ -6291,65 +6831,56 @@ function updateVersilScene(dt) {
   try {
     var sc = versilScene;
     sc.t += dt; sc.total += dt;
-    /* Filets anti-blocage : délai global + sortie du showroom. */
-    if (sc.total > 45 || (sc.phase !== 'return-free' && S.isInside !== 'madridaz')) {
-      var home0 = { x: mX(VERSIL_HOME.lx), z: mZ(VERSIL_HOME.lz) };
-      versil.position.set(home0.x, MADRIDAZ_FLOOR, home0.z);
-      versil.rotation.y = VERSIL_HOME.h;
+    if (sc.total > 35 || (sc.phase !== 'return-free' && sc.phase !== 'settle' && S.isInside !== 'madridaz')) {
       versilSceneEnd(true);
       return;
     }
     if (sc.phase === 'approach') {
       var arrived = versilFollowPath(dt);
-      /* Le joueur pivote doucement face à Versil pendant l'approche. */
       var fx = versil.position.x - player.position.x, fz = versil.position.z - player.position.z;
       playerHeading = angleLerp(playerHeading, Math.atan2(fx, fz), 1 - Math.exp(-3 * dt));
       S.actionCamYaw = playerHeading;
       if (arrived || sc.t > sc.approachMax) {
         sc.phase = 'greet'; sc.t = 0;
-        var gx = player.position.x - versil.position.x, gz = player.position.z - versil.position.z;
-        versil.rotation.y = Math.atan2(gx, gz);   // face au joueur
-        playerHeading = Math.atan2(-gx, -gz);
-        S.actionCamYaw = playerHeading;
+        sc.faceVersil = Math.atan2(player.position.x - versil.position.x,
+                                   player.position.z - versil.position.z);
+        sc.facePlayer = Math.atan2(-(player.position.x - versil.position.x),
+                                   -(player.position.z - versil.position.z));
         versilPlayClip('greeting', false);
       }
     } else if (sc.phase === 'greet') {
-      if (!sc.bubbleOn && sc.t > 0.45) {
+      /* Rotation douce face à face (plus de snap). */
+      versil.rotation.y = angleLerp(versil.rotation.y, sc.faceVersil, 1 - Math.exp(-6 * dt));
+      playerHeading = angleLerp(playerHeading, sc.facePlayer, 1 - Math.exp(-6 * dt));
+      S.actionCamYaw = playerHeading;
+      if (!sc.bubbleOn && sc.t > 0.3) {
         sc.bubbleOn = true;
         versilBubbleShow(true);
         var sk = $('versil-skip');
         if (sk) sk.classList.add('show');
       }
       versilBubblePlace();
-      /* Salut (5,3 s) puis parole pendant la lecture de la bulle. */
       if (sc.t > 5.3 && versilCurrentClip === 'greeting') versilPlayClip('talk');
-      if (sc.t > 9.0) {
-        versilBubbleShow(false);
-        var home = { x: mX(VERSIL_HOME.lx), z: mZ(VERSIL_HOME.lz) };
-        var back = versilScenePath(IGRIDS[4], igridData[4], versil.position.x, versil.position.z, home.x, home.z);
-        if (!back) {
-          versil.position.set(home.x, MADRIDAZ_FLOOR, home.z);
-          versil.rotation.y = VERSIL_HOME.h;
-          versilSceneEnd(true);
-          return;
-        }
-        back.push({ x: home.x, z: home.z });   // segment final exact jusqu'au poste
-        sc.phase = 'return'; sc.t = 0; sc.path = back; sc.seg = 1;
-        sc.returnMax = versilPathLength(back) / VERSIL_WALK_SPEED + 6;
-        versilPlayClip('walk');
-      }
-    } else if (sc.phase === 'return' || sc.phase === 'return-free') {
+      if (sc.t > 5.4) versilStartReturn(true);   // ?v=48 : retour en arrière-plan, jeu rendu
+    } else if (sc.phase === 'return-free') {
       var homeArrived = versilFollowPath(dt);
-      var maxT = sc.phase === 'return' ? (sc.returnMax || 20) : 30;
-      if (homeArrived || sc.t > maxT) {
-        versil.position.set(mX(VERSIL_HOME.lx), MADRIDAZ_FLOOR, mZ(VERSIL_HOME.lz));
-        versil.rotation.y = VERSIL_HOME.h;
-        versilSceneEnd(sc.phase === 'return');
+      if (homeArrived || sc.t > (sc.returnMax || 25)) {
+        sc.phase = 'settle'; sc.t = 0;
+        sc.settleFrom = { x: versil.position.x, y: versil.position.y, z: versil.position.z, h: versil.rotation.y };
+        versilPlayClip(versilClips.sit_talk ? 'sit_talk' : 'idle');
       }
+    } else if (sc.phase === 'settle') {
+      var k = clamp(sc.t / 0.6, 0, 1), e = k * k * (3 - 2 * k);
+      versil.position.set(
+        lerp(sc.settleFrom.x, mX(VERSIL_HOME.lx), e),
+        lerp(sc.settleFrom.y, VERSIL_SEAT_Y, e),
+        lerp(sc.settleFrom.z, mZ(VERSIL_HOME.lz), e));
+      versil.rotation.y = angleLerp(sc.settleFrom.h, VERSIL_HOME.h, e);
+      if (k >= 1) versilSceneEnd(false);
     }
   } catch (e) {
     if (window.console) console.error('[SRT] scène Versil interrompue :', e);
-    versilSceneEnd(true);   // jamais de contrôles perdus
+    versilSceneEnd(true);
   }
 }
 if (typeof window !== 'undefined' && window.addEventListener) {
@@ -6429,9 +6960,11 @@ function popMakeNPC(behavior) {
   var inner = popClone(tpl);
   var scale = 0.96 + popRand() * 0.08;   // variation de taille +-4 %
   inner.scale.setScalar(scale);
+  var npcMeshes = [];   // ?v=48 : cache culling d'ombres
   inner.traverse(function (o) {
     if (o.isMesh) {
       o.castShadow = true; o.receiveShadow = false;
+      npcMeshes.push(o);
     }
   });
   var group = new THREE.Group();
@@ -6447,7 +6980,7 @@ function popMakeNPC(behavior) {
   var npc = { group: group, inner: inner, mixer: mixer, actions: actions,
               behavior: behavior, heading: 0, speed: 0, route: null,
               seg: 0, segT: 0, dir: 1, phase: popRand() * 10,
-              talkTimer: 2 + popRand() * 4, talkClip: null, scale: scale, slug: v[0] };
+              talkTimer: 2 + popRand() * 4, talkClip: null, scale: scale, slug: v[0], meshes: npcMeshes };
   popGroup.add(group);
   popNPCs.push(npc);
   return npc;
@@ -6486,7 +7019,7 @@ function popAddBench(x, z, heading) {
   bench.traverse(function (o) {
     if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
   });
-  bench.position.set(x, 0, z);
+  bench.position.set(x, groundHeightAt(x, z, 0), z);   // ?v=48 : sur le trottoir
   bench.rotation.y = heading;
   popGroup.add(bench);
   var hw = Math.abs(Math.sin(heading)) > 0.5 ? 0.30 : 0.95;
@@ -6535,7 +7068,7 @@ function buildPopulation(gltf) {
   phoneSpots.forEach(function (s) {
     var npc = popMakeNPC('phone');
     if (!npc) return;
-    npc.group.position.set(s[0], 0, s[1]);
+    npc.group.position.set(s[0], groundHeightAt(s[0], s[1], 0), s[1]);   // ?v=48
     npc.heading = s[2];
     npc.group.rotation.y = s[2];
     popPlay(npc, npc.actions.talk ? 'talk' : 'idle', 0.7);
@@ -6556,7 +7089,7 @@ function buildPopulation(gltf) {
       if (!npc) return;
       var px = b[0] + Math.cos(b[2]) * off + Math.sin(b[2]) * 0.02;
       var pz = b[1] - Math.sin(b[2]) * off + Math.cos(b[2]) * 0.02;
-      npc.group.position.set(px, 0, pz);
+      npc.group.position.set(px, groundHeightAt(px, pz, 0), pz);   // ?v=48
       npc.heading = b[2];
       npc.group.rotation.y = b[2];
       popPlay(npc, 'sit', 1);
@@ -6572,7 +7105,8 @@ function buildPopulation(gltf) {
     [-0.45, 0.45].forEach(function (off, k) {
       var npc = popMakeNPC('talk');
       if (!npc) return;
-      npc.group.position.set(s[0] + Math.sin(baseH) * off, 0,
+      npc.group.position.set(s[0] + Math.sin(baseH) * off,
+                             groundHeightAt(s[0], s[1], 0),   // ?v=48
                              s[1] + Math.cos(baseH) * off);
       npc.heading = baseH + (k ? 0 : Math.PI);
       npc.group.rotation.y = npc.heading;
@@ -6608,7 +7142,7 @@ function popPlaceWalker(npc, dt) {
                             z + dz / len * npc.dir * 0.8)) {
     npc.dir = -npc.dir;
   }
-  npc.group.position.set(x, 0, z);
+  npc.group.position.set(x, groundHeightAt(x, z, 0), z);   // ?v=48 : pieds sur le trottoir
   var targetH = Math.atan2(dx * npc.dir, dz * npc.dir);
   npc.heading = angleLerp(npc.heading, targetH, dt > 0 ? Math.min(1, dt * 4) : 1);
   npc.group.rotation.y = npc.heading;
@@ -6630,7 +7164,8 @@ function updatePopulation(dt) {
     if (doCull) {
       npc.group.visible = dist < 140;
       var shadow = dist < 35;
-      npc.inner.traverse(function (o) { if (o.isMesh) o.castShadow = shadow; });
+      if (npc.meshes) npc.meshes.forEach(function (o) { o.castShadow = shadow; });
+      else npc.inner.traverse(function (o) { if (o.isMesh) o.castShadow = shadow; });
     }
     if (!npc.group.visible) {
       if (npc.behavior === 'walk') popPlaceWalker(npc, dt);
@@ -6792,6 +7327,8 @@ function cloneVehicle(key) {
   v.hit = orig && orig.hit ? { cx: orig.hit.cx, cz: orig.hit.cz, hx: orig.hit.hx, hz: orig.hit.hz } : null;
   v.len = v.hit ? v.hit.hz * 2 : 6.0;
   setShadow(grp, true, true);
+  v.meshes = [];   // ?v=48 : cache pour le culling d'ombres (plus de traverse)
+  grp.traverse(function (o) { if (o.isMesh) v.meshes.push(o); });
   scene.add(grp);
   return v;
 }
@@ -6844,7 +7381,7 @@ function maybeBuildTraffic() {
     var key = vehicleTemplates[sp[0]] ? sp[0] : avail[i % avail.length];
     var v = cloneVehicle(key);
     if (!v) return;
-    v.group.position.set(sp[1], 0, sp[2]);
+    v.group.position.set(sp[1], groundHeightAt(sp[1], sp[2], 0), sp[2]);   // ?v=48 : posée sur le trottoir
     v.heading = sp[3];
     v.group.rotation.y = sp[3];
     v.name = 'parked' + i;
@@ -6883,6 +7420,7 @@ function buildTrafficLights() {
     scene.add(g);
   });
 }
+var trafficLightState = '';
 function updateTrafficLights() {
   if (!trafficLightMats) return;
   var phase = trafficTime % 42;
@@ -6890,6 +7428,9 @@ function updateTrafficLights() {
     0: phase < 15 ? 'g' : (phase < 18 ? 'y' : 'r'),
     1: (phase >= 21 && phase < 36) ? 'g' : ((phase >= 36 && phase < 39) ? 'y' : 'r')
   };
+  var key = state[0] + state[1];
+  if (key === trafficLightState) return;   // ?v=48 : pas d'écriture par frame
+  trafficLightState = key;
   [0, 1].forEach(function (axis) {
     ['r', 'y', 'g'].forEach(function (c) {
       (trafficLightMats[axis][c] || []).forEach(function (mt) {
@@ -6901,6 +7442,17 @@ function updateTrafficLights() {
 /* Conducteurs PNJ assis dans les voitures de trafic (population
    ?v=44) : attachés dès que les deux systèmes sont prêts, quel que
    soit l'ordre de chargement des GLB. */
+/* ?v=48 : voitures garées posées sur leur sol réel (trottoir 0,12 /
+   chaussée 0,022), recalculé quand la ville arrive après elles. */
+function refreshParkedVehicleHeights() {
+  parkedCars.forEach(function (v) {
+    v.group.position.y = groundHeightAt(v.group.position.x, v.group.position.z, 0);
+  });
+  ['car2', 'sportcar2', 'jeep2', 'microbus4'].forEach(function (key) {
+    var v = vehicles[key];
+    if (v && v.group) v.group.position.y = groundHeightAt(v.group.position.x, v.group.position.z, 0);
+  });
+}
 function attachTrafficDrivers() {
   if (!trafficCars.length || !popTemplates || !Object.keys(popTemplates).length) return;
   trafficCars.forEach(function (v, i) {
@@ -6928,7 +7480,7 @@ function attachTrafficDrivers() {
 }
 function trafficPlace(v) {
   var p = trafficSample(v.route, v.s);
-  v.group.position.set(p.x, 0, p.z);
+  v.group.position.set(p.x, 0.022, p.z);   // ?v=48 : roues sur le voile asphalte
   v.heading = p.heading;
   v.group.rotation.y = p.heading;
 }
@@ -6954,7 +7506,8 @@ function updateTraffic(dt) {
     if (doCull) {
       v.group.visible = !inside && distPlayer < 170;
       var shadow = distPlayer < 60;
-      v.group.traverse(function (o) { if (o.isMesh) o.castShadow = shadow; });
+      if (v.meshes) v.meshes.forEach(function (o) { o.castShadow = shadow; });
+      else v.group.traverse(function (o) { if (o.isMesh) o.castShadow = shadow; });
     }
     var desired = v.cruise;   // le trafic continue de rouler même si le joueur est en intérieur (masqué)
     var fx = Math.sin(v.heading), fz = Math.cos(v.heading);
@@ -6978,12 +7531,17 @@ function updateTraffic(dt) {
     }
     // obstacle devant : joueur à pied, berline du joueur, piétons PNJ
     function obstacleAhead(ox, oz, radius) {
+      /* ?v=48 : détection à 32 m et courbe de freinage réelle
+         (v = sqrt(2*a*d), a = 5 m/s²) — à 11 m/s, arrêt en ~12 m,
+         largement avant le joueur. Avant : détection 18 m et
+         décélération 6 m/s², la voiture traversait le joueur. */
       var rx = ox - gp.x, rz = oz - gp.z;
       var ahead = rx * fx + rz * fz;
       var side = Math.abs(rx * fz - rz * fx);
-      if (ahead > 0 && ahead < 18 && side < 2.1 + radius) {
+      if (ahead > 0 && ahead < 32 && side < 2.1 + radius) {
         var stopAt = 5.5 + radius;
-        desired = Math.min(desired, ahead < stopAt ? 0 : v.cruise * (ahead - stopAt) / 10);
+        var d = Math.max(0, ahead - stopAt);
+        desired = Math.min(desired, Math.sqrt(2 * 5.0 * d));
       }
     }
     if (!inside) obstacleAhead(px, pz, S.mode === 'car' ? 2.2 : 0.5);
@@ -7020,7 +7578,7 @@ function updateTraffic(dt) {
     }
     // accélération / freinage progressifs
     if (v.speed < desired) v.speed = Math.min(desired, v.speed + 2.4 * dt);
-    else v.speed = Math.max(desired, v.speed - 6.0 * dt);
+    else v.speed = Math.max(desired, v.speed - 9.0 * dt);   // ?v=48 : freinage franc
     var prevHeading = v.heading;
     v.s += v.speed * dt;
     trafficPlace(v);
@@ -7143,6 +7701,9 @@ var turnVel = 0;                // vitesse de virage courante amortie (rad/s)
 function dampTo(cur, target, lambda, dt) { return cur + (target - cur) * (1 - Math.exp(-lambda * dt)); }
 function updatePlayer(dt) {
   if (!player) return;
+  /* ?v=48 : assis au volant pendant la transition — ni sol, ni choix
+     d'animation à pied ne doivent écraser la pose assise. */
+  if (carSeated) { placeDriverInCar(); moveVel.x = 0; moveVel.z = 0; turnVel = 0; return; }
   if (S.mode !== 'foot' || S.lying || S.sitting) { moveVel.x = 0; moveVel.z = 0; turnVel = 0; return; }
 
   var moving = false, speedNow = 0;
@@ -7224,7 +7785,9 @@ function updatePlayer(dt) {
   // Sol
   {
     var gy = groundHeightAt(player.position.x, player.position.z, player.position.y);
-    if (gy >= player.position.y - 0.001) player.position.y = gy;
+    /* ?v=48 : montée visible mais douce sur le trottoir (0,12 m),
+       descente amortie — plus de snap ni de pieds enfoncés. */
+    if (gy > player.position.y) player.position.y = Math.min(gy, player.position.y + 2.4 * dt);
     else player.position.y = Math.max(gy, player.position.y - 14 * dt);
   }
   if (!S.busyAction) {
@@ -7781,6 +8344,7 @@ function addInteriorBackdrop(parent, cx, cy, cz, w, h, d, name) {
    à l'ancien test 2D). */
 function registerFadeWall(mesh, x0, z0, x1, z1, space, y0, y1, kind, opts) {
   if (!mesh || !mesh.material) return;
+  if (isPermanentHidden(mesh)) return;   // ?v=48 : jamais ré-affiché par le fondu
   var mats = [];
   function prep(m) {
     var c = m.clone();
@@ -7897,9 +8461,14 @@ function segHitsBox(cx, cy, cz, px, py, pz, e) {
        intérieure : indoor = mode 'foot' ET playerZone() !== 'out' —
        dès la sortie, toutes les cibles reviennent à 1 (opaque).
    ===================================================================== */
+var wallFadeSettled = false, wallFadeLen = -1;
 function updateWallFade(dt) {
   if (!fadeWalls.length || !player || !camera) return;
   var indoor = S.mode === 'foot' && playerZone() !== 'out';   // jamais de transparence en extérieur
+  /* ?v=48 : en extérieur, une fois tout restauré opaque, on ne boucle
+     plus sur des centaines de maillages à chaque frame. */
+  if (!indoor && wallFadeSettled && wallFadeLen === fadeWalls.length) return;
+  if (indoor) wallFadeSettled = false;
   var zone = playerZone();
   var cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
   var px = player.position.x, pz = player.position.z;
@@ -7940,6 +8509,7 @@ function updateWallFade(dt) {
        un vrai plafond fantôme, le personnage reste visible dessous,
        et le fond opaque de coque (addInteriorBackdrop) interdit de
        voir la ville/le ciel à travers. Caméra maison inchangée. */
+    if (e.mesh.userData.permanentHide) { e.mesh.visible = false; continue; }   // ?v=48
     e.forceHide = false;
     /* PASSE ?v=23 (point 4, retour réel de Naya : « plafond
        transparent ≠ ciel visible ») — les plafonds/dalles ne sont
@@ -7979,9 +8549,13 @@ function updateWallFade(dt) {
         mm.m.depthWrite = e.cur > 0.6;
       }
       e.mesh.visible = e.cur > 0.02;
-    } else if (!e.mesh.visible && e.cur > 0.02) {
+    } else if (!e.mesh.visible && e.cur > 0.02 && !e.mesh.userData.permanentHide) {
       e.mesh.visible = true;   // sortie d'un masquage de repli : le maillage réapparaît
     }
+  }
+  if (!indoor) {
+    wallFadeSettled = fadeWalls.every(function (e) { return e.cur === 1; });
+    wallFadeLen = fadeWalls.length;
   }
 }
 /* PASSE N°3 — point bloquant pour la caméra EXTÉRIEURE : cellule de la
@@ -8747,6 +9321,7 @@ function enterBuilding(entry) {
   fadeTransition(function () {
     S.isInside = entry.id;
     S.inStudioCell = false;
+    if (entry.id === 'madridaz') prepareVersilGreeting();   // ?v=48 : pendant le fondu, invisible
     player.position.set(entry.shell.x + entry.spawn.lx, entry.spawn.y, entry.shell.z + entry.spawn.lz);
     playerHeading = entry.spawn.h;   // yaw aligné sur le sens d'entrée : aucune rotation surprise
     player.rotation.y = playerHeading;
@@ -8797,41 +9372,87 @@ function animateCarDoor(open) {
   var d = sedan.door, from = d.rotation.y, to = sedan.doorClosedY + (open ? -1.85 : 0);
   return tween(0.55, function (k) { d.rotation.y = lerp(from, to, k); });
 }
+/* ?v=48 — montée/descente voiture infaillible (retour PC : debout
+   tête dans le toit, sortie impossible). Causes corrigées :
+   - le clip assis « type » était écrasé par le choix d'animation à
+     pied (idle) et le sol ramenait le personnage à y = 0 pendant la
+     fermeture de portière : carSeated fige la pose assise au siège ;
+   - sortie refusée si vitesse > 0,6 et bouton désactivé : désormais
+     freinage forcé, sortie toujours possible vers un point libre
+     cherché autour de la voiture ;
+   - promesses sans filet : timeouts + finally, jamais de verrouillage. */
+var carTransition = false, carSeated = false;
+function promiseTimeout(p, ms) {
+  return Promise.race([p, new Promise(function (resolve) { setTimeout(resolve, ms); })]);
+}
+function findFreeExitSpot() {
+  var candidates = [[2.15, 1.2], [-2.15, 1.2], [2.15, -1.2], [-2.15, -1.2],
+                    [0, 4.2], [0, -4.2], [2.6, 0], [-2.6, 0]];
+  for (var ring = 0; ring < 4; ring++) {
+    for (var i = 0; i < candidates.length; i++) {
+      var lx = candidates[i][0] * (1 + ring * 0.45);
+      var lz = candidates[i][1] * (1 + ring * 0.45);
+      var p = sedan.group.localToWorld(new THREE.Vector3(lx, 0, lz));
+      if (collisionScore(p.x, p.z, 0.45, 0, 'player') <= 0) return p;
+    }
+  }
+  return carDoorWorld();   // dernier recours : la dépenetration libère ensuite
+}
 function enterCar() {
-  if (!sedan || S.mode !== 'foot') return;
+  if (!sedan || S.mode !== 'foot' || carTransition) return;
+  carTransition = true;
   S.inputLocked = true;
   var doorP = carDoorWorld();
-  walkTo(doorP.x, doorP.z, WALK_SPEED)
-    .then(function () { return animateCarDoor(true); })
+  promiseTimeout(walkTo(doorP.x, doorP.z, WALK_SPEED), 8000)
+    .then(function () { return promiseTimeout(animateCarDoor(true), 1200); })
     .then(function () {
-      /* ?v=47 : chauffeur VISIBLE assis au volant (avant, le
-         personnage était masqué : « il n'y a pas de chauffeur »). */
-      playClip('type');
+      carSeated = true;
+      playClip('type');          // assis, mains au volant (mesuré)
       placeDriverInCar();
-      return animateCarDoor(false);
+      return promiseTimeout(animateCarDoor(false), 1200);
     })
     .then(function () {
       S.mode = 'car';
-      S.inputLocked = false;
       camYaw = sedan.heading;
       toast('Conduite : flèches du clavier (ou joystick) · descendre = bouton doré');
+    })
+    .catch(function () {
+      if (S.mode !== 'car') { carSeated = false; playClip('idle'); }
+    })
+    .then(function () {
+      carTransition = false;
+      S.inputLocked = false;
     });
 }
 function exitCar() {
-  if (!sedan || S.mode !== 'car' || Math.abs(sedan.speed) > 0.6) return;
+  if (!sedan || S.mode !== 'car' || carTransition) return;
+  carTransition = true;
   S.inputLocked = true;
-  animateCarDoor(true)
+  sedan.speed = 0;               // ?v=48 : freinage forcé, sortie toujours possible
+  promiseTimeout(animateCarDoor(true), 1200)
     .then(function () {
-      var p = carDoorWorld();
+      var p = findFreeExitSpot();
+      carSeated = false;
+      S.mode = 'foot';
       player.position.set(p.x, groundHeightAt(p.x, p.z, 0), p.z);
       playerHeading = sedan.heading;
       player.rotation.y = sedan.heading;
       player.visible = true;
       playClip('idle');
-      return animateCarDoor(false);
+      return promiseTimeout(animateCarDoor(false), 1200);
+    })
+    .catch(function () {
+      carSeated = false;
+      if (S.mode === 'car') {
+        var p = findFreeExitSpot();
+        S.mode = 'foot';
+        player.position.set(p.x, groundHeightAt(p.x, p.z, 0), p.z);
+        player.visible = true;
+        playClip('idle');
+      }
     })
     .then(function () {
-      S.mode = 'foot';
+      carTransition = false;
       S.inputLocked = false;
       playClip('idle');
       saveGame();
@@ -8884,7 +9505,7 @@ function updateCar(dt) {
     v.speed *= 0.3; // obstacle : on s'arrête en douceur
   }
   v.group.position.x = res.x; v.group.position.z = res.z;
-  v.group.position.y = 0;
+  v.group.position.y = groundHeightAt(res.x, res.z, 0);   // ?v=48 : trottoir/chaussée
   v.group.rotation.y = v.heading;
   wheelSpin += v.speed * dt / (v.wheelRadius || 0.44);
   var spin = wheelSpin % (Math.PI * 2);
@@ -8895,29 +9516,41 @@ function updateCar(dt) {
   if (v.wheels['Roue_AvantGauche']) v.wheels['Roue_AvantGauche'].rotation.y = v.steer;
   if (v.wheels['Roue_AvantDroite']) v.wheels['Roue_AvantDroite'].rotation.y = v.steer;
   if (v.volant) v.volant.rotation.z = -v.steer * 2.4;   // ?v=47 : volant qui tourne
+  if (currentClip !== 'type') playClip('type');          // ?v=48 : pose assise réaffirmée
   placeDriverInCar();                                    // ?v=47 : chauffeur assis visible, suit la voiture
 }
 
 /* ---------- Bouton d'action contextuel ---------- */
 var currentAction = null;
 function triggerCurrentAction() {
-  if (!S.started || S.inputLocked || S.busyAction) return;
-  if (S.mode === 'car') { exitCar(); return; }
+  if (!S.started) return;
+  if (S.mode === 'car') { exitCar(); return; }   // ?v=48 : sortie toujours possible
+  if (S.inputLocked || S.busyAction) return;
   if (currentAction && !(currentAction.disabled && currentAction.disabled())) currentAction.action();
 }
+var actionUIState = '';
 function updateActionUI() {
   var btn = $('btn-action');
-  if (!S.started) { btn.classList.add('hidden'); return; }
-  if (S.inputLocked || S.busyAction) { btn.classList.add('hidden'); currentAction = null; return; }
+  function setUI(hidden, label, sub, disabled) {
+    var key = (hidden ? 'h' : 'v') + '|' + label + '|' + sub + '|' + (disabled ? 1 : 0);
+    if (key === actionUIState) return;   // ?v=48 : pas d'écriture DOM par frame
+    actionUIState = key;
+    btn.classList.toggle('hidden', hidden);
+    if (!hidden) {
+      $('action-label').textContent = label;
+      $('action-sub').textContent = sub;
+      btn.disabled = !!disabled;
+    }
+  }
+  if (!S.started) { setUI(true, '', '', false); return; }
   if (S.mode === 'car') {
-    btn.classList.remove('hidden');
-    $('action-label').textContent = 'Descendre de la voiture';
-    var stop = Math.abs(sedan ? sedan.speed : 0) <= 0.6;
-    $('action-sub').textContent = stop ? '' : 'Arrête-toi pour descendre';
-    btn.disabled = !stop;
     currentAction = null;
+    setUI(false, 'Descendre de la voiture',
+          Math.abs(sedan ? sedan.speed : 0) > 0.6 ? 'Freinage puis descente' : '',
+          carTransition);
     return;
   }
+  if (S.inputLocked || S.busyAction) { setUI(true, '', '', false); currentAction = null; return; }
   var best = null, bestD = 1e9;
   if (player) {
     for (var i = 0; i < interactables.length; i++) {
@@ -8930,13 +9563,11 @@ function updateActionUI() {
   }
   currentAction = best;
   if (best) {
-    btn.classList.remove('hidden');
-    $('action-label').textContent = typeof best.label === 'function' ? best.label() : best.label;
-    $('action-sub').textContent = typeof best.sub === 'function' ? best.sub() : (best.sub || '');
-    btn.disabled = !!(best.disabled && best.disabled());
-  } else {
-    btn.classList.add('hidden');
-  }
+    setUI(false,
+          typeof best.label === 'function' ? best.label() : best.label,
+          typeof best.sub === 'function' ? best.sub() : (best.sub || ''),
+          !!(best.disabled && best.disabled()));
+  } else setUI(true, '', '', false);
 }
 
 /* ---------- Guide du débutant + ligne cyan ----------
@@ -9619,11 +10250,12 @@ function updateGuide(dt) {
        studio, l'ascenseur n'est plus sur le trajet). */
     var nP = player.position, nDone = false;
     if (S.navTarget === 'maison') nDone = S.isInside === 'maison' || (!S.isInside && Math.hypot(nP.x - HOUSE_POS.x, nP.z - (HOUSE_POS.z + 5.4)) < 1.6);   // chantier 7c : arrivée mesurée à l'EntryAnchor (le point d'approche où le trait se termine), plus au centre de la porte derrière le mur
+    else if (S.navTarget === 'madridaz') nDone = S.isInside === 'madridaz' || (!S.isInside && Math.hypot(nP.x - 94.5, nP.z - (-72)) < 2.2);   // ?v=48 : parvis du Local MadRidaz
     else nDone = S.inStudioCell && Math.hypot(nP.x - cellX(4.38), nP.z - cellZ(-0.55)) < 2.4;   // ?v=27 : bureau de la cellule
     if (nDone) {
       var nWas = S.navTarget;
       stopNavGuide();
-      toast(nWas === 'maison' ? 'Te voilà à la maison.' : 'Te voilà au studio.', 3200);
+      toast(nWas === 'maison' ? 'Te voilà à la maison.' : (nWas === 'madridaz' ? 'Te voilà au Local MadRidaz.' : 'Te voilà au studio.'), 3200);
       if (S.guideOn && S.guideStep <= 3) buildGuidePath();   // le guide du débutant reprend la main s'il était actif
       return;
     }
@@ -9722,9 +10354,10 @@ function endGuide(finished) {
 var guideSig = '';
 function guideSignature() { return S.guideStep + '|' + (S.navTarget || '') + '|' + (S.isInside || '') + '|' + (S.inStudioCell ? 'cell' : 'hall') + '|' + (S.guideOn ? 1 : 0); }
 function refreshNavBtns() {
-  var bm = $('btn-nav-maison'), bs = $('btn-nav-studio');
+  var bm = $('btn-nav-maison'), bs = $('btn-nav-studio'), bd = $('btn-nav-madridaz');
   if (bm) bm.classList.toggle('active', S.navTarget === 'maison');
   if (bs) bs.classList.toggle('active', S.navTarget === 'studio');
+  if (bd) bd.classList.toggle('active', S.navTarget === 'madridaz');
 }
 function startNavGuide(target) {
   if (!S.started || !player) return;
@@ -9735,7 +10368,7 @@ function startNavGuide(target) {
   buildGuidePath();
   cyanPerf.lastClickMs = Math.round((performance.now() - clickT0) * 10) / 10;
   console.log('[trait cyan] clic « ' + target + ' » -> ligne prête en ' + cyanPerf.lastClickMs + ' ms');
-  toast(target === 'maison' ? 'Suis la ligne cyan jusqu\'à la maison.' : 'Suis la ligne cyan jusqu\'au studio.', 3200);
+  toast(target === 'maison' ? 'Suis la ligne cyan jusqu\'à la maison.' : (target === 'madridaz' ? 'Suis la ligne cyan jusqu\'au Local MadRidaz.' : 'Suis la ligne cyan jusqu\'au studio.'), 3200);
 }
 /* PASSE ?v=22 — PRÉCALCUL DES DEUX DESTINATIONS À L'ENTRÉE DE ZONE :
    dès que le joueur entre dans une zone (ville au démarrage, maison,
@@ -9781,12 +10414,21 @@ function refreshStats() {
   $('ui-money').textContent = fmt(S.money) + ' $';
   $('ui-listeners').textContent = fmt(S.listeners);
 }
+var gaugeEls = null, gaugeVals = {};
 function refreshGauges() {
-  [['faim', 'g-faim'], ['soif', 'g-soif'], ['energie', 'g-energie']].forEach(function (pair) {
-    var v = clamp(Math.round(S.gauges[pair[0]]), 0, 100);
-    var el = $(pair[1]);
-    el.querySelector('.gbar i').style.width = v + '%';
-    el.querySelector('.gval').textContent = v;
+  if (!gaugeEls) {
+    gaugeEls = {};
+    [['faim', 'g-faim'], ['soif', 'g-soif'], ['energie', 'g-energie']].forEach(function (pair) {
+      var el = $(pair[1]);
+      gaugeEls[pair[0]] = { bar: el.querySelector('.gbar i'), val: el.querySelector('.gval') };
+    });
+  }
+  ['faim', 'soif', 'energie'].forEach(function (name) {
+    var v = clamp(Math.round(S.gauges[name]), 0, 100);
+    if (gaugeVals[name] === v) return;   // ?v=48 : DOM seulement si ça change
+    gaugeVals[name] = v;
+    gaugeEls[name].bar.style.width = v + '%';
+    gaugeEls[name].val.textContent = v;
   });
 }
 function updateGauges(dt) {
@@ -10490,6 +11132,10 @@ function initUI() {
   $('btn-run').addEventListener('click', function () { setRunToggle(!runToggle); });
   $('btn-nav-maison').addEventListener('click', function () { startNavGuide('maison'); });
   $('btn-nav-studio').addEventListener('click', function () { startNavGuide('studio'); });
+  $('btn-nav-madridaz').addEventListener('click', function () { startNavGuide('madridaz'); });   // ?v=48
+  $('btn-nav-map').addEventListener('click', openCityMap);   // ?v=48
+  $('btn-map-close').addEventListener('click', closeCityMap);
+  $('map-canvas').addEventListener('click', mapCanvasClick);
   /* CHANTIER 6.3 ?v=21 — ZOOM SUPPRIMÉ : la distance caméra est FIXE
      partout (CAM_DIST). Les boutons zoom (+/-) sont MASQUÉS en CSS
      (display:none, éléments du DOM conservés) et leurs handlers
@@ -10540,6 +11186,7 @@ function initUI() {
     }, { passive: true });
   })();
   $('btn-menu').addEventListener('click', function () { $('modal-menu').classList.remove('hidden'); });
+  $('btn-menu-map').addEventListener('click', openCityMap);   // ?v=48
   $('btn-menu-close').addEventListener('click', function () { $('modal-menu').classList.add('hidden'); });
   $('btn-menu-goal').addEventListener('click', function () {
     $('modal-menu').classList.add('hidden');
