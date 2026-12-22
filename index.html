@@ -782,7 +782,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '50';
+var ASSET_VERSION = '51';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -4932,7 +4932,7 @@ function buildAllRoadOverlays(cityScene) {
        réelle : retirés du maillage ville (dalles supprimées) ;
      - triangles surélevés hors chaussée : voile pavés de Naya
        par-dessus (y + 0,004) + hauteur de sol 0,12 pour le joueur. */
-  var raised = [];
+  var raised = [], roadMarkings = [];   // ?v=51 : marquages d'origine du pack dans les chaussées
   cityScene.traverse(function (o) {
     if (!o.isMesh || !o.material || Array.isArray(o.material) ||
         (o.material.name !== 'Color' && o.material.name !== 'Color.001') ||
@@ -4949,7 +4949,7 @@ function buildAllRoadOverlays(cityScene) {
         var wx = e[0] * lx + e[4] * ly + e[8] * lz + e[12];
         var wy = e[1] * lx + e[5] * ly + e[9] * lz + e[13];
         var wz = e[2] * lx + e[6] * ly + e[10] * lz + e[14];
-        if (wy < 0.09 || wy > 0.14) { ok = false; break; }
+        if (wy < 0.03 || wy > 0.14) { ok = false; break; }   // ?v=51 : inclut les marquages plats y 0,047/0,082
         verts.push([wx, wy, wz]);
       }
       if (!ok) continue;
@@ -4960,6 +4960,22 @@ function buildAllRoadOverlays(cityScene) {
       var bx0 = Math.min(xs[0], xs[1], xs[2]), bx1 = Math.max(xs[0], xs[1], xs[2]);
       var bz0 = Math.min(zs[0], zs[1], zs[2]), bz1 = Math.max(zs[0], zs[1], zs[2]);
       if (bx1 - bx0 < 0.05 || bz1 - bz0 < 0.05) continue;
+      var cy51 = (ys[0] + ys[1] + ys[2]) / 3;
+      if (cy51 < 0.09) {
+        /* ?v=51 — TRAITS BLANCS RESTANTS (retour PC de Naya) : source
+           exacte mesurée dans ville-grande.glb (Blender) : 1 004
+           triangles plats du matériau Color à y = 0,047 / 0,082,
+           marquages d'origine du pack (doubles traits blancs, bandes
+           transversales, max 0,87 x 1,35 m), AU-DESSUS du voile route
+           de Naya (y 0,022) donc visibles au milieu des chaussées.
+           Collectés ici ; retirés plus bas si leur centroïde tombe
+           dans une pièce de chaussée. Zébras ?v=50 et lignes de bord
+           de la texture de Naya inchangés. */
+        if (bx1 - bx0 <= 1.0 && bz1 - bz0 <= 1.5)
+          roadMarkings.push({ cx: (xs[0] + xs[1] + xs[2]) / 3,
+                              cz: (zs[0] + zs[1] + zs[2]) / 3, mesh: o, tri: t });
+        continue;
+      }
       raised.push({ x0: bx0, z0: bz0, x1: bx1, z1: bz1,
                     cx: (xs[0] + xs[1] + xs[2]) / 3, cz: (zs[0] + zs[1] + zs[2]) / 3,
                     mesh: o, tri: t, verts: verts });
@@ -5182,6 +5198,23 @@ function buildAllRoadOverlays(cityScene) {
     });
     paverIdx.push(base, base + 1, base + 2);
   });
+  /* ?v=51 : retrait des marquages d'origine tombés dans une chaussée. */
+  var removedMarkings = 0;
+  roadMarkings.forEach(function (mk) {
+    /* centroïde dans une chaussée élargie de 0,35 m : attrape aussi
+       les 6 triangles de bordure mesurés qui dépassaient en lisière */
+    var inRoad51 = false;
+    for (var pi51 = 0; pi51 < pieces.length; pi51++) {
+      var pc51 = pieces[pi51];
+      if (mk.cx > pc51.x0 - 0.35 && mk.cx < pc51.x1 + 0.35 &&
+          mk.cz > pc51.z0 - 0.35 && mk.cz < pc51.z1 + 0.35) { inRoad51 = true; break; }
+    }
+    if (!inRoad51) return;
+    var key = mk.mesh.uuid;
+    if (!removals[key]) removals[key] = { mesh: mk.mesh, tris: {} };
+    if (!removals[key].tris[mk.tri]) { removals[key].tris[mk.tri] = true; removedMarkings++; }
+  });
+  stats.removedMarkings = removedMarkings;
   Object.keys(removals).forEach(function (key) {
     var rem = removals[key], geo = rem.mesh.geometry;
     var idx = geo.index.array, kept = [];
@@ -9443,6 +9476,45 @@ function exitCar() {
     });
 }
 var wheelSpin = 0;
+/* ?v=51 : profondeur de pénétration de la berline (emprise orientée
+   sedan.hit, marge 0,15 m) dans les autres véhicules (garés, trafic,
+   clones) — SAT sur les 4 axes des deux rectangles orientés.
+   0 = aucun contact. */
+function carVehiclePenetration(x, z, heading) {
+  if (!sedan || !sedan.hit) return 0;
+  var a = sedan.hit, margin = 0.15;
+  var acx = x + Math.cos(heading) * a.cx + Math.sin(heading) * a.cz;
+  var acz = z - Math.sin(heading) * a.cx + Math.cos(heading) * a.cz;
+  var aAx = [[Math.cos(heading), -Math.sin(heading)], [Math.sin(heading), Math.cos(heading)]];
+  var aHalf = [a.hx + margin, a.hz + margin];
+  var worst = 0;
+  function consider(o) {
+    if (!o || o === sedan || !o.hit || !o.group) return;
+    var th = o.group.rotation.y, b = o.hit;
+    var bcx = o.group.position.x + Math.cos(th) * b.cx + Math.sin(th) * b.cz;
+    var bcz = o.group.position.z - Math.sin(th) * b.cx + Math.cos(th) * b.cz;
+    var ddx = bcx - acx, ddz = bcz - acz;
+    if (ddx * ddx + ddz * ddz > 144) return;
+    var bAx = [[Math.cos(th), -Math.sin(th)], [Math.sin(th), Math.cos(th)]];
+    var bHalf = [b.hx + margin, b.hz + margin];
+    var minOverlap = Infinity;
+    var axes = [aAx[0], aAx[1], bAx[0], bAx[1]];
+    for (var i = 0; i < 4; i++) {
+      var ax = axes[i];
+      var dist = Math.abs(ddx * ax[0] + ddz * ax[1]);
+      var ra = aHalf[0] * Math.abs(aAx[0][0] * ax[0] + aAx[0][1] * ax[1]) +
+               aHalf[1] * Math.abs(aAx[1][0] * ax[0] + aAx[1][1] * ax[1]);
+      var rb = bHalf[0] * Math.abs(bAx[0][0] * ax[0] + bAx[0][1] * ax[1]) +
+               bHalf[1] * Math.abs(bAx[1][0] * ax[0] + bAx[1][1] * ax[1]);
+      var overlap = ra + rb - dist;
+      if (overlap <= 0) return;   // axe séparateur : pas de contact
+      if (overlap < minOverlap) minOverlap = overlap;
+    }
+    if (minOverlap > worst) worst = minOverlap;
+  }
+  for (var key in vehicles) consider(vehicles[key]);   // originaux + trafic + clones garés
+  return worst;
+}
 function updateCar(dt) {
   if (!sedan) return;
   if (S.mode !== 'car') return;
@@ -9464,26 +9536,29 @@ function updateCar(dt) {
   var dz = Math.cos(v.heading) * v.speed * dt;
   var prevX = v.group.position.x, prevZ = v.group.position.z;
   var res = collideMove(v.group.position.x, v.group.position.z, dx, dz, 1.7, 0, 'car');
-  /* ?v=47 : collision berline contre voitures garées et trafic
-     (emprises orientées v.hit, test du centre + nez de la berline). */
+  /* ?v=51 — COLLISION VOITURE CONTRE VOITURE (retour PC de Naya :
+     après un choc, bloqué, impossible de reculer/manœuvrer).
+     Cause ?v=47 : test par sondes avec marge +0,90 m ; dès qu'une
+     sonde touchait, retour à la position précédente et vitesse 0 à
+     CHAQUE frame — la position précédente étant déjà dans la zone
+     gonflée, même la marche arrière était refusée indéfiniment.
+     Désormais : pénétration OBB contre OBB (SAT, marge 0,15 m) et
+     dépenetration comme à pied (?v=48) : depuis une position libre,
+     aucun pas pénétrant ; depuis un contact, tout pas qui n'aggrave
+     pas la pénétration passe (recul, glissement latéral), avec
+     essais axe par axe pour glisser le long de la carrosserie. */
   (function () {
-    var probes = [[res.x, res.z],
-                  [res.x + Math.sin(v.heading) * 2.6, res.z + Math.cos(v.heading) * 2.6],
-                  [res.x - Math.sin(v.heading) * 2.6, res.z - Math.cos(v.heading) * 2.6]];
-    for (var key in vehicles) {
-      var o = vehicles[key];
-      if (!o || o === v || !o.hit || !o.group) continue;
-      var th = o.group.rotation.y, ct = Math.cos(th), st = Math.sin(th);
-      for (var pi = 0; pi < probes.length; pi++) {
-        var ddx = probes[pi][0] - o.group.position.x, ddz = probes[pi][1] - o.group.position.z;
-        var lx = ddx * ct - ddz * st, lz = ddx * st + ddz * ct;
-        if (Math.abs(lx - o.hit.cx) < o.hit.hx + 0.9 && Math.abs(lz - o.hit.cz) < o.hit.hz + 0.9) {
-          res = { x: prevX, z: prevZ };
-          v.speed = 0;
-          return;
-        }
-      }
+    var startPen = carVehiclePenetration(prevX, prevZ, v.heading);
+    function acceptable(x, z) {
+      var pen = carVehiclePenetration(x, z, v.heading);
+      return startPen > 0 ? pen <= startPen + 1e-6 : pen <= 0;
     }
+    if (acceptable(res.x, res.z)) return;
+    if (acceptable(res.x, prevZ)) { res = { x: res.x, z: prevZ }; return; }   // glissement X
+    if (acceptable(prevX, res.z)) { res = { x: prevX, z: res.z }; return; }   // glissement Z
+    res = { x: prevX, z: prevZ };
+    if (inp.f > 0.05 && v.speed > 0) v.speed = 0;        // choc frontal : arrêt, recul libre ensuite
+    else if (inp.f < -0.05 && v.speed < 0) v.speed = 0;  // choc arrière : idem
   })();
   if (Math.abs(res.x - v.group.position.x) < Math.abs(dx) * 0.4 && Math.abs(res.z - v.group.position.z) < Math.abs(dz) * 0.4 && (dx || dz)) {
     v.speed *= 0.3; // obstacle : on s'arrête en douceur
@@ -10054,10 +10129,12 @@ function buildGuidePathCompute() {
     aleg(startX, startZ, entry.anchor.x, entry.anchor.z);   // ?v=50 : départ aux pieds / à la voiture
   }
   var maisonE = interiorById('maison'), studioE = interiorById('studio'), madridazE = interiorById('madridaz');   // ?v=36
-  /* ?v=50 : le trait part des PIEDS du personnage (ou du centre de
-     la voiture en conduite), jamais de la caméra. */
-  var startX = (S.mode === 'car' && sedan) ? sedan.group.position.x : P.x;
-  var startZ = (S.mode === 'car' && sedan) ? sedan.group.position.z : P.z;
+  /* ?v=50 : le trait part des PIEDS du personnage, jamais de la
+     caméra. ?v=51 (retour PC de Naya) : en voiture il part de
+     l'AVANT, du capot (2,85 m devant le centre, sens de marche),
+     pas de derrière. */
+  var startPt = guideStartPoint();
+  var startX = startPt.x, startZ = startPt.z;
   leg(startX, startZ, 0);
   /* PASSE N°3 — segments intérieurs ROUTÉS (A* sur la grille réelle de
      la coque, voir astarInterior) au lieu des lignes droites qui
@@ -10151,7 +10228,7 @@ function buildGuidePathCompute() {
     else { doorLeg(studioE); }
   }
   guidePath = pts;
-  guideBuildPos = { x: P.x, z: P.z };
+  guideBuildPos = { x: startX, z: startZ };   // ?v=51 : capot en voiture
   guideSig = guideSignature();
   buildGuideLine();
 }
@@ -10208,10 +10285,20 @@ function buildGuideLine() {
 /* ?v=50 : premier point du ruban recalé chaque frame sur les pieds
    du personnage (ou le centre de la voiture) — le trait ne part plus
    de derrière / de la caméra quand on avance sans recalcul A*. */
+/* ?v=51 : point de départ du trait cyan — pieds du personnage à
+   pied, CAPOT (avant de la voiture) en conduite. */
+function guideStartPoint() {
+  if (S.mode === 'car' && sedan) {
+    var fx = Math.sin(sedan.heading), fz = Math.cos(sedan.heading);
+    return { x: sedan.group.position.x + fx * 2.85,
+             z: sedan.group.position.z + fz * 2.85 };
+  }
+  return { x: player.position.x, z: player.position.z };
+}
 function updateGuideStart() {
   if (!guideLine || !guidePath || guidePath.length < 2 || !player) return;
-  var sx = (S.mode === 'car' && sedan) ? sedan.group.position.x : player.position.x;
-  var sz = (S.mode === 'car' && sedan) ? sedan.group.position.z : player.position.z;
+  var sp51 = guideStartPoint();
+  var sx = sp51.x, sz = sp51.z;
   guidePath[0].x = sx; guidePath[0].z = sz;
   guidePath[0].y = guideY(sx, sz, 0);
   var pos = guideLine.geometry.attributes.position;
@@ -10265,7 +10352,7 @@ function updateGuide(dt) {
       if (S.guideOn && S.guideStep <= 3) buildGuidePath();   // le guide du débutant reprend la main s'il était actif
       return;
     }
-    if (guideSignature() !== guideSig || !guidePath.length || guideDeviation((S.mode === 'car' && sedan) ? sedan.group.position.x : nP.x, (S.mode === 'car' && sedan) ? sedan.group.position.z : nP.z) > 2.2) buildGuidePath();
+    if (guideSignature() !== guideSig || !guidePath.length || guideDeviation(guideStartPoint().x, guideStartPoint().z) > 2.2) buildGuidePath();
     setGuideLineVisible(true); updateGuideStart();   // ?v=50 : visible aussi en voiture, départ aux pieds/voiture
     guidePulse += dt;
     if (guideLine && guideLine.material) guideLine.material.opacity = 0.82 + 0.18 * Math.sin(guidePulse * 5);
