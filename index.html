@@ -956,7 +956,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '67';
+var ASSET_VERSION = '68';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -6516,17 +6516,21 @@ function curvedBuildings64(sc, T, sky) {
     color: 0x9a968e, roughness: 0.95, metalness: 0.0   // suite ?v=65 : béton franc, plus blanc
   });
   betonMat.normalScale.set(0.5, 0.5);
-  /* ?v=66 (retour Naya : vitres grises comme les murs) : vitres
-     TRANSPARENTES sur les bâtiments courbes bétonnés. */
+  /* ?v=68 (retour Naya ?v=67 : vitres encore grises comme les
+     murs — la transparence 0,32 laissait voir le fond gris) :
+     vitres BLANCHES très clair, effet transparent lumineux avec
+     reflet ciel, nettement distinctes du béton gris. Émissif
+     blanc-bleuté + opacité 0,92 : le fond ne grise plus. */
   var vitreMat = new THREE.MeshStandardMaterial({
-    name: 'VitresTransparentes66', color: 0x9fb6c4, roughness: 0.08, metalness: 0.0,
-    transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide
+    name: 'VitresBlanches68', color: 0xf2f8ff, roughness: 0.05, metalness: 0.35,
+    emissive: 0xcfe2f2, emissiveIntensity: 0.45,
+    transparent: true, opacity: 0.92, depthWrite: true, side: THREE.DoubleSide
   });
-  if (sky) { vitreMat.envMap = sky; vitreMat.envMapIntensity = 0.55; }
+  if (sky) { vitreMat.envMap = sky; vitreMat.envMapIntensity = 1.2; }
   addMesh('BetonCourbe64', betonPos, betonNor, betonUv, betonMat);
-  addMesh('VitresTransparentes66', vitrePos, vitreNor, vitreUv, vitreMat);
+  addMesh('VitresBlanches68', vitrePos, vitreNor, vitreUv, vitreMat);
   curved64Stats = stats;
-  if (window.console) console.log('[SRT] ?v=66 bâtiments courbes béton/vitres transparentes :', stats);
+  if (window.console) console.log('[SRT] ?v=68 bâtiments courbes béton/vitres blanches :', stats);
   return stats;
 }
 function textureCityExterior(sc) {
@@ -10725,10 +10729,14 @@ function recolorSedanBlue64(v) {
        échantillonnée sur la texture murs bleu grunge du Local
        MadRidaz (madridaz-murs-bleu-naya-diff.jpg, moyenne mesurée
        #074f9b, cluster dominant #0050a0), toit blanc conservé. */
-    var blueMat = new THREE.MeshStandardMaterial({ name: 'SedanBleuMadRidaz65', color: 0x074f9b, roughness: 0.35, metalness: 0.25 });
+    /* ?v=68 (retour Naya ?v=67 : pas assez foncé en jeu, le soleil
+       1,25 + ACES éclaircissent) : bleu marine nettement plus
+       sombre #032a5c, métal/reflet ciel réduits pour garder le
+       bleu foncé du rendu de référence. */
+    var blueMat = new THREE.MeshStandardMaterial({ name: 'SedanBleuFonce68', color: 0x032a5c, roughness: 0.3, metalness: 0.1 });
     var whiteMat = new THREE.MeshStandardMaterial({ name: 'SedanToitBlanc64', color: 0xf5f6f8, roughness: 0.4, metalness: 0.15 });
     var skyEnv = ensureSkyEnv();
-    if (skyEnv) { blueMat.envMap = skyEnv; blueMat.envMapIntensity = 0.45; /* ?v=65 : reflet ciel réduit, bleu foncé gardé */ whiteMat.envMap = skyEnv; whiteMat.envMapIntensity = 0.6; }
+    if (skyEnv) { blueMat.envMap = skyEnv; blueMat.envMapIntensity = 0.25; /* ?v=68 : reflet ciel encore réduit, bleu marine gardé */ whiteMat.envMap = skyEnv; whiteMat.envMapIntensity = 0.6; }
     /* ?v=66 — CAUSE PROUVÉE du beige persistant : dans sedan1.glb
        réel, les MAILLAGES s'appellent Plane.026/Plane.018/... et
        seuls les NŒUDS parents portent Carrosserie/Porte_* (groupes
