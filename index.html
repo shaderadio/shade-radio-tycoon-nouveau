@@ -525,7 +525,7 @@ var MAIRIE_ANCHOR = { x: 58.5, z: -39, h: Math.PI / 2 };  // sortie face route (
 var SHELL_CINEMA_POS = { x: 1300, y: -60, z: 0 };
 var CINEMA_FLOOR = SHELL_CINEMA_POS.y + 0.10;
 var CINEMA_POS = { x: 134.5, z: -39 };
-var CINEMA_ANCHOR = { x: 116.8, z: -39, h: -Math.PI / 2 };  // sortie face route (ouest)
+var CINEMA_ANCHOR = { x: 115.6, z: -39, h: -Math.PI / 2 };   // ?v=64 : devant le portail sous les affiches  // sortie face route (ouest)
 var HOUSE_FLOOR_RDC = SHELL_HOUSE_POS.y + 0.10;    // sol RDC maison (monde)
 var HOUSE_FLOOR_ETAGE = SHELL_HOUSE_POS.y + 3.29;  // sol étage maison (monde)
 var SAVE_KEY = 'srt2.save.v1';                 // NOUVELLES clés, préfixe srt2. (ancien jeu intouché)
@@ -650,7 +650,7 @@ var INTERIORS = [
     /* ?v=60 — Cinéma : seuil sur le parvis devant la porte centrale
        de la façade ouest (x 122), sortie face à la route (ouest). */
     id: 'cinema', label: 'Cinéma',
-    door: { x0: 118.6, z0: -41.2, x1: 122.0, z1: -36.8 },   // ?v=63 : seuil élargi devant la façade affiches (ouest), entrée par ce côté
+    door: { x0: 117.4, z0: -42.2, x1: 122.0, z1: -35.8 },   // ?v=64 : seuil du portail avancé sous les affiches   // ?v=63 : seuil élargi devant la façade affiches (ouest), entrée par ce côté
     anchor: CINEMA_ANCHOR,
     shell: SHELL_CINEMA_POS,
     spawn: { lx: -11.4, lz: 0, y: CINEMA_FLOOR, h: Math.PI / 2 },
@@ -922,7 +922,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '63';
+var ASSET_VERSION = '64';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -3497,6 +3497,14 @@ function applyAsset(key, gltf) {
              remplacés par le cinéma de Naya, partie extérieure
              réémise (aucun trou), sols/routes/trottoirs bas
              conservés sous le parvis. */
+          /* ?v=64 PANNEAUX EN LÉVITATION (photo Naya : panneau
+             « Play Beyond / Zone » flottant près du cinéma, son
+             bâtiment du pack ayant été clippé pour la parcelle) :
+             triangles matériau Billboard en hauteur dans le
+             secteur cinéma supprimés — propre, aucun flottement,
+             on rajoutera des panneaux plus tard. */
+          if (matName55.indexOf('Billboard') >= 0 && cy > 15 &&
+              cx > 108 && cx < 140 && cz > -20 && cz < 2) { removed53++; continue; }
           if (triMaxY > 0.35 &&
               triMaxX > 111 && triMinX < 150 && triMaxZ > -61 && triMinZ < -17 &&
               triRectOverlap55(vx0, vz0, vx1, vz1, vx2, vz2, 111, -61, 150, -17)) {
@@ -3953,8 +3961,25 @@ function applyAsset(key, gltf) {
       var nd = sc.getObjectByName(n); if (nd) nd.position.x += 1.85;
     });
     scene.add(sc);
-    /* ?v=63 : mobilier d'origine ?v=56 (recoloration ?v=57 annulée). */
+    /* ?v=64 : recoloration refit réintroduite (cuisine blanche,
+       canapé clair, bois clair, lit crème — matériaux clonés). */
     sc.traverse(function (o) {
+      if (o.isMesh && o.material && !Array.isArray(o.material)) {
+        var names64 = [], cur64 = o;
+        while (cur64) { if (cur64.name) names64.push(cur64.name); cur64 = cur64.parent; }
+        var joined64 = names64.join('|'), tint64 = null;
+        if (/MeubleBasCuisine|IlotCuisine|MeubleVasque/.test(joined64)) tint64 = 0xf6f2ea;
+        else if (/Maison_Canape|Maison_Fauteuil/.test(joined64)) tint64 = 0xe6e0d4;
+        else if (/TableManger|ChaiseManger|ChaiseSud|TableMangerSud/.test(joined64)) tint64 = 0xc9a06c;
+        else if (/Maison_Lit|Chevet/.test(joined64)) tint64 = 0xead9c2;
+        else if (/Bibliotheque|EtagereHaute/.test(joined64)) tint64 = 0xa9743f;
+        if (tint64 !== null) {
+          o.material = o.material.clone();
+          o.material.map = null;
+          o.material.color.setHex(tint64);
+          o.material.roughness = 0.82;
+        }
+      }
       var envM = ensureHouseEnv();
       if (o.isMesh && o.material && envM) { o.material.envMap = envM; o.material.envMapIntensity = 0.55; }
     });
@@ -4882,9 +4907,19 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
      refit ?v=57 ANNULÉ à sa demande — retour à l'intérieur ?v=56
      fonctionnel : murs bleus, tasseaux, parquet clair, mobilier
      d'origine. Mur TV tasseaux ?v=55 conservé. */
-  var wallSalon = wallMat(0x465f80), wallWarm = wallMat(0x465f80), wallCuisine = wallMat(0x465f80),
-      wallChambre = wallMat(0x465f80), wallBain = wallMat(0x465f80),   // ?v=25 : bleu validé 0x49688f légèrement désaturé/assombri (look GTA, même identité)
-      wallBlue = std({ color: 0x16283f, roughness: 0.9, metalness: 0.0 }, 0.3),
+  /* ?v=64 : refit maison réintroduit (référence FE70E169 de Naya).
+     Diagnostic ?v=57 : la disparition touchait AUSSI la tour et
+     l'extérieur, avant le dessin par zone — les éléments locaux du
+     refit (textures/teintes/meshes dans la coque) ne peuvent pas
+     masquer le personnage ni la tour ; c'est la surcharge globale
+     de rendu (toutes coques + ville dessinées en permanence, ?v=57
+     ajoutait hôpital/aire de jeux/PNJ accueil) qui faisait sauter
+     des meshes entiers. Depuis ?v=60/63 le dessin strict par zone
+     + pool de lumières constant suppriment cette surcharge : on
+     réintroduit donc le refit SANS aucune lumière ajoutée. */
+  var wallSalon = wallMat(0xf2e7d3), wallWarm = wallMat(0xf2e7d3), wallCuisine = wallMat(0xf2e7d3),
+      wallChambre = wallMat(0xf2e7d3), wallBain = wallMat(0xe8f0ee),   // ?v=25 : bleu validé 0x49688f légèrement désaturé/assombri (look GTA, même identité)
+      wallBlue = std({ color: 0x8a5a33, roughness: 0.9, metalness: 0.0 }, 0.3),
       trimGold = std({ color: 0xc9a227, emissive: 0x4a3200, metalness: 0.9, roughness: 0.32 }, 0.9),
       woodDark = std({ color: 0x6e4f2e, roughness: 0.78, metalness: 0.0 }),
       woodMid = std({ color: 0x8a6844, roughness: 0.74, metalness: 0.0 }),
@@ -4909,7 +4944,7 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
      PASSE REPEINTURE 2026-12-21 : espace ouvert et chambre en panneaux
      BLEU PROFOND, salon en LATTES DE BOIS verticales, bain inchangé
      (carrelage aqua). Cimaises et plinthes BLANCHES partout. */
-  var lowBlue = panelTexture('#38557c', 'rgba(16,26,44,0.85)'),
+  var lowBlue = panelTexture('#a9743f', 'rgba(80,48,20,0.85)'),
       lowSlat = function (len) { return verticalSlatTexture(Math.max(1, Math.round(len / 1.44)), 1); },
       lowSalon = lowSlat,
       lowBureau = lowBlue,
@@ -4927,17 +4962,17 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
      n'héritent que de sa carte de rugosité) ; albédo + normale + ARM
      (aoMap + roughnessMap, uv2 posé par pfloorUV2), répétitions à
      l'échelle réelle. Repli : les canvas procéduraux historiques. */
-  var pqMat = std({ map: houseTex('maison-parquet-diff.jpg', true, 10.6, 10.0, function () { return parquetTexture(false, 6, 6).image; }),
-                    normalMap: houseTex('maison-parquet-nor.jpg', false, 10.6, 10.0, flatNorImg), normalScale: new THREE.Vector2(0.5, 0.5),
-                    aoMap: houseTex('maison-parquet-arm.jpg', false, 10.6, 10.0, midArmImg), roughnessMap: houseTex('maison-parquet-arm.jpg', false, 10.6, 10.0, midArmImg), roughness: 1.0, metalness: 0.0 }, 0.5);   // ?v=63 : parquet clair ?v=56 restauré
+  var pqMat = std({ map: houseTex('maison-chevron-diff.jpg', true, 5.3, 5.0, function () { return parquetTexture(false, 6, 6).image; }),
+                    normalMap: houseTex('maison-chevron-nor.jpg', false, 5.3, 5.0, flatNorImg), normalScale: new THREE.Vector2(0.5, 0.5),
+                    aoMap: houseTex('maison-chevron-arm.jpg', false, 5.3, 5.0, midArmImg), roughnessMap: houseTex('maison-chevron-arm.jpg', false, 5.3, 5.0, midArmImg), roughness: 1.0, metalness: 0.0 }, 0.5);   // ?v=63 : parquet clair ?v=56 restauré
   pfloorUV2(18.0, 17.0, pqMat, -4, 0, G);           // ESPACE OUVERT : UN seul parquet clair continu sur x[-13 ; 5], z[-8,5 ; 8,5]
   var mbMat = std({ color: 0xdfe9e8, map: houseTex('maison-marbre-diff.jpg', true, 5.2, 4.2, function () { return tileTexture('#a8d4d8', '#eef6f4', 5, 4).image; }),
                     normalMap: houseTex('maison-marbre-nor.jpg', false, 5.2, 4.2, flatNorImg), normalScale: new THREE.Vector2(0.4, 0.4),
                     aoMap: houseTex('maison-marbre-arm.jpg', false, 5.2, 4.2, midArmImg), roughnessMap: houseTex('maison-marbre-arm.jpg', false, 5.2, 4.2, midArmImg), roughness: 1.0, metalness: 0.0 }, 0.55);
   pfloorUV2(7.73, 6.23, mbMat, 8.99, -5.24, G); // BAIN : pierre claire teintée froid (remplace les carreaux aqua procéduraux au sol ; le bandeau bas aqua des murs est conservé)
-  var pcMat = std({ map: houseTex('maison-parquet-chambre-diff.jpg', true, 4.5, 6.0, function () { return parquetTexture(true, 3, 4).image; }),
-                    normalMap: houseTex('maison-parquet-nor.jpg', false, 4.5, 6.0, flatNorImg), normalScale: new THREE.Vector2(0.5, 0.5),
-                    aoMap: houseTex('maison-parquet-arm.jpg', false, 4.5, 6.0, midArmImg), roughnessMap: houseTex('maison-parquet-arm.jpg', false, 4.5, 6.0, midArmImg), roughness: 1.0, metalness: 0.0 }, 0.5);
+  var pcMat = std({ map: houseTex('maison-chevron-diff.jpg', true, 2.27, 3.0, function () { return parquetTexture(true, 3, 4).image; }),
+                    normalMap: houseTex('maison-chevron-nor.jpg', false, 2.27, 3.0, flatNorImg), normalScale: new THREE.Vector2(0.5, 0.5),
+                    aoMap: houseTex('maison-chevron-arm.jpg', false, 2.27, 3.0, midArmImg), roughnessMap: houseTex('maison-chevron-arm.jpg', false, 2.27, 3.0, midArmImg), roughness: 1.0, metalness: 0.0 }, 0.5);
   pfloorUV2(7.73, 10.23, pcMat, 8.99, 3.24, G);      // CHAMBRE : parquet bois CHAUD (référence chambre gamer de Naya — bruns chauds ; les murs restent bleu 0x49688f)
 
   /* ----- Murs (segments alignés sur les colliders) ----- */
@@ -5032,11 +5067,11 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
      dedans (voir updateWallFade), transparence 3D en plus. Les
      disques lumineux et halos, eux, restent visibles (déco du
      plafond, jamais enregistrés). */
-  var houseCeilMesh = pbox(26.5, 0.15, 17.5, std({ color: 0xf5efe2, map: stuccoDiff, normalMap: stuccoNor, normalScale: new THREE.Vector2(0.25, 0.25), roughness: 0.95, metalness: 0.0 }, 0.3), 0, 3.67, 0, G);   // ?v=63 : plafond stucco ?v=56 restauré   // ?v=24 : plafond en stucco PBR comme les murs (teinte crème conservée)
+  var houseCeilMesh = pbox(26.5, 0.15, 17.5, std({ color: 0xc79a68, map: houseTex('ext-bois-diff.jpg', true, 9, 6), normalMap: houseTex('ext-bois-nor.jpg', false, 9, 6, flatNorImg), normalScale: new THREE.Vector2(0.4, 0.4), roughness: 0.85, metalness: 0.0 }, 0.35), 0, 3.67, 0, G);   // ?v=63 : plafond stucco ?v=56 restauré   // ?v=24 : plafond en stucco PBR comme les murs (teinte crème conservée)
   registerFadeWall(houseCeilMesh, HX(-13.25), HZ(-8.75), HX(13.25), HZ(8.75), 'maison', HOUSE_FLOOR_RDC + 3.55, HOUSE_FLOOR_RDC + 3.80, 'ceil-house');
   function addHalo(x, y, z, s) { var sp = haloSprite(s); sp.position.set(x, y, z); G.add(sp); }
   [[-8.2, 0.5, 2.3], [0.75, -5.25, 2.0], [0.75, 3.25, 2.1], [9, -5.25, 1.8], [9, 3.25, 2.2]].forEach(function (dp) {
-    var disc = new THREE.Mesh(new THREE.CircleGeometry(0.34, 20), new THREE.MeshBasicMaterial({ color: 0xfff3d6 }));
+    var disc = new THREE.Mesh(new THREE.CircleGeometry(0.11, 20), new THREE.MeshBasicMaterial({ color: 0xfff3d6 }));
     disc.rotation.x = Math.PI / 2;
     disc.position.set(dp[0], 3.58, dp[1]);
     G.add(disc);
@@ -5048,6 +5083,24 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
   registerFadeWall(beamA, HX(-6.31), HZ(-8.3), HX(-6.09), HZ(8.3), 'maison', HOUSE_FLOOR_RDC + 3.30, HOUSE_FLOOR_RDC + 3.58, 'beam');
   var beamB = pbox(0.22, 0.22, 16.6, woodDark, -10.4, 3.44, 0, G);
   registerFadeWall(beamB, HX(-10.51), HZ(-8.3), HX(-10.29), HZ(8.3), 'maison', HOUSE_FLOOR_RDC + 3.30, HOUSE_FLOOR_RDC + 3.58, 'beam');
+  /* ?v=64 : poutres + appliques émissives (AUCUNE lumière ajoutée)
+     + étagères cuisine du refit, tous dans la coque maison. */
+  [-2.0, 2.2, 6.4, 10.6].forEach(function (bx64) {
+    var bm64 = pbox(0.24, 0.24, 16.6, woodDark, bx64, 3.43, 0, G);
+    registerFadeWall(bm64, HX(bx64 - 0.12), HZ(-8.3), HX(bx64 + 0.12), HZ(8.3), 'maison', HOUSE_FLOOR_RDC + 3.28, HOUSE_FLOOR_RDC + 3.58, 'beam');
+  });
+  [[-12.78, -3.7, Math.PI / 2], [-12.78, 4.7, Math.PI / 2], [4.8, 0.6, -Math.PI / 2], [-7.5, 8.28, Math.PI]].forEach(function (ap64) {
+    var sconce64 = pbox(0.07, 0.22, 0.16, std({ color: 0xffe2b0, emissive: 0xffb45e, emissiveIntensity: 1.6, roughness: 0.6 }), ap64[0], 2.25, ap64[1], G);
+    sconce64.rotation.y = ap64[2];
+    addHalo(ap64[0], 2.25, ap64[1], 1.1);
+  });
+  [1.95, 2.35].forEach(function (sy64) { pbox(2.6, 0.05, 0.28, woodMid, 1.8, sy64, 8.22, G); });
+  [[0.9, 2.08], [1.5, 2.08], [2.2, 2.48], [2.8, 2.08]].forEach(function (jr64) {
+    var jar64 = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.2, 10), white);
+    jar64.position.set(jr64[0], jr64[1], 8.22); G.add(jar64);
+  });
+  var shelfPlant64 = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 8), lam(0x4c8a3e));
+  shelfPlant64.position.set(2.9, 2.55, 8.22); G.add(shelfPlant64);
   /* Montants dorés des ouvertures (finition) */
   function trimV(x, z) { pbox(0.1, 2.42, 0.1, trimGold, x, 1.21, z, G); }
   function trimL(x, z, alongZ, len) { if (alongZ) pbox(0.26, 0.12, len, trimGold, x, 2.48, z, G); else pbox(len, 0.12, 0.26, trimGold, x, 2.48, z, G); }
@@ -5117,8 +5170,8 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
     }
     G.add(grp);
   }
-  fakeWindow(-9.5, -8.33, 0, 1.7, 1.78, 0x7a3038); fakeWindow(-5.5, -8.33, 0, 1.7, 1.78, 0x7a3038);
-  fakeWindow(-9.5, 8.33, Math.PI, 1.7, 1.78, 0x7a3038); fakeWindow(-5.5, 8.33, Math.PI, 1.7, 1.78, 0x7a3038);
+  fakeWindow(-9.5, -8.33, 0, 1.7, 1.78, 0xf3ead8); fakeWindow(-5.5, -8.33, 0, 1.7, 1.78, 0xf3ead8);
+  fakeWindow(-9.5, 8.33, Math.PI, 1.7, 1.78, 0xf3ead8); fakeWindow(-5.5, 8.33, Math.PI, 1.7, 1.78, 0xf3ead8);
   fakeWindow(-2.55, -8.33, 0, 1.5, 1.78, 0x8a7360); fakeWindow(3.2, -8.33, 0, 1.5, 1.78, 0x8a7360);   // ?v=55 : fenêtre ouest entièrement sur le segment de mur x[-3,38 ; -1,15] (était à -1,6, à cheval sur le jour de porte)
   fakeWindow(3.45, 8.33, Math.PI, 1.3, 1.78, 0xa8573c);
   fakeWindow(9.0, 8.33, Math.PI, 1.9, 1.78, 0x5a6b84);
@@ -5157,7 +5210,7 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
   miniPot.position.set(-12.6, 0.63, 1.5); G.add(miniPot);
   var miniFol = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), lam(0x4c8a3e));
   miniFol.position.set(-12.6, 0.82, 1.5); G.add(miniFol);
-  pfloor(4.8, 5.4, rugMat(), -10.05, 0.5, G, 0.02); // tapis (?v=24 : PBR — albédo canvas conservé + normale de tissage procédurale, voir rugMat)
+  pfloor(5.8, 6.6, rugMat(), -10.05, 0.5, G, 0.02);   // ?v=64 grand tapis clair // tapis (?v=24 : PBR — albédo canvas conservé + normale de tissage procédurale, voir rugMat)
   pbox(0.32, 0.035, 0.24, lam(0xa33), -10.9, 0.41, 0.28, G);                              // livres sur la vraie table basse (plateau 0,39)
   pbox(0.28, 0.03, 0.21, lam(0x2e4a6b), -10.89, 0.443, 0.29, G);
   var mug = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.09, 10), white);
@@ -6173,10 +6226,170 @@ function applyTowerFacadeTexture(sc, T, sky) {
   towerFacadeStats = stats;
   return stats;
 }
+/* Suite ?v=64 (demande Naya, capture 4E2BB282 : bâtiments blancs
+   courbes, vitres bleues, arbres sur le toit) : essai réaliste
+   BÉTON + VITRES FUMÉES, uniquement ce type de bâtiment.
+   Signature mesurée sur ville-grande.glb réel (Blender + rendu
+   d'un exemplaire isolé x117..139 z32..69, confirmé courbe) :
+   vitres matériau Glass/Glass.001, UV atlas u 0,88..0,93 /
+   v 0,65..0,72, y < 22 (~240 tris/bâtiment, ymax 19..22) ;
+   murs blancs Color/Color.001 UV u >= 0,85 (vert des arbres
+   u ~0,5 et bois des terrasses u ~0,82 exclus). Zones = boîtes
+   des grappes de vitres signature fusionnées, élargies 2,5 m ;
+   seuls les triangles murs/vitres DANS ces zones sont extraits
+   vers deux maillages dédiés, le reste de la ville est inchangé.
+   Réversible : passer CURVED64_ENABLED à false. */
+var CURVED64_ENABLED = true;
+var curved64Stats = null;
+function curvedBuildings64(sc, T, sky) {
+  if (!CURVED64_ENABLED || sc.getObjectByName('BetonCourbe64')) return curved64Stats;
+  var targets = [];
+  sc.traverse(function (o) {
+    if (o.isMesh && o.geometry && o.geometry.index && o.geometry.attributes.position &&
+        o.geometry.attributes.normal && o.geometry.attributes.uv) targets.push(o);
+  });
+  function triInfo(mesh, t) {
+    var geo = mesh.geometry, pos = geo.attributes.position.array,
+        nor = geo.attributes.normal.array, uvA = geo.attributes.uv.array, idx = geo.index.array;
+    var e = mesh.matrixWorld.elements;
+    var cx = 0, cy = 0, cz = 0, cu = 0, cv = 0, ids = [idx[t], idx[t + 1], idx[t + 2]];
+    ids.forEach(function (vi) {
+      var x = pos[vi * 3], y = pos[vi * 3 + 1], z = pos[vi * 3 + 2];
+      cx += (e[0] * x + e[4] * y + e[8] * z + e[12]) / 3;
+      cy += (e[1] * x + e[5] * y + e[9] * z + e[13]) / 3;
+      cz += (e[2] * x + e[6] * y + e[10] * z + e[14]) / 3;
+      cu += uvA[vi * 2] / 3; cv += uvA[vi * 2 + 1] / 3;
+    });
+    return { ids: ids, cx: cx, cy: cy, cz: cz, cu: cu, cv: cv };
+  }
+  function matName(mesh, gi) {
+    var ms = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    var mt = ms[gi] || ms[0];
+    return mt ? (mt.name || '') : '';
+  }
+  function groupsOf(mesh) {
+    var geo = mesh.geometry;
+    if (geo.groups && geo.groups.length) return geo.groups;
+    return [{ start: 0, count: geo.index.count, materialIndex: 0 }];
+  }
+  // 1) grappes de vitres signature -> zones bâtiment
+  var cells = {};
+  targets.forEach(function (mesh) {
+    mesh.updateWorldMatrix(true, false);
+    groupsOf(mesh).forEach(function (g) {
+      var nm = matName(mesh, g.materialIndex || 0);
+      if (nm !== 'Glass' && nm !== 'Glass.001') return;
+      for (var t = g.start; t + 2 < g.start + g.count; t += 3) {
+        var inf = triInfo(mesh, t);
+        if (inf.cu < 0.88 || inf.cu > 0.93 || inf.cv < 0.65 || inf.cv > 0.72 || inf.cy > 22 || inf.cy < 2.5) continue;
+        var key = Math.round(inf.cx / 35) + ',' + Math.round(inf.cz / 35);
+        var c = cells[key] || (cells[key] = { n: 0, x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 });
+        c.n++; c.x0 = Math.min(c.x0, inf.cx); c.x1 = Math.max(c.x1, inf.cx);
+        c.z0 = Math.min(c.z0, inf.cz); c.z1 = Math.max(c.z1, inf.cz);
+      }
+    });
+  });
+  var zones = Object.keys(cells).map(function (k) { return cells[k]; })
+    .filter(function (c) { return c.n >= 60; })
+    .map(function (c) { return { x0: c.x0 - 2.5, x1: c.x1 + 2.5, z0: c.z0 - 2.5, z1: c.z1 + 2.5 }; });
+  var merged = true;
+  while (merged) {
+    merged = false;
+    for (var i = 0; i < zones.length && !merged; i++) for (var j = i + 1; j < zones.length; j++) {
+      var a = zones[i], b = zones[j];
+      if (a.x0 <= b.x1 && b.x0 <= a.x1 && a.z0 <= b.z1 && b.z0 <= a.z1) {
+        a.x0 = Math.min(a.x0, b.x0); a.x1 = Math.max(a.x1, b.x1);
+        a.z0 = Math.min(a.z0, b.z0); a.z1 = Math.max(a.z1, b.z1);
+        zones.splice(j, 1); merged = true; break;
+      }
+    }
+  }
+  function inZone(x, z) {
+    for (var i = 0; i < zones.length; i++)
+      if (x >= zones[i].x0 && x <= zones[i].x1 && z >= zones[i].z0 && z <= zones[i].z1) return true;
+    return false;
+  }
+  // 2) extraction murs blancs -> béton, vitres signature -> fumées
+  var betonPos = [], betonNor = [], betonUv = [], vitrePos = [], vitreNor = [], vitreUv = [];
+  var stats = { zones: zones.length, beton: 0, vitres: 0 };
+  targets.forEach(function (mesh) {
+    var geo = mesh.geometry, pos = geo.attributes.position.array,
+        nor = geo.attributes.normal.array, uvA = geo.attributes.uv.array;
+    var e = mesh.matrixWorld.elements;
+    var newIndex = [], newGroups = [];
+    groupsOf(mesh).forEach(function (g) {
+      var nm = matName(mesh, g.materialIndex || 0);
+      var start = newIndex.length;
+      for (var t = g.start; t + 2 < g.start + g.count; t += 3) {
+        var inf = triInfo(mesh, t);
+        var isGlass = (nm === 'Glass' || nm === 'Glass.001') &&
+          inf.cu >= 0.88 && inf.cu <= 0.93 && inf.cv >= 0.65 && inf.cv <= 0.72;
+        var isWall = (nm === 'Color' || nm === 'Color.001') && inf.cu >= 0.85;
+        if ((!isGlass && !isWall) || inf.cy < 2.5 || inf.cy > 28 || !inZone(inf.cx, inf.cz)) {
+          newIndex.push(inf.ids[0], inf.ids[1], inf.ids[2]); continue;
+        }
+        if (isGlass) stats.vitres++; else stats.beton++;
+        inf.ids.forEach(function (vi) {
+          var x = pos[vi * 3], y = pos[vi * 3 + 1], z = pos[vi * 3 + 2];
+          var wx = e[0] * x + e[4] * y + e[8] * z + e[12];
+          var wy = e[1] * x + e[5] * y + e[9] * z + e[13];
+          var wz = e[2] * x + e[6] * y + e[10] * z + e[14];
+          var nx = e[0] * nor[vi * 3] + e[4] * nor[vi * 3 + 1] + e[8] * nor[vi * 3 + 2];
+          var ny = e[1] * nor[vi * 3] + e[5] * nor[vi * 3 + 1] + e[9] * nor[vi * 3 + 2];
+          var nz = e[2] * nor[vi * 3] + e[6] * nor[vi * 3 + 1] + e[10] * nor[vi * 3 + 2];
+          if (isGlass) {
+            vitrePos.push(wx, wy, wz); vitreNor.push(nx, ny, nz);
+            vitreUv.push(uvA[vi * 2], uvA[vi * 2 + 1]);
+          } else {
+            betonPos.push(wx, wy, wz); betonNor.push(nx, ny, nz);
+            var ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz), tile = 3.5;
+            if (ay >= ax && ay >= az) betonUv.push(wx / tile, wz / tile);
+            else if (ax >= az) betonUv.push(wz / tile, wy / tile);
+            else betonUv.push(wx / tile, wy / tile);
+          }
+        });
+      }
+      if (newIndex.length > start)
+        newGroups.push({ start: start, count: newIndex.length - start, materialIndex: g.materialIndex || 0 });
+    });
+    if (newIndex.length !== geo.index.count) {
+      geo.setIndex(newIndex); geo.groups = newGroups;
+      geo.boundingSphere = null; geo.boundingBox = null;
+    }
+  });
+  function addMesh(name, P, N, U, mat) {
+    if (!P.length) return null;
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    g.setAttribute('uv2', new THREE.Float32BufferAttribute(U.slice(), 2));
+    g.computeBoundingSphere();
+    var m = new THREE.Mesh(g, mat);
+    m.name = name; m.castShadow = false; m.receiveShadow = true;
+    sc.add(m); return m;
+  }
+  var betonMat = new THREE.MeshStandardMaterial({
+    name: 'BetonCourbe64', map: T.bordureDiff, normalMap: T.bordureNor,
+    aoMap: T.bordureArm, aoMapIntensity: 0.7, roughnessMap: T.bordureArm,
+    color: 0xb8b4ac, roughness: 0.95, metalness: 0.0
+  });
+  betonMat.normalScale.set(0.5, 0.5);
+  var vitreMat = new THREE.MeshStandardMaterial({
+    name: 'VitresFumees64', color: 0x11161d, roughness: 0.12, metalness: 0.55
+  });
+  if (sky) { vitreMat.envMap = sky; vitreMat.envMapIntensity = 1.0; }
+  addMesh('BetonCourbe64', betonPos, betonNor, betonUv, betonMat);
+  addMesh('VitresFumees64', vitrePos, vitreNor, vitreUv, vitreMat);
+  curved64Stats = stats;
+  if (window.console) console.log('[SRT] suite ?v=64 bâtiments courbes béton/vitres fumées :', stats);
+  return stats;
+}
 function textureCityExterior(sc) {
   var T = ensureExtTex();
   var sky = ensureSkyEnv();
   applyTowerFacadeTexture(sc, T, sky);   // ?v=32 : façade de la tour isolée avant les traitements ville
+  curvedBuildings64(sc, T, sky);   // suite ?v=64 : bâtiments courbes béton + vitres fumées (essai Naya)
   if (vegetationReady) maskPackVegetation(sc);   // ?v=36 : végétation du pack retirée si le remplacement est là
   sc.traverse(function (o) {
     if (!o.isMesh || !o.material) return;
@@ -6277,6 +6490,94 @@ function textureCityExterior(sc) {
    même sous-zone asphalte (voir textureCityExterior).
    ===================================================================== */
 var roadOverlayStats = null;
+function auditRoadParasites64(cityScene, roadIndex, removals) {
+  var mats64 = { 'Metal': 1, 'Color': 1, 'Color.001': 1, 'Color_Glossy': 1,
+    'Color_Glossy.001': 1, 'Emissive': 1, 'Road_Signs': 1 };
+  var cand = [];
+  cityScene.traverse(function (o) {
+    if (!o.isMesh || !o.material || Array.isArray(o.material) || !mats64[o.material.name] ||
+        !o.geometry || !o.geometry.index || !o.geometry.attributes.position) return;
+    o.updateWorldMatrix(true, false);
+    var pos = o.geometry.attributes.position.array, idx = o.geometry.index.array;
+    var uvA = o.geometry.attributes.uv ? o.geometry.attributes.uv.array : null;
+    var e = o.matrixWorld.elements;
+    for (var t = 0; t < idx.length; t += 3) {
+      var xs = [], ys = [], zs = [], keys = [];
+      for (var k = 0; k < 3; k++) {
+        var vi = idx[t + k];
+        var lx = pos[vi * 3], ly = pos[vi * 3 + 1], lz = pos[vi * 3 + 2];
+        var wx = e[0] * lx + e[4] * ly + e[8] * lz + e[12];
+        var wy = e[1] * lx + e[5] * ly + e[9] * lz + e[13];
+        var wz = e[2] * lx + e[6] * ly + e[10] * lz + e[14];
+        xs.push(wx); ys.push(wy); zs.push(wz);
+        keys.push(Math.round(wx * 50) + ',' + Math.round(wy * 50) + ',' + Math.round(wz * 50));
+      }
+      var minX = Math.min(xs[0], xs[1], xs[2]), maxX = Math.max(xs[0], xs[1], xs[2]);
+      var minY = Math.min(ys[0], ys[1], ys[2]), maxY = Math.max(ys[0], ys[1], ys[2]);
+      var minZ = Math.min(zs[0], zs[1], zs[2]), maxZ = Math.max(zs[0], zs[1], zs[2]);
+      if (maxY > 12.5 || maxX - minX > 2.5 || maxZ - minZ > 2.5) continue;
+      if (uvA) {   // végétation verte du pack : jamais un mât
+        var cu = 0, cv = 0;
+        for (var k2 = 0; k2 < 3; k2++) { cu += uvA[idx[t + k2] * 2] / 3; cv += uvA[idx[t + k2] * 2 + 1] / 3; }
+        if (cu > 0.40 && cu < 0.60 && cv > 0.80) continue;
+      }
+      cand.push({ mesh: o, t: t, keys: keys, minX: minX, maxX: maxX, minY: minY, maxY: maxY,
+        minZ: minZ, maxZ: maxZ, cx: (xs[0] + xs[1] + xs[2]) / 3, cz: (zs[0] + zs[1] + zs[2]) / 3 });
+    }
+  });
+  var parent = cand.map(function (_, i) { return i; });
+  function find(a) { while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; }
+  var byKey = {};
+  cand.forEach(function (c, i) {
+    c.keys.forEach(function (key) {
+      if (byKey[key] === undefined) byKey[key] = i;
+      else { var ra = find(i), rb = find(byKey[key]); if (ra !== rb) parent[ra] = rb; }
+    });
+  });
+  function baseInRoad(c) {
+    if (c.minY >= 1.0) return false;
+    var list = roadIndex.idx[Math.floor(c.cx / roadIndex.cell) + ',' + Math.floor(c.cz / roadIndex.cell)];
+    if (!list) return false;
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      if (c.cx > r.x0 + 0.30 && c.cx < r.x1 - 0.30 && c.cz > r.z0 + 0.30 && c.cz < r.z1 - 0.30) return true;
+    }
+    return false;
+  }
+  var comps = {};
+  cand.forEach(function (c, i) { (comps[find(i)] = comps[find(i)] || []).push(i); });
+  var removedTris = 0, components = 0, removedSet = {}, rejected64 = 0;
+  Object.keys(comps).forEach(function (root) {
+    var list = comps[root];
+    if (list.length > 4000) return;
+    var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9, seeded = false;
+    list.forEach(function (i) {
+      var c = cand[i];
+      x0 = Math.min(x0, c.minX); x1 = Math.max(x1, c.maxX);
+      y0 = Math.min(y0, c.minY); y1 = Math.max(y1, c.maxY);
+      z0 = Math.min(z0, c.minZ); z1 = Math.max(z1, c.maxZ);
+      if (baseInRoad(c)) seeded = true;
+    });
+    if (!seeded) return;
+    if (x1 - x0 > 8.5 || z1 - z0 > 8.5 || y1 - y0 < 1.2 || y1 > 12.5) return;
+    if (y1 <= 2.1 && list.length > 200 && (x1 - x0) * (z1 - z0) > 6) return;   // voiture du pack : retrait dédié existant
+    /* garde anti-bâtiment : composant « mât » seulement (fin ou haut,
+       emprise contenue) — jamais un rez-de-chaussée en bord de carrefour */
+    if (list.length > 700 || (x1 - x0) * (z1 - z0) > 14 ||
+        (Math.min(x1 - x0, z1 - z0) > 1.4 && y1 - y0 <= 4.5)) { rejected64++; return; }
+    components++;
+    list.forEach(function (i) {
+      var c = cand[i], key = c.mesh.uuid;
+      if (!removals[key]) removals[key] = { mesh: c.mesh, tris: {} };
+      if (!removals[key].tris[c.t]) { removals[key].tris[c.t] = true; removedTris++; }
+      removedSet[i] = true;
+    });
+  });
+  var after = rejected64;   // composants ensemencés épargnés par les gardes (bâtiments/voitures)
+  if (window.console) console.log('[SRT] suite ?v=64 audit parasites chaussée :',
+    components, 'composants,', removedTris, 'triangles retirés, restants', after);
+  return { removedTris: removedTris, components: components, after: after, candidates: cand.length };
+}
 function buildAllRoadOverlays(cityScene) {
   if (!cityScene || cityScene.getObjectByName('RoutesNaya')) return null;
   var T = ensureExtTex();
@@ -6780,7 +7081,7 @@ function buildAllRoadOverlays(cityScene) {
         lzs.push(le[2] * llx + le[6] * lly + le[10] * llz + le[14]);
       }
       var lMaxY = Math.max(lys[0], lys[1], lys[2]), lMinY = Math.min(lys[0], lys[1], lys[2]);
-      if (lMaxY > 0.20 || lMaxY <= 0.03 || lMinY < -0.15) continue;
+      if (lMaxY > 0.35 || lMaxY <= 0.03 || lMinY < -0.15) continue;   // suite ?v=64 : bordures vides jusqu'à 0,35 m incluses dans l'audit
       var lMinX = Math.min(lxs[0], lxs[1], lxs[2]), lMaxX = Math.max(lxs[0], lxs[1], lxs[2]);
       var lMinZ = Math.min(lzs[0], lzs[1], lzs[2]), lMaxZ = Math.max(lzs[0], lzs[1], lzs[2]);
       stamp57++;
@@ -6804,6 +7105,22 @@ function buildAllRoadOverlays(cityScene) {
     }
   });
   stats.removedLowAudit57 = removedLow57;
+  /* Suite ?v=64 — AUDIT MAP COMPLET (photo Naya 9B671E9A : feux
+     et lampadaires du pack en plein milieu de la route/passage
+     piéton, chaussées élargies ?v=50 par-dessus leurs anciennes
+     positions trottoir). Composants fins (mâts, feux, lampadaires,
+     panneaux : matériaux Metal/Color/Emissive/Road_Signs, triangles
+     d'emprise < 2,5 m, hauteur < 12,5 m, végétation verte exclue)
+     regroupés par sommets partagés ; tout composant dont la BASE
+     (triangle minY < 1,0) tombe dans l'intérieur d'une pièce de
+     chaussée est retiré ENTIER (mât + bras + tête), sur toute la
+     map. Garde-fous : emprise composant < 8,5 x 8,5 m, hauteur
+     1,2..12,5 m (jamais un bâtiment). Recomptage après retrait :
+     stats.parasitesAfter64 doit valoir 0. */
+  var audit64 = auditRoadParasites64(cityScene, roadIndexV48, removals);
+  stats.parasitesRemoved64 = audit64.removedTris;
+  stats.parasiteComponents64 = audit64.components;
+  stats.parasitesAfter64 = audit64.after;
   Object.keys(removals).forEach(function (key) {
     var rem = removals[key], geo = rem.mesh.geometry;
     var idx = geo.index.array, kept = [];
@@ -6967,6 +7284,25 @@ function maskPackVegetation(cityScene) {
         cz += e[2] * x + e[6] * y + e[10] * z + e[14];
       }
       cx /= 3; cy /= 3; cz /= 3;
+      /* Suite ?v=64 (photo Naya 2DE36EB3 : feuilles de palmier
+         flottantes devant le cinéma, au-dessus des affiches) :
+         canopée verte du pack restée en l'air sur les parcelles
+         cinéma/mairie après clipping des bâtiments supports.
+         Tout triangle vert (UV atlas u 0,40..0,60) au-dessus de
+         1,5 m dans ces parcelles est masqué. */
+      if (cy > 1.5 && geo.attributes.uv &&
+          ((cx >= 108 && cx <= 156 && cz >= -63 && cz <= -15) ||
+           (cx >= 14 && cx <= 64 && cz >= -63 && cz <= -15))) {
+        var uvA64 = geo.attributes.uv.array, cu64 = 0, cv64 = 0;
+        for (var k64 = 0; k64 < 3; k64++) {
+          cu64 += uvA64[idx[t + k64] * 2] / 3;
+          cv64 += uvA64[idx[t + k64] * 2 + 1] / 3;
+        }
+        if (cu64 > 0.40 && cu64 < 0.60 && (cv64 < 0.22 || cv64 > 0.78)) {
+          removedHere++; stats.floating64 = (stats.floating64 || 0) + 1;
+          continue;
+        }
+      }
       var cand = index[Math.floor(cx / cell) + ',' + Math.floor(cz / cell)];
       var masked = false;
       if (cand) {
@@ -8305,12 +8641,12 @@ function buildHopital57() {
   }
   /* Enseigne HÔPITAL + croix rouge, lisibles depuis la route (nord) */
   var sign57 = signMesh('HÔPITAL', 10, 2.0, '#0b4f8a', false);
-  sign57.position.set(150, 11.8, 274.95); sign57.rotation.y = Math.PI; scene.add(sign57);   // ?v=63 (photo Naya) : descendue au CENTRE du bâtiment, lisible depuis la route
+  sign57.position.set(150, 7.6, 274.95); sign57.rotation.y = Math.PI; scene.add(sign57);   // ?v=64 : encore descendue, limite au-dessus de l'entrée   // ?v=63 (photo Naya) : descendue au CENTRE du bâtiment, lisible depuis la route
   var crossMat57 = new THREE.MeshBasicMaterial({ color: 0xe02020 });
   var crossG57 = new THREE.Group();
   var cv57 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.7, 0.18), crossMat57); crossG57.add(cv57);
   var ch57 = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.9, 0.18), crossMat57); crossG57.add(ch57);
-  crossG57.position.set(150, 14.6, 274.95); scene.add(crossG57);   // ?v=63 : croix au centre, juste au-dessus de l'enseigne
+  crossG57.position.set(150, 10.2, 274.95); scene.add(crossG57);   // ?v=64 : croix juste au-dessus de l'enseigne, au-dessus de l'entrée   // ?v=63 : croix au centre, juste au-dessus de l'enseigne
   var ent57 = signMesh('ENTRÉE', 2.6, 0.62, '#0b4f8a', true);
   ent57.position.set(150, 3.85, 274.9); ent57.rotation.y = Math.PI; scene.add(ent57);   // ?v=60 : sous l'auvent
   /* Portes vitrées de l'entrée (visuel, seuil = fondu quinconce) */
@@ -8440,27 +8776,62 @@ function buildCinema60() {
   /* Enseigne CINÉMA sur la façade, au-dessus du grand écran du
      modèle, lisible depuis le boulevard ; couvre le lettrage
      « EVENTS VENUE » d'origine. */
-  var sign60 = signMesh('CINÉMA', 13.0, 2.4, '#2a0a3a', true);
-  sign60.position.set(121.75, 13.1, -39); sign60.rotation.y = -Math.PI / 2; scene.add(sign60);
+  /* Suite ?v=64 (demande Naya) : écriteau CINÉMA DANS le petit
+     rectangle prévu du modèle (bande noire « EVENTS VENUE » au-
+     dessus des affiches, mesurée au rendu du GLB réel : ~11,4 x
+     1,4 m, centre y ~13,2) — taille ajustée au rectangle, plaqué
+     juste devant la façade, lisible depuis la rue. */
+  var sign60 = signMesh('CINÉMA', 11.2, 1.35, '#2a0a3a', true);
+  sign60.name = 'CinemaEcriteauRectangle64';
+  sign60.position.set(121.85, 13.2, -39); sign60.rotation.y = -Math.PI / 2; scene.add(sign60);
   /* ?v=63 (photo Naya : façade affiches face au passage piéton,
      entrée introuvable de ce côté) : PORTAIL d'entrée saillant
      devant la façade affiches — cadre doré, doubles portes vitrées
      éclairées, enseigne ENTRÉE sur l'auvent, tapis rouge du parvis
      jusqu'au seuil. L'entrée se fait par CE côté. */
-  var ent60 = signMesh('ENTRÉE', 3.4, 0.8, '#2a0a3a', true);
-  ent60.position.set(120.55, 4.62, -39); ent60.rotation.y = -Math.PI / 2; scene.add(ent60);
-  var glass60 = new THREE.MeshStandardMaterial({ color: 0xbfe6f5, transparent: true, opacity: 0.55, roughness: 0.12, metalness: 0.4, emissive: 0x3a5a6a, emissiveIntensity: 0.7, envMap: env60, envMapIntensity: 0.9, depthWrite: false, side: THREE.DoubleSide });
-  var door60 = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 3.6), glass60);
-  door60.position.set(121.45, 1.8, -39); door60.rotation.y = -Math.PI / 2; scene.add(door60);
-  var goldEnt60 = new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.35, metalness: 0.7, envMap: env60, envMapIntensity: 0.6 });
-  box60(0.3, 4.1, 0.35, goldEnt60, 121.35, 2.05, -41.35);   // montant nord du portail
-  box60(0.3, 4.1, 0.35, goldEnt60, 121.35, 2.05, -36.65);   // montant sud du portail
-  box60(0.3, 0.4, 5.05, goldEnt60, 121.35, 4.05, -39);      // linteau doré
-  box60(0.12, 3.6, 0.12, goldEnt60, 121.4, 1.8, -39);       // battant central
-  box60(1.9, 0.16, 5.4, new THREE.MeshLambertMaterial({ color: 0x2b2f36 }), 120.9, 4.32, -39);   // auvent du portail
-  [-41.35, -36.65].forEach(function (pz63) {
-    var lampEnt63 = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe8c8 }));
-    lampEnt63.position.set(121.1, 3.85, pz63); scene.add(lampEnt63);
+  /* ?v=64 (retour Naya : entrée toujours introuvable) : le portail
+     ?v=63 plaqué à la façade (x 121,4) restait dans l'ombre sous
+     l'auvent du modèle (bord mesuré x 122,3, rez-de-chaussée en
+     retrait x 123,5). Portail AVANCÉ sur le parvis, exactement
+     sous les affiches, côté rue : cadre néon fuchsia/bleuté-vert
+     assorti aux vitrines éclairées, portes vitrées lumineuses
+     6 m, enseigne ENTRÉE 5 m double face au-dessus, tapis rouge
+     du trottoir au seuil. Impossible à manquer depuis la rue. */
+  /* Suite ?v=64 (demande Naya) : les 4 affiches SUMMER SALE de la
+     devanture sont remplacées par ses 4 affiches, même emplacement
+     (panneau sous l'écriteau, centres z -43,9..-35,1, y 8,8,
+     format 2,7 x 5,0 m), fond noir couvrant l'ancien panneau. */
+  var panel64 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 5.7, 12.6),
+    new THREE.MeshStandardMaterial({ color: 0x0b0b10, roughness: 0.85 }));
+  panel64.name = 'CinemaDevantureFond64';
+  panel64.position.set(121.86, 8.8, -39.5); scene.add(panel64);
+  ['cinema-devanture-01-how-high.jpg', 'cinema-devanture-02-scarface.jpg',
+   'cinema-devanture-03-notorious.jpg', 'cinema-devanture-04-all-eyez.jpg'].forEach(function (file, pi) {
+    var poster = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 5.0),
+      new THREE.MeshBasicMaterial({ map: houseTex(file, true, 1, 1, solid60('#222222')) }));
+    poster.name = 'CinemaDevantureAffiche64_' + (pi + 1);
+    poster.position.set(121.80, 8.8, -43.9 + pi * 2.95);
+    poster.rotation.y = -Math.PI / 2;
+    scene.add(poster);
+  });
+  var ent64 = signMesh('ENTRÉE', 5.0, 1.1, '#2a0a3a', true);
+  ent64.material.side = THREE.DoubleSide;
+  ent64.position.set(119.6, 5.35, -39); ent64.rotation.y = -Math.PI / 2; scene.add(ent64);
+  /* Suite ?v=64 (demande Naya) : portes coulissantes NOIRES
+     FUMÉES, dans l'esprit du bâtiment (cadre néon conservé). */
+  var glass64 = new THREE.MeshStandardMaterial({ name: 'CinemaPortesNoiresFumees64', color: 0x0a0d12, transparent: true, opacity: 0.88, roughness: 0.15, metalness: 0.6, emissive: 0x1a0f2a, emissiveIntensity: 0.35, envMap: env60, envMapIntensity: 1.0, depthWrite: false, side: THREE.DoubleSide });
+  var door64 = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 3.9), glass64);
+  door64.name = 'CinemaPortesCoulissantes64'; door64.position.set(119.9, 1.95, -39); door64.rotation.y = -Math.PI / 2; scene.add(door64);
+  var neonF64 = new THREE.MeshBasicMaterial({ color: 0xff3fd4 });
+  var neonT64 = new THREE.MeshBasicMaterial({ color: 0x2fe8c8 });
+  box60(0.22, 4.5, 0.22, neonF64, 119.85, 2.25, -42.15);   // montant nord fuchsia
+  box60(0.22, 4.5, 0.22, neonT64, 119.85, 2.25, -35.85);   // montant sud bleuté-vert
+  box60(0.22, 0.22, 6.5, neonF64, 119.85, 4.55, -39);      // linteau néon
+  box60(0.1, 3.9, 0.1, neonT64, 119.9, 1.95, -39);         // battant central
+  box60(2.6, 0.16, 7.0, new THREE.MeshLambertMaterial({ color: 0x2b2f36 }), 120.6, 4.78, -39);   // auvent avancé
+  [-42.15, -35.85].forEach(function (pz64) {
+    var lamp64 = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff0d0 }));
+    lamp64.position.set(119.6, 4.25, pz64); scene.add(lamp64);
   });
   /* --- Hall quinconce 26 x 16 m, plafond 4,60 m --- */
   var G60 = new THREE.Group();
@@ -8509,20 +8880,26 @@ function buildCinema60() {
     box60(4.0, 0.66, 0.1, seatMat60, row[0], 0.84, row[1] + (row[1] < 0 ? -0.32 : 0.32), G60);
     box60(3.8, 0.42, 0.08, wood60, row[0], 0.21, row[1], G60);
   });
-  /* Affiches encadrées or sur murs nord/sud (pochettes de Naya) */
+  /* Suite ?v=64 (demande Naya) : 10 affiches cinéma fournies par
+     Naya, cadres dorés en relief comme le hall de la tour, murs
+     nord/sud du hall (5 + 5), ratio d'origine conservé, aucune
+     porte/enseigne bloquée (murs pleins, centre y 2,35). */
   var affiches60 = [
-    'hall-pochette-31-wu-tang-36-chambers.jpg', 'hall-pochette-34-50-cent-get-rich.jpg',
-    'hall-pochette-36-dr-dre-the-chronic.jpg', 'hall-pochette-38-2pac-all-eyez-on-me.jpg',
-    'hall-pochette-01-ntm-paris-sous-les-bombes.jpg', 'hall-pochette-15-iam-ecole-du-micro-d-argent.jpg',
-    'hall-pochette-47-eminem-show.jpg', 'hall-pochette-50-snoop-dogg-doggystyle.jpg'
+    ['cinema-affiche-01-power.jpg', 0.667], ['cinema-affiche-02-reussir-ou-mourir.jpg', 0.75],
+    ['cinema-affiche-03-notorious.jpg', 0.75], ['cinema-affiche-04-all-eyez-dos.jpg', 0.709],
+    ['cinema-affiche-05-all-eyez-face.jpg', 0.666], ['cinema-affiche-06-scarface.jpg', 0.669],
+    ['cinema-affiche-07-fresh-prince.jpg', 0.704], ['cinema-affiche-08-spoof-movie.jpg', 0.75],
+    ['cinema-affiche-09-friday.jpg', 0.667], ['cinema-affiche-10-how-high.jpg', 0.667]
   ];
   var gold60 = new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.35, metalness: 0.7, envMap: env60, envMapIntensity: 0.6 });
-  affiches60.forEach(function (file, ai) {
-    var north = ai < 4, ax = -9 + (ai % 4) * 6;
-    var frame = box60(1.7, 1.7, 0.07, gold60, ax, 2.35, north ? -7.96 : 7.96, G60);
-    frame.castShadow = false;
-    var poster = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.55),
-      new THREE.MeshBasicMaterial({ map: houseTex(file, true, 1, 1, solid60('#222222')) }));
+  affiches60.forEach(function (af, ai) {
+    var north = ai < 5, ax = -10.4 + (ai % 5) * 5.2;
+    var pw = 1.55 * af[1];
+    var frame = box60(pw + 0.16, 1.71, 0.07, gold60, ax, 2.35, north ? -7.96 : 7.96, G60);
+    frame.castShadow = false; frame.name = 'CinemaAfficheCadre64_' + (ai + 1);
+    var poster = new THREE.Mesh(new THREE.PlaneGeometry(pw, 1.55),
+      new THREE.MeshBasicMaterial({ map: houseTex(af[0], true, 1, 1, solid60('#222222')) }));
+    poster.name = 'CinemaAffiche64_' + (ai + 1);
     poster.position.set(ax, 2.35, north ? -7.91 : 7.91);
     if (!north) poster.rotation.y = Math.PI;
     G60.add(poster);
@@ -10080,8 +10457,102 @@ function maybeBuildTraffic() {
     vehicles[v.name] = v;                            // collision + guide cyan
     parkedCars.push(v);
   });
+  /* Suite ?v=64 (demande Naya, capture 09D9CD91) : même berline
+     sedan1 que la capture, carrosserie BLEU ROI, toit BLANC,
+     garée devant le Local MadRidaz sur le parvis sud (x 118,
+     z -238 : hors route, entrée z -226 et trait cyan dégagés,
+     totem z -212,4 libre), collision via vehicles[] comme les
+     autres garées. Recoloration par échantillon de l'atlas
+     PixelColors : les triangles beige de carrosserie/portes
+     deviennent bleu roi, ceux du toit (y > 1,62, normale vers le
+     haut) blancs ; vitres/phares/pneus/intérieur inchangés. */
+  (function () {
+    var v = cloneVehicle(vehicleTemplates.sedan1 ? 'sedan1' : avail[0]);
+    if (!v) return;
+    recolorSedanBlue64(v);
+    v.group.position.set(118, groundHeightAt(118, -238, 0), -238);
+    v.heading = 0; v.group.rotation.y = 0;
+    v.name = 'madridazBlueSedan64';
+    vehicles[v.name] = v;                            // collision + guide cyan
+    parkedCars.push(v);
+  })();
   buildTrafficLights();
   attachTrafficDrivers();
+}
+function recolorSedanBlue64(v) {
+    var blueMat = new THREE.MeshStandardMaterial({ name: 'SedanBleuRoi64', color: 0x1447c8, roughness: 0.35, metalness: 0.25 });
+    var whiteMat = new THREE.MeshStandardMaterial({ name: 'SedanToitBlanc64', color: 0xf5f6f8, roughness: 0.4, metalness: 0.15 });
+    var skyEnv = ensureSkyEnv();
+    if (skyEnv) { blueMat.envMap = skyEnv; blueMat.envMapIntensity = 0.7; whiteMat.envMap = skyEnv; whiteMat.envMapIntensity = 0.6; }
+    v.group.traverse(function (o) {
+      if (!o.isMesh || !/^(Carrosserie|Porte_)/.test(o.name || '')) return;
+      var geo = o.geometry;
+      if (!geo || !geo.attributes.position || !geo.attributes.uv) return;
+      var pos = geo.attributes.position.array;
+      var nor = geo.attributes.normal ? geo.attributes.normal.array : null;
+      var uvA = geo.attributes.uv.array;
+      var idx = geo.index ? geo.index.array : null;
+      var triCount = idx ? idx.length / 3 : pos.length / 9;
+      // échantillon atlas pour reconnaître la peinture beige
+      var img = null, ictx = null;
+      var mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (var mi = 0; mi < mats.length && !img; mi++)
+        if (mats[mi] && mats[mi].map && mats[mi].map.image) img = mats[mi].map.image;
+      if (img && img.width) {
+        try {
+          var cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+          ictx = cv.getContext('2d'); ictx.drawImage(img, 0, 0);
+        } catch (e) { ictx = null; }
+      }
+      function isPaint(cu, cvv, cy) {
+        if (!ictx) return cy > 0.55;   // repli : hauteur carrosserie
+        var px = Math.min(img.width - 1, Math.max(0, Math.floor(cu * img.width)));
+        var py = Math.min(img.height - 1, Math.max(0, Math.floor(cvv * img.height)));
+        var d = ictx.getImageData(px, py, 1, 1).data;
+        return d[0] > 140 && d[1] > 100 && d[0] > d[2] + 35;   // beige de la capture
+      }
+      var buckets = { orig: [], blue: [], white: [] };
+      var groups = (geo.groups && geo.groups.length) ? geo.groups : [{ start: 0, count: triCount * 3, materialIndex: 0 }];
+      groups.forEach(function (g) {
+        var mt = mats[g.materialIndex || 0];
+        var keepOrig = mt && /^(Glass|Headlights)/.test(mt.name || '');
+        for (var t = g.start; t + 2 < g.start + g.count; t += 3) {
+          var ids = idx ? [idx[t], idx[t + 1], idx[t + 2]] : [t, t + 1, t + 2];
+          var cy = 0, cu = 0, cvv = 0, ny = 0;
+          ids.forEach(function (vi) {
+            cy += pos[vi * 3 + 1] / 3; cu += uvA[vi * 2] / 3; cvv += uvA[vi * 2 + 1] / 3;
+            if (nor) ny += nor[vi * 3 + 1] / 3;
+          });
+          var bucket = 'orig';
+          if (!keepOrig && isPaint(cu, cvv, cy))
+            bucket = (cy > 1.62 && ny > 0.35) ? 'white' : 'blue';
+          ids.forEach(function (vi) { buckets[bucket].push(vi); });
+        }
+      });
+      if (!buckets.blue.length && !buckets.white.length) return;
+      var parent = o.parent;
+      [['orig', null], ['blue', blueMat], ['white', whiteMat]].forEach(function (bk) {
+        if (!buckets[bk[0]].length) return;
+        var P = [], N = [], U = [];
+        buckets[bk[0]].forEach(function (vi) {
+          P.push(pos[vi * 3], pos[vi * 3 + 1], pos[vi * 3 + 2]);
+          if (nor) N.push(nor[vi * 3], nor[vi * 3 + 1], nor[vi * 3 + 2]);
+          U.push(uvA[vi * 2], uvA[vi * 2 + 1]);
+        });
+        var ng = new THREE.BufferGeometry();
+        ng.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+        if (nor) ng.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+        ng.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+        ng.computeBoundingSphere();
+        var nm = new THREE.Mesh(ng, bk[1] || o.material);
+        nm.name = o.name + '-' + bk[0] + '64';
+        nm.position.copy(o.position); nm.rotation.copy(o.rotation); nm.scale.copy(o.scale);
+        nm.castShadow = true; nm.receiveShadow = true;
+        parent.add(nm);
+        v.meshes.push(nm);
+      });
+      parent.remove(o);
+    });
 }
 /* Feux tricolores visibles aux 4 coins du carrefour boulevard x
    avenue, synchronisés sur le cycle de updateTraffic. */
@@ -10556,6 +11027,7 @@ function updatePlayer(dt) {
      « SNAP d'arrivée + séparation garantie » plus bas) ; toit de la
      coque maison masqué de l'intérieur. */
 var camYaw = PLAYER_START.h;
+var exitCam64Until = -1;   // ?v=64 : fenêtre caméra de sortie trois-quarts
 var ZOOMS = [{ d: 6.5, h: 3.1 }, { d: 10.5, h: 4.6 }, { d: 16, h: 7.2 }];   // CHANTIER 6 ?v=21 : INERTE — plus aucune lecture (distance fixe CAM_DIST) ; conservé pour ne pas casser d'éventuelles références héritées
 var camPos = null;
 /* ---------- REFONTE CAMÉRA (2026-12-21, validée par Naya) ----------
@@ -11430,7 +11902,16 @@ function updateCamera(dt) {
     if (headDelta < -Math.PI) headDelta += Math.PI * 2;
     if (isFinite(headDelta)) camYaw += headDelta;
     var speedNow = Math.hypot(moveVel.x, moveVel.z);
-    if (camTime - ORBIT.lastInput > 2.5 && (speedNow > 0.3 || walkTarget)) {
+    if (camTime < exitCam64Until) {
+      /* ?v=64 : sortie de bâtiment — on garde le trois-quarts face
+         le temps de le voir sortir (souris prioritaire si touchée). */
+      if (camTime - ORBIT.lastInput < 0.1) exitCam64Until = -1;
+    } else if (exitCam64Until > 0 && camTime - ORBIT.lastInput > 0.6) {
+      /* retour naturel derrière le personnage, en douceur */
+      camYaw = angleLerp(camYaw, head, 1 - Math.exp(-1.8 * dt));
+      var dExit64 = Math.abs(((camYaw - head + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+      if (dExit64 < 0.02) exitCam64Until = -1;
+    } else if (camTime - ORBIT.lastInput > 2.5 && (speedNow > 0.3 || walkTarget)) {
       camYaw = angleLerp(camYaw, head, 1 - Math.exp(-1.6 * dt));
     }
   }
@@ -12201,7 +12682,14 @@ function exitBuilding(entry) {
     player.position.set(entry.anchor.x, 0, entry.anchor.z);
     playerHeading = entry.anchor.h;
     player.rotation.y = playerHeading;
-    camYaw = playerHeading;
+    /* ?v=64 (photo Naya, sortie Local MadRidaz : caméra coincée
+       contre le mur) : camYaw = cap mettait la caméra DERRIÈRE le
+       personnage, donc dans le bâtiment. À la sortie, caméra en
+       trois-quarts FACE dehors (on le voit sortir, bâtiment en
+       fond), puis retour naturel derrière lui (updateCamera). */
+    camYaw = playerHeading + Math.PI * 0.78;
+    ORBIT.prevHead = playerHeading;
+    exitCam64Until = camTime + 2.2;
     camPos = null;
     S.doorCooldownUntil = Date.now() + 1000;
   }).then(function () { buildGuidePath(); saveGame(); });
