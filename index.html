@@ -492,12 +492,12 @@ var MADRIDAZ_ANCHOR = { x: 119.4, z: -226, h: -Math.PI / 2 };    // ?v=53 : parv
    bord de route / pelouse derrière trottoir et abribus). Emplacement
    libre cohérent : la grande pelouse SUD au-delà de la route z=255,
    façade/entrée face nord vers la route, parking/allée d'accès.
-   Hôpital centre (150 ; 290), échelle x22 (41,9 x 35,1 m, haut. 20,7 m).
+   Hôpital centre (150 ; 282), échelle x15 (28,6 x 21,3 m, haut. 24,6 m, ?v=60).
    Hall d'accueil quinconce 24 x 14 m sous la ville (x=700).
    Aire de jeux centre (-40 ; 283), structure haut. 4,3 m. */
 var SHELL_HOPITAL_POS = { x: 700, y: -60, z: 0 };
 var HOPITAL_FLOOR = SHELL_HOPITAL_POS.y + 0.10;
-var HOPITAL_POS = { x: 150, z: 290 };
+var HOPITAL_POS = { x: 150, z: 282 }; // ?v=60 : façade tour z=275,1, auvent z=271,4, dos z=292,6
 var HOPITAL_ANCHOR = { x: 150, z: 267.5, h: Math.PI };  // sortie face route (nord)
 var AIRE_JEUX_POS = { x: -40, z: 283 };
 var AIRE_JEUX_ANCHOR = { x: -40, z: 271, h: Math.PI };
@@ -513,6 +513,19 @@ var SHELL_MAIRIE_POS = { x: 1000, y: -60, z: 0 };
 var MAIRIE_FLOOR = SHELL_MAIRIE_POS.y + 0.10;
 var MAIRIE_POS = { x: 38, z: -39 };
 var MAIRIE_ANCHOR = { x: 58.5, z: -39, h: Math.PI / 2 };  // sortie face route (est)
+/* ?v=60 — CINÉMA (fichier Drive de Naya « Cinema.zip », FBX
+   Relebook ggajh293307, 109 371 tris, 325 maillages fusionnés par
+   matériau -> 40, textures 512, Draco -> cinema.glb 3,1 Mo).
+   Îlot central EST du boulevard, face à la mairie : façade OUEST
+   face à la route, centre (134,5 ; -39), 40 m de façade (axe z),
+   25 m de profondeur, 17,6 m de haut, parvis jusqu'au trottoir.
+   Bâtiments du pack de la parcelle clippés au chargement ville,
+   grille dégagée, colliders dédiés. Hall quinconce 26 x 16 m
+   sous la ville (x=1300). Aucune lumière ponctuelle ajoutée. */
+var SHELL_CINEMA_POS = { x: 1300, y: -60, z: 0 };
+var CINEMA_FLOOR = SHELL_CINEMA_POS.y + 0.10;
+var CINEMA_POS = { x: 134.5, z: -39 };
+var CINEMA_ANCHOR = { x: 116.8, z: -39, h: -Math.PI / 2 };  // sortie face route (ouest)
 var HOUSE_FLOOR_RDC = SHELL_HOUSE_POS.y + 0.10;    // sol RDC maison (monde)
 var HOUSE_FLOOR_ETAGE = SHELL_HOUSE_POS.y + 3.29;  // sol étage maison (monde)
 var SAVE_KEY = 'srt2.save.v1';                 // NOUVELLES clés, préfixe srt2. (ancien jeu intouché)
@@ -615,7 +628,7 @@ var INTERIORS = [
     /* ?v=57 — Hôpital : seuil devant le podium d'entrée nord,
        sortie face à la route sud de la ville (nord, cap π). */
     id: 'hopital', label: 'Hôpital',
-    door: { x0: 148.0, z0: 269.5, x1: 152.0, z1: 272.6 },
+    door: { x0: 148.0, z0: 272.8, x1: 152.0, z1: 275.4 },   // ?v=60 : sous l'auvent, jusqu'aux portes vitrées z=275,0
     anchor: HOPITAL_ANCHOR,
     shell: SHELL_HOPITAL_POS,
     spawn: { lx: 0, lz: 5.4, y: HOPITAL_FLOOR, h: Math.PI },
@@ -631,6 +644,17 @@ var INTERIORS = [
     shell: SHELL_MAIRIE_POS,
     spawn: { lx: 11.4, lz: 0, y: MAIRIE_FLOOR, h: -Math.PI / 2 },
     exit: { lx0: 12.2, lz0: -1.6, lx1: 13.6, lz1: 1.6 },
+    camDist: 2.9
+  },
+  {
+    /* ?v=60 — Cinéma : seuil sur le parvis devant la porte centrale
+       de la façade ouest (x 122), sortie face à la route (ouest). */
+    id: 'cinema', label: 'Cinéma',
+    door: { x0: 119.6, z0: -41.0, x1: 122.0, z1: -37.0 },
+    anchor: CINEMA_ANCHOR,
+    shell: SHELL_CINEMA_POS,
+    spawn: { lx: -11.4, lz: 0, y: CINEMA_FLOOR, h: Math.PI / 2 },
+    exit: { lx0: -13.6, lz0: -1.6, lx1: -12.2, lz1: 1.6 },
     camDist: 2.9
   }
 ];
@@ -698,7 +722,7 @@ function decodeGrid() {
        voitures du pack hors chaussée gardent visuel + collider. */
     var packRects56 = (typeof PACK_CARS_ON_ROAD !== 'undefined' ? PACK_CARS_ON_ROAD : [])
       .map(function (r) { return [r[0] - 0.6, r[1] - 0.6, r[2] + 0.6, r[3] + 0.6]; });
-    [[115, -237, 149, -206], [108, -217, 116, -206], [124, 258, 176, 300], [-54, 258, -26, 298], [22.8, -58.5, 61.4, -19.5]].concat(packRects56).forEach(function (rc) {   // ?v=57 hôpital/aire de jeux + ?v=58 parcelle mairie dégagées
+    [[115, -237, 149, -206], [108, -217, 116, -206], [124, 258, 176, 300], [-54, 258, -26, 298], [22.8, -58.5, 61.4, -19.5], [111, -61, 150, -17]].concat(packRects56).forEach(function (rc) {   // ?v=57 hôpital/aire de jeux + ?v=58 parcelle mairie dégagées
       /* ?v=56 : itération par INDICES de cellules (bornes incluses) —
          l'ancien pas de 1 m depuis une borne fractionnaire ratait
          les cellules de bord des emprises voitures. */
@@ -730,7 +754,8 @@ var IGRIDS = [
   { ox: 385.6, oz: -18.4, cell: 0.25, nx: 116, nz: 148, floorY: -55.85, b64: "f//////////////////P//////////////////7//////////////////+4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAAAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADv///////////4AAAAAA7///////////+AAAAAAO4QIAAAAAAAADgAAAAADuAAAAAAAAAAAYAAAAAA7gAAAAAAAAAAAAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAGAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA//AAAAA7gAAAAAAAAAAP/wAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAAD/8AAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAP/xAAAAO4AAAAAAAAAADwAQAAADuAAAAAAAAAAA8AEAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPABAAAAO4AAAAAAAAAADwAQAAADuAAAAAAAAAAA//EAAAA7gAAAAAAAAAAP/wAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAMAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAADwA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA//EAAAA7gAAAAAAAAAAPABAAAAO4AAAAAAAAAADwAQAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAAD//AAAADuAAAAAAAAAAA////4AA7gAAAAAAAAAAP///+AAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO/////+f/////gAAAAADv////+H/////4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAA/gAAAA4AAAAAA7gAAAAMcAAAAOAAAAAAO4AAAAHGAAAADgAAAAADuAAAAA/gAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAABgAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAAAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAYAAAAAA7hAAAAAAAAAAOAAAAAAO///////////////////v//////////////////5//////////////////+AAAAAAAAAAAAAAAAAAAA==" },
   { ox: 116.75, oz: -235.25, cell: 0.25, nx: 128, nz: 76, floorY: 0, b64: "AAAA" }, // ?v=52 showroom MadRidaz au nouvel emplacement (remplacée par buildMadRidazGrid)
   { ox: 688, oz: -7.5, cell: 0.25, nx: 96, nz: 60, floorY: -59.9, b64: "AAAA" }, // ?v=57 hall hôpital quinconce (remplacée par buildHopitalGrid)
-  { ox: 987, oz: -8.5, cell: 0.25, nx: 104, nz: 68, floorY: -59.9, b64: "AAAA" } // ?v=58 hall mairie quinconce (remplacée par buildMairieGrid)
+  { ox: 987, oz: -8.5, cell: 0.25, nx: 104, nz: 68, floorY: -59.9, b64: "AAAA" }, // ?v=58 hall mairie quinconce (remplacée par buildMairieGrid)
+  { ox: 1287, oz: -8.5, cell: 0.25, nx: 104, nz: 68, floorY: -59.9, b64: "AAAA" } // ?v=60 hall cinéma quinconce (remplacée par buildCinemaGrid)
 ];
 var igridData = [];
 function decodeIGrids() {
@@ -897,7 +922,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '59';
+var ASSET_VERSION = '60';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -926,10 +951,11 @@ var FILES = [
   { key: 'billard-maison', label: 'Billard de la maison', path: 'billard-maison.glb', size: 616384 }, // ?v=53 suite : Billiard Pool Table Mint.gg CC0 0 $ vérifié, recalé 2,24 x 1,27 x 0,82 m
   { key: 'livres-maison', label: 'Livres de la bibliothèque', path: 'livres-maison.glb', size: 516408 }, // ?v=53 suite : Book Encyclopedia Set Poly Haven CC0 0 $ vérifié, rangée de 20 volumes
   { key: 'fontaine-pierre', label: 'Fontaines en pierre', path: 'fontaine-pierre.glb', size: 160444 }, // ?v=54 : Stone Garden Fountain Mint.gg CC0 0 $ vérifié sur la page détail, décimée 9 362 tris, textures 512, Draco
-  { key: 'hopital', label: 'Hôpital', path: 'hopital.glb', size: 420420 }, // ?v=57 : Large City Hospital Mint.gg CC0 0 $ vérifié page détail, décimé, textures 1024, Draco
+  { key: 'hopital', label: 'Hôpital', path: 'hopital.glb', size: 464080 }, // ?v=60 : Hospital Building Mint.gg CC0 0 $ vérifié page détail (remplace Large City Hospital ?v=57 jugé très moche), 14 767 tris, textures 1024, Draco
   { key: 'mobilier-hopital', label: 'Mobilier de l\'hôpital', path: 'mobilier-hopital.glb', size: 975560 }, // ?v=57 : Reception Desk + Hospital Waiting Room Chairs + Steel Wheelchair Mint.gg CC0 0 $ vérifiés
   { key: 'aire-jeux', label: 'Aire de jeux enfants', path: 'aire-jeux.glb', size: 174852 }, // ?v=57 : Children's Playground Set Mint.gg CC0 0 $ vérifié page détail (Relebook ggach808741 0 $ mais 2,6 M polys/112 Mo, non téléchargeable ici)
-  { key: 'mairie', label: 'Mairie', path: 'mairie.glb', size: 1348164 } // ?v=58 : fichier Drive de Naya « Mairie.zip » (FBX Relebook ggajh618080), 21 913 tris, textures 1024, Draco, échelle réelle 38 x 29,4 x 26,2 m
+  { key: 'mairie', label: 'Mairie', path: 'mairie.glb', size: 1348164 }, // ?v=58 : fichier Drive de Naya « Mairie.zip » (FBX Relebook ggajh618080), 21 913 tris, textures 1024, Draco, échelle réelle 38 x 29,4 x 26,2 m
+  { key: 'cinema', label: 'Cinéma', path: 'cinema.glb', size: 3106936 } // ?v=60 : fichier Drive de Naya « Cinema.zip » (FBX Relebook ggajh293307), 109 371 tris, fusion par matériau (40 maillages), textures 512, Draco, échelle réelle 40 x 25 x 17,6 m
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
 var loaded = {};   // key -> { status, gltf, loadedBytes }
@@ -981,6 +1007,7 @@ function checkLoadFinished() {
   var all = FILES.every(function (f) { return loaded[f.key].status === 'done' || loaded[f.key].status === 'error'; });
   if (all && !loadFinished) {
     loadFinished = true;
+    prewarmShaders60();   // ?v=60 : programmes/textures prêts avant « Monde prêt ! », seuils sans compilation
     buildGuideBitmap();   // chantier 4.1 ?v=21 : tous les fichiers sont appliqués (colliders posés, véhicules placés) — le bitmap de marchabilité de la ville est précalculé ici, une seule fois
     refreshLoadUI();
     if (pendingStart) startGame();
@@ -1992,16 +2019,13 @@ function buildCollidersAndSurfaces() {
   FOUNTAIN_CITY_SPOTS.forEach(function (sp) {
     addRect(sp[0] - 1.85, sp[1] - 1.85, sp[0] + 1.85, sp[1] + 1.85, 0, 5.3);
   });
-  /* ?v=57 — HÔPITAL extérieur : colliders aux ailes visibles du
-     modèle (X de 4 ailes + tour centrale), couloir d'entrée nord
-     libre jusqu'au seuil, aucun blocage invisible sur le parking. */
-  addRect(142, 282, 158, 298, 0, 21);          // tour centrale + podium
-  addRect(128, 274, 145, 289, 0, 21);          // aile nord-ouest
-  addRect(155, 274, 172, 289, 0, 21);          // aile nord-est
-  addRect(128, 291, 145, 306, 0, 21);          // aile sud-ouest
-  addRect(155, 291, 172, 306, 0, 21);          // aile sud-est
-  addRect(146.2, 271.8, 148.0, 282, 0, 6);     // flanc ouest du podium
-  addRect(152.0, 271.8, 153.8, 282, 0, 6);     // flanc est du podium
+  /* ?v=60 — HÔPITAL extérieur (nouveau modèle) : colliders aux
+     emprises visibles mesurées (bloc principal x135,7..164,3,
+     façade ailes z=276,4, tour centrale saillante z=275,1,
+     dos z=292,6), auvent libre au-dessus du seuil (4,5 m),
+     aucun blocage invisible sur le parking. */
+  addRect(135.7, 276.4, 164.3, 292.6, 0, 24.6);   // bloc principal
+  addRect(143.0, 275.0, 157.0, 276.4, 0, 24.6);   // tour centrale saillante
   /* ?v=57 — AIRE DE JEUX : collider = emprise visible du tapis de
      sécurité du modèle (6,9 x 6,2 m), clôture basse avec ouverture nord. */
   addRect(-43.45, 279.9, -36.55, 286.1, 0, 4.3);
@@ -2036,6 +2060,22 @@ function buildCollidersAndSurfaces() {
   });
   addSurface(MX58 - 13, -8, MX58 + 13, 8, MAIRIE_FLOOR);
   buildMairieGrid();
+  /* ?v=60 — CINÉMA extérieur : collider = emprise visible du
+     bâtiment (x 122..147 ; z -59..-19), parvis libre jusqu'au
+     trottoir, aucun blocage invisible. */
+  addRect(122, -59, 147, -19, 0, 17.6);
+  /* ?v=60 — HALL CINÉMA quinconce 26 x 16 m : murs + mobilier. */
+  var CY60 = SHELL_CINEMA_POS.y, CX60 = SHELL_CINEMA_POS.x;
+  addRect(CX60 - 13.15, -8.15, CX60 + 13.15, -7.85, CY60, CY60 + 4.6);
+  addRect(CX60 - 13.15, 7.85, CX60 + 13.15, 8.15, CY60, CY60 + 4.6);
+  addRect(CX60 + 12.85, -8.15, CX60 + 13.15, 8.15, CY60, CY60 + 4.6);
+  addRect(CX60 - 13.15, -8.15, CX60 - 12.85, -1.6, CY60, CY60 + 4.6);
+  addRect(CX60 - 13.15, 1.6, CX60 - 12.85, 8.15, CY60, CY60 + 4.6);
+  CINEMA_FURNITURE.forEach(function (f) {
+    addRect(CX60 + f[0], f[1], CX60 + f[2], f[3], CY60, CY60 + 1.2);
+  });
+  addSurface(CX60 - 13, -8, CX60 + 13, 8, CINEMA_FLOOR);
+  buildCinemaGrid();
   /* ===== TOUR ?v=27 : REZ-DE-CHAUSSÉE SEUL (plan de Naya) =====
      Le 2e étage, l'ascenseur et la régie sont supprimés pour
      l'instant : plus aucun collider d'étage, de cabine ou de Miller.
@@ -2261,6 +2301,35 @@ function buildMairieGrid() {
   IGRIDS[6].ox = ox; IGRIDS[6].oz = oz; IGRIDS[6].cell = 0.25;
   IGRIDS[6].nx = nx; IGRIDS[6].nz = nz; IGRIDS[6].floorY = MAIRIE_FLOOR;
   igridData[6] = data;
+}
+/* ?v=60 — grille du hall du cinéma (IGRIDS[7]) : 26 x 16 m,
+   mobilier dilaté 0,20 m, palier d'entrée recreusé après mobilier. */
+var CINEMA_FURNITURE = [
+  [8.6, -3.7, 10.4, 3.7],           // billetterie (fond est)
+  [-6.6, -6.7, -2.4, -5.8], [-6.6, 5.8, -2.4, 6.7],     // banquettes nord/sud
+  [1.4, -6.7, 5.6, -5.8], [1.4, 5.8, 5.6, 6.7]
+];
+function buildCinemaGrid() {
+  var ox = SHELL_CINEMA_POS.x - 13.25, oz = -8.25, nx = 106, nz = 66;
+  var data = new Uint8Array(Math.ceil(nx * nz / 8));
+  for (var i = 0; i < data.length; i++) data[i] = 0xFF;
+  function setB(cx, cz, blocked) {
+    if (cx < 0 || cz < 0 || cx >= nx || cz >= nz) return;
+    var k = cz * nx + cx;
+    if (blocked) data[k >> 3] |= (1 << (7 - (k & 7))); else data[k >> 3] &= ~(1 << (7 - (k & 7)));
+  }
+  function fill(lx0, lz0, lx1, lz1, blocked, dil) {
+    dil = dil || 0;
+    var cx0 = Math.floor((SHELL_CINEMA_POS.x + lx0 - dil - ox) / 0.25), cx1 = Math.floor((SHELL_CINEMA_POS.x + lx1 + dil - ox) / 0.25);
+    var cz0 = Math.floor((lz0 - dil - oz) / 0.25), cz1 = Math.floor((lz1 + dil - oz) / 0.25);
+    for (var cz = cz0; cz <= cz1; cz++) for (var cx = cx0; cx <= cx1; cx++) setB(cx, cz, blocked);
+  }
+  fill(-12.85, -7.85, 12.85, 7.85, false);
+  CINEMA_FURNITURE.forEach(function (f) { fill(f[0], f[1], f[2], f[3], true, 0.2); });
+  fill(-13.4, -1.6, -10.6, 1.6, false);   // palier d'entrée + seuil : rien devant la porte
+  IGRIDS[7].ox = ox; IGRIDS[7].oz = oz; IGRIDS[7].cell = 0.25;
+  IGRIDS[7].nx = nx; IGRIDS[7].nz = nz; IGRIDS[7].floorY = CINEMA_FLOOR;
+  igridData[7] = data;
 }
 function buildMadRidazGrid() {
   var ox = mX(0, 9.25), oz = mZ(-15.25, 0), nx = 74, nz = 122;   // ?v=53 : grille pivotée
@@ -3120,70 +3189,181 @@ function cutHouseNorthOpeningV55(sc) {
    setIndex d'édition. Le coût est borné : les gros maillages
    ville sont peu nombreux et les distances de visibilité
    existantes (population, trafic, fontaines) restent actives. */
-function noCull58(root) {
-  /* ?v=59 : le balayage ?v=58 qui désactivait le culling de TOUTE
-     la scène forçait le dessin permanent de la ville entière, des
-     quatre coques souterraines (maison/studio/hôpital/mairie), de
-     la population et du trafic à chaque frame — surcharge GPU qui
-     faisait disparaître des maillages entiers au rendu (photos
-     Naya ?v=57/?v=58 : murs maison, ville, tour, personnage —
-     ombre seule). Réparation : culling restauré avec des bornes
-     CORRECTES (recalculées après chaque édition de géométrie),
-     seuls les maillages skinnés (personnage, Versil, PNJ : bornes
-     en bind-pose, animées) restent non cullés. */
+function noCull58(root, keepDrawn60) {
+  /* ?v=60 (photos Naya ?v=59 : maison intérieure vide, personnage
+     absent, écran noir 7-8 s) — cause racine composée, traitée en
+     bloc : (a) la ville entière (829 298 tris, maillages fusionnés
+     par matériau dont la sphère englobante couvre toute la map)
+     restait dessinée DANS les coques souterraines ; (b) basculer
+     light.visible changeait le nombre de lumières ponctuelles
+     (4 dehors -> 8 maison/studio) et recompilait les programmes
+     shader à chaque seuil ; (c) des bornes de culling périmées
+     après éditions de géométrie faisaient disparaître des
+     maillages. Réparation : dessin strict par zone (updateZone-
+     Visibility59 ci-dessous, extérieur masqué dans les coques),
+     pool constant de 4 lumières ponctuelles déplacées par zone
+     (jamais visible/invisible), précompilation à la fin du
+     chargement, bornes recalculées SYSTÉMATIQUEMENT ici, et
+     maillages des intérieurs non cullés (leur dessin est borné
+     par la zone : une seule coque à la fois). */
   if (!root || !root.traverse) return;
   root.traverse(function (o) {
     if (o.isSkinnedMesh) { o.frustumCulled = false; return; }
     if (o.isMesh && o.geometry) {
-      o.frustumCulled = true;
-      var g59 = o.geometry;
-      if (!g59.boundingSphere || !isFinite(g59.boundingSphere.radius)) {
-        g59.boundingSphere = null; g59.boundingBox = null;
-        if (g59.attributes && g59.attributes.position) g59.computeBoundingSphere();
-      }
+      o.frustumCulled = !keepDrawn60;
+      var g60 = o.geometry;
+      g60.boundingSphere = null; g60.boundingBox = null;
+      if (g60.attributes && g60.attributes.position) g60.computeBoundingSphere();
     }
   });
 }
-/* ?v=59 — VISIBILITÉ PAR ZONE : les coques intérieures souterraines
-   (maison x=-400, studio x=400, hôpital x=700, mairie x=1000, toutes
-   y=-60) et leurs lumières ne sont dessinées/actives que lorsque le
-   joueur est dans la zone correspondante. Dehors : ville seule +
-   lumière d'entrée maison + showroom MadRidaz (visible en vitrine).
-   Dedans : la coque seule + ses lumières. Le nombre de lumières
-   ponctuelles dans chaque programme shader passe de 14 à 1-5. */
-var zoneLights59 = [];   // { light, zone }
+/* ?v=60 — DESSIN STRICT PAR ZONE + POOL DE LUMIÈRES CONSTANT.
+   Chaque racine de scène porte une zone (userData.srtZone60, liste
+   séparée par des virgules) ou est classée par sa position :
+   coques souterraines y<-40 par x, le reste = extérieur 'out'.
+   Dehors : extérieur + showroom MadRidaz/Versil en vitrine, coques
+   masquées. Dans une coque (maison/studio/hôpital/mairie/cinéma) :
+   SEULE la coque du joueur + personnage + trait cyan + portes bois
+   sont dessinés — la ville (829 298 tris) et tout l'extérieur sont
+   masqués, c'est le correctif principal maison vide/lags. Au Local
+   MadRidaz (réel derrière sa façade) l'extérieur reste visible par
+   les vitres. Les 4 lumières ponctuelles du pool sont TOUJOURS
+   visibles (nombre constant dans les shaders : zéro recompilation
+   aux seuils) et simplement DÉPLACÉES selon la zone. */
 var zoneTick59 = 0, zoneCur59 = null;
-function registerZoneLight59(light, zone) { zoneLights59.push({ light: light, zone: zone }); }
-function shellZoneOf59(child) {
-  if (!child || !child.position) return null;
-  var x = child.position.x, y = child.position.y;
-  if (y > -40) return null;
-  if (x < -200) return 'maison';
-  if (x > 850) return 'mairie';
-  if (x > 550) return 'hopital';
-  if (x > 200) return 'studio';
-  return null;
+var lightPool60 = [];
+function lightPresets60(zone) {
+  var mad = [
+    [mX(-7.5, 0), MADRIDAZ_FLOOR + 4.0, mZ(-7.5, 0), 1.55, 27, 1.6, 0xf2f6ff],
+    [mX(7.5, 0), MADRIDAZ_FLOOR + 4.0, mZ(7.5, 0), 1.55, 27, 1.6, 0xf2f6ff],
+    [mX(0, -5.5), MADRIDAZ_FLOOR + 4.0, mZ(0, -5.5), 1.0, 21, 1.6, 0xf2f6ff]
+  ];
+  if (zone === 'maison') return [
+    [HX(-8.2), HOUSE_FLOOR_RDC + 3.15, HZ(0.5), 1.45, 23, 2, 0xffd9a8],
+    [HX(0.75), HOUSE_FLOOR_RDC + 3.15, HZ(-5.25), 0.9, 15, 2, 0xffd9a8],
+    [HX(0.75), HOUSE_FLOOR_RDC + 3.15, HZ(3.25), 1.05, 16, 2, 0xffd9a8],
+    [HX(9), HOUSE_FLOOR_RDC + 3.15, HZ(3.25), 1.1, 16, 2, 0xffd9a8]
+  ];
+  if (zone === 'studio') return [
+    [SX(8.6), STUDIO_FLOOR_RDC + 3.1, SZ(0), 0.62, 20, 1.6, 0xffe2b0],
+    [SX(9.5), STUDIO_FLOOR_RDC + 3.1, SZ(9.5), 0.48, 18, 1.6, 0xffe2b0],
+    [SX(8.75), STUDIO_FLOOR_RDC + 3.1, SZ(-11), 0.48, 18, 1.6, 0xffe2b0],
+    [cellX(-0.8), STUDIO_FLOOR_RDC + 2.9, cellZ(-0.55), 0.85, 18, 1.6, 0xffe2b0]
+  ];
+  if (zone === 'madridaz') return mad.concat([
+    [mX(0, 2.5), MADRIDAZ_FLOOR + 4.0, mZ(0, 2.5), 0.8, 18, 1.6, 0xf2f6ff]
+  ]);
+  if (zone === 'hopital') return [
+    [SHELL_HOPITAL_POS.x - 8, HOPITAL_FLOOR + 3.8, -3.5, 0.75, 18, 1.6, 0xf4f9ff],
+    [SHELL_HOPITAL_POS.x + 8, HOPITAL_FLOOR + 3.8, -3.5, 0.75, 18, 1.6, 0xf4f9ff],
+    [SHELL_HOPITAL_POS.x - 8, HOPITAL_FLOOR + 3.8, 3.5, 0.75, 18, 1.6, 0xf4f9ff],
+    [SHELL_HOPITAL_POS.x + 8, HOPITAL_FLOOR + 3.8, 3.5, 0.75, 18, 1.6, 0xf4f9ff]
+  ];
+  if (zone === 'mairie') return [
+    [SHELL_MAIRIE_POS.x - 9, MAIRIE_FLOOR + 4.2, -4, 0.8, 20, 1.6, 0xfff2dc],
+    [SHELL_MAIRIE_POS.x + 9, MAIRIE_FLOOR + 4.2, -4, 0.8, 20, 1.6, 0xfff2dc],
+    [SHELL_MAIRIE_POS.x - 9, MAIRIE_FLOOR + 4.2, 4, 0.8, 20, 1.6, 0xfff2dc],
+    [SHELL_MAIRIE_POS.x + 9, MAIRIE_FLOOR + 4.2, 4, 0.8, 20, 1.6, 0xfff2dc]
+  ];
+  if (zone === 'cinema') return [
+    [SHELL_CINEMA_POS.x - 9, CINEMA_FLOOR + 4.2, -4, 0.7, 20, 1.6, 0xffe8c8],
+    [SHELL_CINEMA_POS.x + 9, CINEMA_FLOOR + 4.2, -4, 0.7, 20, 1.6, 0xffe8c8],
+    [SHELL_CINEMA_POS.x - 9, CINEMA_FLOOR + 4.2, 4, 0.7, 20, 1.6, 0xffe8c8],
+    [SHELL_CINEMA_POS.x + 9, CINEMA_FLOOR + 4.2, 4, 0.7, 20, 1.6, 0xffe8c8]
+  ];
+  return [
+    [HOUSE_POS.x, 2.5, HOUSE_POS.z - 4.4, 0.8, 10, 1.6, 0xffd9a0]
+  ].concat(mad);
 }
-function updateZoneVisibility59() {
+function applyLightPool60(zone) {
+  var presets = lightPresets60(zone);
+  for (var i = 0; i < lightPool60.length && i < presets.length; i++) {
+    var pl = lightPool60[i], pr = presets[i];
+    pl.position.set(pr[0], pr[1], pr[2]);
+    pl.intensity = pr[3]; pl.distance = pr[4]; pl.decay = pr[5];
+    pl.color.setHex(pr[6]);
+    pl.visible = true;   // ?v=60 : JAMAIS basculée (recompilation shader)
+  }
+}
+function rootZones60(child) {
+  if (!child) return 'always';
+  if (child === player || child.isLight) return 'always';
+  if (child.userData && child.userData.srtZone60) return child.userData.srtZone60;
+  if (child.name === 'PortesBoisV46') return 'always';
+  if (child.name === 'PopulationVille') return 'outonly';   // masquée dès l'intérieur, MadRidaz compris
+  if (typeof guideLine !== 'undefined' && (child === guideLine || child === guideDot)) return 'always';
+  var pos = child.position;
+  if (pos && pos.y < -40) {
+    if (pos.x < -200) return 'maison';
+    if (pos.x > 1150) return 'cinema';
+    if (pos.x > 850) return 'mairie';
+    if (pos.x > 550) return 'hopital';
+    if (pos.x > 200) return 'studio';
+    return 'always';
+  }
+  return 'out';
+}
+function updateZoneVisibility59(force60) {
   if (!scene) return;
   var zone = S.isInside || 'out';
-  if (zone === zoneCur59 && (zoneTick59++ % 90) !== 0) return;
+  if (!force60 && zone === zoneCur59 && (zoneTick59++ % 90) !== 0) return;
   zoneCur59 = zone;
   for (var i = 0; i < scene.children.length; i++) {
     var c = scene.children[i];
-    if (c === player || c === skyGroup) continue;
-    var sz = shellZoneOf59(c);
-    if (sz) c.visible = (zone === sz);
+    /* Le trait cyan gère sa propre visibilité (arrivée, intérieur,
+       guide coupé) : la zone ne doit jamais le rallumer. */
+    if (typeof guideLine !== 'undefined' && (c === guideLine || c === guideDot)) continue;
+    /* Contrôle périodique : ne traiter que les racines nouvelles.
+       Réécrire visible toutes les 90 frames rallumerait les
+       fontaines/trafic masqués par leurs cullings de distance. */
+    if (!force60 && c.userData && c.userData.srtZoneApplied60 === zone) continue;
+    var zones = rootZones60(c).split(',');
+    var vis;
+    if (zones.indexOf('always') >= 0) vis = true;
+    else if (zone === 'out') vis = zones.indexOf('out') >= 0 || zones.indexOf('outonly') >= 0 || zones.indexOf('madridaz') >= 0;
+    else if (zone === 'madridaz') vis = zones.indexOf('out') >= 0 || zones.indexOf('madridaz') >= 0;   // 'outonly' (population) reste masquée
+    else vis = zones.indexOf(zone) >= 0;
+    c.visible = vis;
+    if (c.userData) c.userData.srtZoneApplied60 = zone;
   }
-  for (var j = 0; j < zoneLights59.length; j++) {
-    var zl = zoneLights59[j];
-    zl.light.visible = (zl.zone === 'always' || zl.zone === zone);
+  applyLightPool60(zone);
+  if (scene.background && scene.background.setHex) {
+    scene.background.setHex(zone === 'out' || zone === 'madridaz' ? 0x8ec9ee : 0x10151d);
   }
 }
+/* ?v=60 : précompilation des programmes shader + upload des
+   textures une fois le chargement fini, toutes zones visibles le
+   temps de l'appel, puis retour au dessin par zone. Les seuils ne
+   compilent plus rien : fondu court, plus d'écran noir figé. */
+var shadersWarmed60 = false;
+function prewarmShaders60() {
+  if (!renderer || !scene || !camera || shadersWarmed60) return;
+  shadersWarmed60 = true;
+  var saved = scene.children.map(function (c) { return c.visible; });
+  scene.children.forEach(function (c) { c.visible = true; });
+  try { renderer.compile(scene, camera); } catch (e) { if (window.console) console.warn('[SRT] précompilation shader', e); }
+  scene.children.forEach(function (c, i) { c.visible = saved[i]; });
+  zoneCur59 = null;
+  updateZoneVisibility59(true);
+}
+var ASSET_ZONE60 = {
+  'ville': 'out', 'maison': 'out', 'studio': 'studio', 'bureau': 'maison',
+  'entree': 'out', 'perso': 'always', 'versil': 'madridaz,out',
+  'mobilier': 'studio', 'streamer': 'studio', 'porte': 'out', 'avions': 'out',
+  'mobilier-maison': 'maison', 'mobilier-tour-v36': 'studio,madridaz',
+  'madridaz-facade': 'out', 'madridaz-lowriders': 'madridaz,out',
+  'madridaz-mobilier': 'madridaz,out', 'vegetation': 'out',
+  'population': 'outonly', 'portes-bois': 'always', 'billard-maison': 'maison',
+  'livres-maison': 'maison', 'fontaine-pierre': 'out', 'hopital': 'out',
+  'mobilier-hopital': 'hopital', 'aire-jeux': 'out', 'mairie': 'out',
+  'cinema': 'out'
+};
 function applyAsset(key, gltf) {
   if (!scene) return;
   var sc = gltf.scene;
-  noCull58(sc);   // ?v=59 : bornes correctes + skinned non cullés (voir noCull58)
+  sc.userData.srtZone60 = ASSET_ZONE60[key] || 'out';
+  var interiorAsset60 = /^(studio|bureau|mobilier|streamer|mobilier-maison|mobilier-tour-v36|madridaz-lowriders|madridaz-mobilier|billard-maison|livres-maison|mobilier-hopital)$/.test(key);
+  noCull58(sc, interiorAsset60);   // ?v=60 : bornes recalculées, intérieurs non cullés (dessin par zone)
   if (key === 'ville') {
     textureCityExterior(sc);
     /* ?v=53 — aucun élément ville dans le showroom (retour Naya :
@@ -3291,6 +3471,25 @@ function applyAsset(key, gltf) {
              la partie extérieure est réémise telle quelle (bandes
              du parvis, sols, façades : aucun trou dehors). Le sol
              marbre (dessus y 0) n'a plus rien à traverser. */
+          /* ?v=60 CINÉMA : tout triangle ville qui recouvre la
+             parcelle est du boulevard (x 111..150 ; z -61..-17)
+             au-dessus du sol est clippé — bâtiments du pack
+             remplacés par le cinéma de Naya, partie extérieure
+             réémise (aucun trou), sols/routes/trottoirs bas
+             conservés sous le parvis. */
+          if (triMaxY > 0.35 &&
+              triMaxX > 111 && triMinX < 150 && triMaxZ > -61 && triMinZ < -17 &&
+              triRectOverlap55(vx0, vz0, vx1, vz1, vx2, vz2, 111, -61, 150, -17)) {
+            var verts60 = [
+              { x: vx0, z: vz0, w: [{ id: id0, p: 1 }] },
+              { x: vx1, z: vz1, w: [{ id: id1, p: 1 }] },
+              { x: vx2, z: vz2, w: [{ id: id2, p: 1 }] }
+            ];
+            var pc60 = clipTriOutsideRect55(verts60, 111, -61, 150, -17);
+            for (var pi60 = 0; pi60 < pc60.length; pi60++) pieces55.push(pc60[pi60]);
+            removedMad55++;
+            continue;
+          }
           /* ?v=58 MAIRIE : tout triangle ville qui recouvre la
              parcelle centrale (x 22,8..61,4 ; z -58,5..-19,5)
              au-dessus du sol est clippé — bâtiments du pack
@@ -3775,12 +3974,18 @@ function applyAsset(key, gltf) {
       return null;
     });
   } else if (key === 'hopital') {
-    /* ?v=57 : grand hôpital Mint CC0, échelle x22, façade podium
-       face nord vers la route z=255. Origine du modèle décalée :
-       base y=-0,523 x22 relevée au sol. */
-    sc.scale.setScalar(22);
+    /* ?v=60 : NOUVEL extérieur (retour Naya : l'ancien « très
+       moche ») — « Hospital Building » Mint.gg, gratuit CC0 1.0
+       vérifié sur la page détail (19 690 tris, 2 323 812 octets
+       exacts téléchargés), blanc/bandes de vitres bleues, tour
+       centrale à croix, auvent d'entrée, héliport. Décimé à
+       14 767 tris, textures 1024, Draco -> hopital.glb 464 080 o.
+       Échelle x15 : 28,6 x 21,3 m, haut. 24,6 m (étages ~3,6 m,
+       personnage 2,10 m), façade nord face à la route, auvent
+       au-dessus du seuil, intérieur ?v=57 conservé tel quel. */
+    sc.scale.setScalar(15);
     sc.rotation.y = Math.PI;
-    sc.position.set(HOPITAL_POS.x, 0.523 * 22, HOPITAL_POS.z);
+    sc.position.set(HOPITAL_POS.x, 0.829 * 15, HOPITAL_POS.z);
     sc.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     scene.add(sc);
   } else if (key === 'mobilier-hopital') {
@@ -3790,9 +3995,30 @@ function applyAsset(key, gltf) {
   } else if (key === 'mairie') {
     /* ?v=58 : mairie de Naya (FBX Drive), échelle réelle bakée
        (38 x 29,4 x 26,2 m), façade principale +Z locale tournée
-       vers l'est (+X, route x 61,4..70,9). */
+       vers l'est (+X, route x 61,4..70,9).
+       ?v=60 (photo Naya : bâtiment fantôme translucide, restes
+       visibles à travers) : l'unique matériau du GLB est en
+       alphaMode BLEND — tout l'immeuble était transparent et se
+       triait mal. Forcé OPAQUE : façade nette, plus rien ne se
+       voit à travers. */
     sc.rotation.y = Math.PI / 2;
     sc.position.set(MAIRIE_POS.x, 0, MAIRIE_POS.z);
+    sc.traverse(function (o) {
+      if (!o.isMesh) return;
+      o.castShadow = true; o.receiveShadow = true;
+      (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
+        if (!mt) return;
+        mt.transparent = false; mt.opacity = 1; mt.depthWrite = true;
+        mt.alphaTest = 0; mt.needsUpdate = true;
+      });
+    });
+    scene.add(sc);
+  } else if (key === 'cinema') {
+    /* ?v=60 : cinéma de Naya (FBX Drive), échelle réelle bakée
+       (40 x 25 x 17,6 m), façade principale +Z locale tournée
+       vers l'ouest (-X, boulevard). */
+    sc.rotation.y = -Math.PI / 2;
+    sc.position.set(CINEMA_POS.x, 0, CINEMA_POS.z);
     sc.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     scene.add(sc);
   } else if (key === 'aire-jeux') {
@@ -6785,7 +7011,7 @@ function buildVegetation(root) {
   if (!scene || vegetationSets.length) return;
   root.updateMatrixWorld(true);
   var all = VEGETATION_PLACEMENTS.concat(VEGETATION_MANUAL).filter(function (v) {
-    return !(v[1] >= 108 && v[1] <= 156 && v[2] >= -244 && v[2] <= -204) && !(v[1] >= 20 && v[1] <= 64 && v[2] >= -61 && v[2] <= -17);   // ?v=52 local + ?v=58 parcelle mairie
+    return !(v[1] >= 108 && v[1] <= 156 && v[2] >= -244 && v[2] <= -204) && !(v[1] >= 20 && v[1] <= 64 && v[2] >= -61 && v[2] <= -17) && !(v[1] >= 109 && v[1] <= 152 && v[2] >= -63 && v[2] <= -15);   // ?v=52 local + ?v=58 mairie + ?v=60 parcelle cinéma
   });
   var bySpecies = VEGETATION_SPECIES.map(function () { return []; });
   all.forEach(function (v) { bySpecies[v[0]].push(v); });
@@ -6917,10 +7143,8 @@ function buildHouseExterior() {
     pbox(0.08, 0.2, 0.06, lam(0xffc46b, { emissive: 0xa66a00 }), x, 2.35, -3.15, G);
     var halo = haloSprite(1.15); halo.position.set(x, 2.35, -3.32); G.add(halo);
   });
-  var entryLight = new THREE.PointLight(0xffd9a0, 0.8, 10, 1.6);
-  entryLight.position.set(HOUSE_POS.x, 2.5, HOUSE_POS.z - 4.4);
-  scene.add(entryLight);
-  if (typeof registerZoneLight59 === 'function') registerZoneLight59(entryLight, 'out');   // ?v=59
+  /* ?v=60 : lumière d'accueil = membre du pool constant de 4
+     lumières ponctuelles (voir lightPresets60, preset 'out'). */
   /* Bornes lumineuses le long de l'allée d'entrée */
   [[-1.7, -5.6], [1.7, -5.6], [-1.7, -7.0], [1.7, -7.0]].forEach(function (b) {
     pbox(0.09, 0.5, 0.09, metalDark, b[0], 0.25, b[1], G);
@@ -7114,6 +7338,7 @@ function buildStudioDeco() {
   if (!scene || studioDecoBuilt) return;
   studioDecoBuilt = true;
   var G = new THREE.Group();
+  G.userData.srtZone60 = 'studio';   // ?v=60 : dessin par zone
   scene.add(G);
   var FR = STUDIO_FLOOR_RDC;
   addInteriorBackdrop(G, SX(8.75), FR + 5, SZ(0), 60, 26, 80, 'FondInterieurHall');       // ?v=33
@@ -7200,6 +7425,7 @@ function buildTowerGroundFloor() {
   if (!scene || towerGroundBuilt) return;
   towerGroundBuilt = true;
   var G = new THREE.Group();
+  G.userData.srtZone60 = 'studio';   // ?v=60 : dessin par zone
   scene.add(G);
   var FR = STUDIO_FLOOR_RDC;
   var tm = ensureTourMats();
@@ -7611,7 +7837,7 @@ function placeVehicle(key, sc) {
 /* Remplaçants si un GLB échoue : le jeu continue (jamais d'écran noir). */
 function applyFallback(key) {
   if (!scene) return;
-  if (key === 'streamer' || key === 'avions' || key === 'population' || key === 'fontaine-pierre' || key === 'hopital' || key === 'mobilier-hopital' || key === 'aire-jeux' || key === 'mairie') return; // ?v=57 : échec = lieu absent mais jeu jouable, jamais d'écran noir   // ?v=54 : échec fontaine = anciennes conservées
+  if (key === 'streamer' || key === 'avions' || key === 'population' || key === 'fontaine-pierre' || key === 'hopital' || key === 'mobilier-hopital' || key === 'aire-jeux' || key === 'mairie' || key === 'cinema') return; // ?v=57 : échec = lieu absent mais jeu jouable, jamais d'écran noir   // ?v=54 : échec fontaine = anciennes conservées
   /* ?v=36 : échec silencieux — maison/tour/showroom restent jouables
      (coques procédurales), la végétation du pack reste en place tant
      que le remplacement n'est pas chargé (jamais d'arbres retirés
@@ -7790,6 +8016,7 @@ function buildMadRidazShowroom() {
   var G = new THREE.Group();
   G.position.set(SHELL_MADRIDAZ_POS.x, MADRIDAZ_FLOOR, SHELL_MADRIDAZ_POS.z);
   G.rotation.y = -Math.PI / 2;   // ?v=53 : showroom pivoté façade ouest
+  G.userData.srtZone60 = 'madridaz,out';   // ?v=60 : visible en vitrine depuis la rue
   scene.add(G);
   /* ?v=52 : PAS de fond opaque — le showroom est réel derrière la
      façade, les vitres donnent sur le parvis (deux sens). */
@@ -8091,20 +8318,20 @@ function buildHopital57() {
     ln57.rotation.x = -Math.PI / 2; ln57.position.set(lx57, 0.055, 265.5); scene.add(ln57);
   }
   /* Enseigne HÔPITAL + croix rouge, lisibles depuis la route (nord) */
-  var sign57 = signMesh('HÔPITAL', 11, 2.2, '#0b4f8a', false);
-  sign57.position.set(150, 15.5, 273.2); sign57.rotation.y = Math.PI; scene.add(sign57);
+  var sign57 = signMesh('HÔPITAL', 10, 2.0, '#0b4f8a', false);
+  sign57.position.set(150, 18.6, 274.95); sign57.rotation.y = Math.PI; scene.add(sign57);   // ?v=60 : sur la tour centrale du nouveau modèle
   var crossMat57 = new THREE.MeshBasicMaterial({ color: 0xe02020 });
   var crossG57 = new THREE.Group();
   var cv57 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.7, 0.18), crossMat57); crossG57.add(cv57);
   var ch57 = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.9, 0.18), crossMat57); crossG57.add(ch57);
-  crossG57.position.set(150, 19.3, 273.2); scene.add(crossG57);
+  crossG57.position.set(150, 21.4, 274.95); scene.add(crossG57);   // ?v=60
   var ent57 = signMesh('ENTRÉE', 2.6, 0.62, '#0b4f8a', true);
-  ent57.position.set(150, 3.6, 271.9); ent57.rotation.y = Math.PI; scene.add(ent57);
+  ent57.position.set(150, 3.85, 274.9); ent57.rotation.y = Math.PI; scene.add(ent57);   // ?v=60 : sous l'auvent
   /* Portes vitrées de l'entrée (visuel, seuil = fondu quinconce) */
   var glass57 = new THREE.MeshStandardMaterial({ color: 0x9fc8dc, transparent: true, opacity: 0.35, roughness: 0.12, metalness: 0.4, envMap: env57, envMapIntensity: 0.9, depthWrite: false, side: THREE.DoubleSide });
   var door57 = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.1), glass57);
-  door57.position.set(150, 1.55, 272.35); door57.rotation.y = Math.PI; scene.add(door57);
-  box57(3.5, 0.18, 0.24, new THREE.MeshLambertMaterial({ color: 0x2b2f36 }), 150, 3.2, 272.35);
+  door57.position.set(150, 1.55, 275.0); door57.rotation.y = Math.PI; scene.add(door57);   // ?v=60 : portes du nouveau modèle
+  box57(3.5, 0.18, 0.24, new THREE.MeshLambertMaterial({ color: 0x2b2f36 }), 150, 3.2, 275.0);
   /* --- Aire de jeux : sol de sécurité, allée, clôture basse --- */
   var safety57 = box57(17, 0.08, 15, pbr57('ext-trottoir-naya', 9, 8, 0x9fd08a, 1.0), -40, 0.0, 283); safety57.castShadow = false;
   var path57 = box57(3.2, 0.08, 14, extPbrMaterial('trottoir', 2, 8, 0xd8d8d8), -40, 0.0, 268.5); path57.castShadow = false;
@@ -8186,6 +8413,136 @@ function buildHopital57() {
    26 x 16 m décoré (marbre de Naya, murs blancs de Naya, comptoir,
    chaises d'attente, ACCUEIL / ÉTAT CIVIL / MARIAGES).
    ===================================================================== */
+/* =====================================================================
+   ?v=60 — CINÉMA (bâtiment de Naya, Drive « Cinema.zip », FBX
+   Relebook ggajh293307, immeuble moderne néons/grand écran/toit
+   végétal) côté EST du boulevard, face à la mairie : parvis dallé
+   jusqu'au trottoir, enseigne CINÉMA sur la façade (couvre le
+   « EVENTS VENUE » du modèle), grand écran du modèle conservé,
+   ENTRÉE/SORTIE, hall quinconce 26 x 16 m décoré (marbre de Naya,
+   tapis velours rouge de Naya, billetterie, affiches, ACCUEIL /
+   SALLES / SORTIE). Aucune lumière ponctuelle ajoutée (leçon
+   ?v=57-59 : pas de surcharge de rendu).
+   ===================================================================== */
+var cinema60Built = false;
+function buildCinema60() {
+  if (!scene || cinema60Built) return;
+  cinema60Built = true;
+  function solid60(hex) { return function () { var cv = document.createElement('canvas'); cv.width = cv.height = 64; var c = cv.getContext('2d'); c.fillStyle = hex; c.fillRect(0, 0, 64, 64); return cv; }; }
+  var env60 = ensureHouseEnv();
+  function pbr60(base, rx, ry, tint, rough) {
+    return new THREE.MeshStandardMaterial({
+      map: houseTex(base + '-diff.jpg', true, rx, ry, solid60('#3a3f4a')),
+      normalMap: houseTex(base + '-nor.jpg', false, rx, ry, flatNorImg),
+      aoMap: houseTex(base + '-arm.jpg', false, rx, ry, midArmImg), aoMapIntensity: 0.7,
+      roughnessMap: houseTex(base + '-arm.jpg', false, rx, ry, midArmImg),
+      color: tint || 0xffffff, roughness: rough === undefined ? 1.0 : rough, metalness: 0.0,
+      envMap: env60, envMapIntensity: 0.4
+    });
+  }
+  function box60(w, h, d, mat, x, y, z, parent) {
+    var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+    (parent || scene).add(m); return m;
+  }
+  /* --- Parvis dallé devant la façade ouest (x 122), jusqu'au trottoir --- */
+  var parvis60 = box60(9.4, 0.10, 42, extPbrMaterial('trottoir', 6, 28, 0xe2ddd2), 117.4, 0.01, -39);
+  parvis60.castShadow = false;
+  var allee60 = box60(9.4, 0.12, 5.6, pbr60('madridaz-tapis-velours-naya', 8, 5, 0xffffff, 0.95), 117.4, 0.02, -39);
+  allee60.castShadow = false;
+  /* Enseigne CINÉMA sur la façade, au-dessus du grand écran du
+     modèle, lisible depuis le boulevard ; couvre le lettrage
+     « EVENTS VENUE » d'origine. */
+  var sign60 = signMesh('CINÉMA', 13.0, 2.4, '#2a0a3a', true);
+  sign60.position.set(121.75, 13.1, -39); sign60.rotation.y = -Math.PI / 2; scene.add(sign60);
+  var ent60 = signMesh('ENTRÉE', 2.6, 0.62, '#2a0a3a', true);
+  ent60.position.set(121.85, 4.35, -39); ent60.rotation.y = -Math.PI / 2; scene.add(ent60);
+  /* Portes vitrées de l'entrée (visuel, seuil = fondu quinconce) */
+  var glass60 = new THREE.MeshStandardMaterial({ color: 0x9fc8dc, transparent: true, opacity: 0.35, roughness: 0.12, metalness: 0.4, envMap: env60, envMapIntensity: 0.9, depthWrite: false, side: THREE.DoubleSide });
+  var door60 = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.4), glass60);
+  door60.position.set(122.05, 1.7, -39); door60.rotation.y = -Math.PI / 2; scene.add(door60);
+  box60(0.24, 0.18, 3.9, new THREE.MeshLambertMaterial({ color: 0x2b2f36 }), 122.05, 3.5, -39);
+  /* --- Hall quinconce 26 x 16 m, plafond 4,60 m --- */
+  var G60 = new THREE.Group();
+  G60.position.set(SHELL_CINEMA_POS.x, CINEMA_FLOOR, SHELL_CINEMA_POS.z);
+  scene.add(G60);
+  var floor60 = box60(26.4, 0.12, 16.4, pbr60('madridaz-sol-marbre-naya', 22, 14, 0xffffff, 0.3), 0, -0.06, 0, G60);
+  floor60.castShadow = false;
+  var carpet60 = box60(18, 0.04, 4.6, pbr60('madridaz-tapis-velours-naya', 16, 4, 0xffffff, 0.95), -2, 0.02, 0, G60);
+  carpet60.castShadow = false;
+  function wall60(w, h, d, x, y, z, len) {
+    var m = box60(w, h, d, pbr60('studio-panneau-noir-naya', Math.max(0.2, len / 2.8), h / 2.8, 0x8a8f9e, 0.9), x, y, z, G60);
+    m.castShadow = false;
+    registerFadeWall(m, SHELL_CINEMA_POS.x + x - w / 2, z - d / 2, SHELL_CINEMA_POS.x + x + w / 2, z + d / 2,
+      'cinema', CINEMA_FLOOR + y - h / 2, CINEMA_FLOOR + y + h / 2, 'wall');
+    return m;
+  }
+  wall60(0.3, 4.6, 6.4, -13.15, 2.3, -4.8, 6.4);                // ouest, nord de la porte
+  wall60(0.3, 4.6, 6.4, -13.15, 2.3, 4.8, 6.4);                 // ouest, sud de la porte
+  wall60(0.3, 1.3, 3.2, -13.15, 3.95, 0, 3.2);                  // linteau porte
+  wall60(0.3, 4.6, 16.4, 13.15, 2.3, 0, 16.4);                  // fond est (billetterie/salles)
+  wall60(26.4, 4.6, 0.3, 0, 2.3, -8.15, 26.4);                  // nord
+  wall60(26.4, 4.6, 0.3, 0, 2.3, 8.15, 26.4);                   // sud
+  /* Plafond + dalles lumineuses chaudes (émissif visuel, aucune
+     lumière ponctuelle ajoutée) */
+  var ceil60 = box60(26.4, 0.16, 16.4, pbr60('tour-mur', 9, 6, 0x4a4f5e, 1.0), 0, 4.68, 0, G60);
+  ceil60.castShadow = false;
+  registerFadeWall(ceil60, SHELL_CINEMA_POS.x - 13.2, -8.2, SHELL_CINEMA_POS.x + 13.2, 8.2,
+    'cinema', CINEMA_FLOOR + 4.6, CINEMA_FLOOR + 4.76, 'ceil-mid');
+  var lampMat60 = new THREE.MeshBasicMaterial({ color: 0xffe8c8 });
+  for (var lxi = -10; lxi <= 10; lxi += 4) for (var lzi = -6; lzi <= 6; lzi += 4) {
+    var lamp60 = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.05, 0.5), lampMat60);
+    lamp60.position.set(lxi, 4.57, lzi); G60.add(lamp60);
+  }
+  var back60 = new THREE.Mesh(new THREE.BoxGeometry(28, 6.4, 18),
+    new THREE.MeshBasicMaterial({ color: 0x0d0a14, side: THREE.BackSide }));
+  back60.position.set(0, 2.6, 0); G60.add(back60);
+  /* Billetterie (comptoir bois + plateau marbre, fond est) */
+  var wood60 = pbr60('maison-chevron', 6, 1, 0x8a5a3a, 0.7);
+  box60(1.7, 1.08, 7.2, wood60, 9.5, 0.54, 0, G60);
+  box60(1.95, 0.08, 7.5, pbr60('madridaz-sol-marbre-naya', 4, 8, 0xffffff, 0.25), 9.5, 1.12, 0, G60);
+  /* Banquettes d'attente nord/sud */
+  var seatMat60 = new THREE.MeshStandardMaterial({ color: 0x7a1f2b, roughness: 0.85, envMap: env60, envMapIntensity: 0.3 });
+  [[-4.5, -6.25], [-4.5, 6.25], [3.5, -6.25], [3.5, 6.25]].forEach(function (row) {
+    box60(4.0, 0.14, 0.7, seatMat60, row[0], 0.47, row[1], G60);
+    box60(4.0, 0.66, 0.1, seatMat60, row[0], 0.84, row[1] + (row[1] < 0 ? -0.32 : 0.32), G60);
+    box60(3.8, 0.42, 0.08, wood60, row[0], 0.21, row[1], G60);
+  });
+  /* Affiches encadrées or sur murs nord/sud (pochettes de Naya) */
+  var affiches60 = [
+    'hall-pochette-31-wu-tang-36-chambers.jpg', 'hall-pochette-34-50-cent-get-rich.jpg',
+    'hall-pochette-36-dr-dre-the-chronic.jpg', 'hall-pochette-38-2pac-all-eyez-on-me.jpg',
+    'hall-pochette-01-ntm-paris-sous-les-bombes.jpg', 'hall-pochette-15-iam-ecole-du-micro-d-argent.jpg',
+    'hall-pochette-47-eminem-show.jpg', 'hall-pochette-50-snoop-dogg-doggystyle.jpg'
+  ];
+  var gold60 = new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.35, metalness: 0.7, envMap: env60, envMapIntensity: 0.6 });
+  affiches60.forEach(function (file, ai) {
+    var north = ai < 4, ax = -9 + (ai % 4) * 6;
+    var frame = box60(1.7, 1.7, 0.07, gold60, ax, 2.35, north ? -7.96 : 7.96, G60);
+    frame.castShadow = false;
+    var poster = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.55),
+      new THREE.MeshBasicMaterial({ map: houseTex(file, true, 1, 1, solid60('#222222')) }));
+    poster.position.set(ax, 2.35, north ? -7.91 : 7.91);
+    if (!north) poster.rotation.y = Math.PI;
+    G60.add(poster);
+  });
+  /* Signalétique intérieure */
+  var acc60 = signMesh('ACCUEIL', 4.6, 1.0, '#2a0a3a', true);
+  acc60.position.set(12.93, 3.1, 0); acc60.rotation.y = -Math.PI / 2; G60.add(acc60);
+  var sort60 = signMesh('SORTIE', 2.2, 0.55, '#137333', true);
+  sort60.position.set(-12.93, 3.55, 0); sort60.rotation.y = Math.PI / 2; G60.add(sort60);
+  var salles60 = signMesh('SALLES', 3.4, 0.75, '#2a0a3a', true);
+  salles60.position.set(12.93, 3.9, 0); salles60.rotation.y = -Math.PI / 2; G60.add(salles60);
+  /* Portes des salles (décor, futures salles de projection) */
+  var doorMat60 = new THREE.MeshStandardMaterial({ color: 0x3a2a4a, roughness: 0.8, envMap: env60, envMapIntensity: 0.3 });
+  [-5.5, 5.5].forEach(function (dz, di) {
+    var dm = box60(0.09, 2.6, 1.7, doorMat60, 12.95, 1.3, dz, G60); dm.castShadow = false;
+    var lab = signMesh('SALLE ' + (di + 1), 1.5, 0.42, '#2a0a3a', true);
+    lab.position.set(12.88, 2.95, dz); lab.rotation.y = -Math.PI / 2; G60.add(lab);
+  });
+  scene.updateMatrixWorld(true);
+}
+
 var mairie58Built = false;
 function buildMairie58() {
   if (!scene || mairie58Built) return;
@@ -8225,19 +8582,7 @@ function buildMairie58() {
   var door58 = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), glass58);
   door58.position.set(52.85, 1.7, -39); door58.rotation.y = Math.PI / 2; scene.add(door58);
   box58(0.24, 0.18, 3.7, new THREE.MeshLambertMaterial({ color: 0x2b2f36 }), 52.85, 3.5, -39);
-  /* Drapeaux bleu-blanc-rouge sur mâts, de part et d'autre de l'allée */
-  var poleMat58 = new THREE.MeshStandardMaterial({ color: 0xc9ccd2, roughness: 0.35, metalness: 0.8, envMap: env58, envMapIntensity: 0.6 });
-  [-46.5, -31.5].forEach(function (fz) {
-    var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 9.5, 10), poleMat58);
-    pole.position.set(59.6, 4.75, fz); pole.castShadow = true; scene.add(pole);
-    var cols58 = [0x2456a6, 0xf4f4f4, 0xd23b3b];
-    for (var fi = 0; fi < 3; fi++) {
-      var flag = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 1.45),
-        new THREE.MeshStandardMaterial({ color: cols58[fi], roughness: 0.85, side: THREE.DoubleSide }));
-      flag.position.set(59.6, 8.55, fz + 0.42 + fi * 0.72);
-      flag.rotation.y = Math.PI / 2; flag.castShadow = true; scene.add(flag);
-    }
-  });
+  /* ?v=60 (demande Naya) : drapeaux français et mâts RETIRÉS du parvis. */
   /* --- Hall d'accueil quinconce 26 x 16 m, plafond 4,60 m --- */
   var G58 = new THREE.Group();
   G58.position.set(SHELL_MAIRIE_POS.x, MAIRIE_FLOOR, SHELL_MAIRIE_POS.z);
@@ -10682,6 +11027,7 @@ function playerZone() {
   if (S.isInside === 'madridaz') return 'madridaz';   // ?v=36 : showroom quinconce
   if (S.isInside === 'hopital') return 'hopital';     // ?v=57 : hall d'accueil quinconce
   if (S.isInside === 'mairie') return 'mairie';       // ?v=58 : hall mairie quinconce
+  if (S.isInside === 'cinema') return 'cinema';       // ?v=60 : hall cinéma quinconce
   if (S.isInside === 'studio') {
     /* ?v=27 : rez-de-chaussée seul — zone 'hall', ou zone 'studio'
        dans la cellule quinconce (déportée de 300 m en z). */
@@ -10738,6 +11084,12 @@ function addInteriorBackdrop(parent, cx, cy, cz, w, h, d, name) {
 function registerFadeWall(mesh, x0, z0, x1, z1, space, y0, y1, kind, opts) {
   if (!mesh || !mesh.material) return;
   if (isPermanentHidden(mesh)) return;   // ?v=48 : jamais ré-affiché par le fondu
+  /* ?v=60 : un maillage = UNE entrée de fondu. Un doublon (même
+     mesh enregistré par deux passes) laissait une entrée orpheline
+     basculer visible=false contre l'entrée vivante. */
+  for (var di60 = fadeWalls.length - 1; di60 >= 0; di60--) {
+    if (fadeWalls[di60].mesh === mesh) fadeWalls.splice(di60, 1);
+  }
   var mats = [];
   function prep(m) {
     var c = m.clone();
@@ -10927,7 +11279,14 @@ function updateWallFade(dt) {
        pendant leurs poses) — sinon le joueur verrait à travers
        l'objet même qu'il utilise. */
     var furnExempt = e.kind === 'furn' && ((e.act === 'baignoire-maison' && S.bathing) || (e.act === 'lit' && S.lying) || (e.act === 'canape' && S.sitting === 'canape') || (e.act === 'bureau-maison' && S.deskSit) || (e.act && S.poseAction === e.act));
-    var occluded = indoor && (segHitsBox(cx, cy, cz, px, pyChest, pz, e) || segHitsBox(cx, cy, cz, px, pyHead, pz, e));
+    /* ?v=60 : seuls les murs/meubles de l'espace du joueur peuvent
+       fondre. Avant, TOUTES les entrées (toutes coques) étaient
+       testées contre le segment caméra : une emprise étrangère
+       contenant la caméra fondait son maillage à distance. */
+    var spaceOk60 = !indoor || e.space === zone ||
+      (zone === 'maison' && e.space === 'bureau') ||
+      ((zone === 'hall' || zone === 'studio') && e.space === 'studio');
+    var occluded = indoor && spaceOk60 && (segHitsBox(cx, cy, cz, px, pyChest, pz, e) || segHitsBox(cx, cy, cz, px, pyHead, pz, e));
     if (e.forceHide) e.target = 0.45;
     else if (furnExempt) e.target = 1;
     else if (occluded) e.target = isCeil ? 0.45 : 0;   // ?v=33 : plancher plafond 0,45 (était 0,12)
@@ -11153,7 +11512,7 @@ function updateCamera(dt) {
      la position locale du joueur (mêmes repères que les
      collisions). ?v=27 : hall RDC ou cellule quinconce. */
   if (!inCar && playerZone() !== 'out') {
-    var shPos = S.isInside === 'maison' ? SHELL_HOUSE_POS : (S.isInside === 'madridaz' ? SHELL_MADRIDAZ_POS : (S.isInside === 'hopital' ? SHELL_HOPITAL_POS : (S.isInside === 'mairie' ? SHELL_MAIRIE_POS : (S.inStudioCell ? STUDIO_CELL_POS : SHELL_STUDIO_POS))));
+    var shPos = S.isInside === 'maison' ? SHELL_HOUSE_POS : (S.isInside === 'madridaz' ? SHELL_MADRIDAZ_POS : (S.isInside === 'hopital' ? SHELL_HOPITAL_POS : (S.isInside === 'mairie' ? SHELL_MAIRIE_POS : (S.isInside === 'cinema' ? SHELL_CINEMA_POS : (S.inStudioCell ? STUDIO_CELL_POS : SHELL_STUDIO_POS)))));
     var plx = player.position.x - shPos.x, plz = player.position.z - shPos.z;
     var room = null, floorY = 0, ceilH = 3.55;
     if (S.isInside === 'maison') {
@@ -11166,6 +11525,9 @@ function updateCamera(dt) {
       room = { x0: -12.0, z0: -7.0, x1: 12.0, z1: 7.0 };
     } else if (playerZone() === 'mairie') {   // ?v=58 : hall 26 x 16 m, paramètres 6,8/3,15 inchangés
       floorY = MAIRIE_FLOOR; ceilH = 4.60;
+      room = { x0: -13.0, z0: -8.0, x1: 13.0, z1: 8.0 };
+    } else if (playerZone() === 'cinema') {   // ?v=60 : hall 26 x 16 m, paramètres 6,8/3,15 inchangés
+      floorY = CINEMA_FLOOR; ceilH = 4.60;
       room = { x0: -13.0, z0: -8.0, x1: 13.0, z1: 8.0 };
     } else if (playerZone() === 'madridaz') {   // showroom pivoté ?v=53 : 18 m en x monde, 30 m en z monde
       floorY = MADRIDAZ_FLOOR; ceilH = 4.40;
@@ -11751,13 +12113,17 @@ function fadeTransition(midFn, halfMs) {
     if (f) f.classList.add('on');
     setTimeout(function () {
       midFn();
+      /* ?v=60 : dessin par zone + lumières appliqués PENDANT le noir,
+         avant de rouvrir le fondu — aucun seuil ne compile de shader
+         (pool constant + précompilation au chargement). */
+      if (typeof updateZoneVisibility59 === 'function') updateZoneVisibility59(true);
       setTimeout(function () {
         if (f) f.classList.remove('on');
         transitionBusy = false;
         S.inputLocked = false;
         resolve();
-      }, halfMs || 60);
-    }, halfMs || 140);
+      }, halfMs || 50);
+    }, halfMs || 110);
   });
 }
 /* PASSE ?v=27 — PORTE STUDIO EN FONDU QUINCONCE (règle de Naya,
@@ -11778,7 +12144,7 @@ function enterStudioCell() {
     camYaw = playerHeading;
     snapInteriorCamera();
     S.studioDoorCooldownUntil = Date.now() + 900;
-  }, 250).then(function () { buildGuidePath(); saveGame(); });
+  }, 140).then(function () { buildGuidePath(); saveGame(); });
 }
 function exitStudioCell() {
   cancelWalk();
@@ -11791,7 +12157,7 @@ function exitStudioCell() {
     camYaw = playerHeading;
     snapInteriorCamera();
     S.studioDoorCooldownUntil = Date.now() + 900;
-  }, 250).then(function () { buildGuidePath(); saveGame(); });
+  }, 140).then(function () { buildGuidePath(); saveGame(); });
 }
 function enterBuilding(entry) {
   cancelWalk();
@@ -12819,7 +13185,7 @@ function buildGuidePathCompute() {
            guideProjectToRoad(entry.anchor.x, entry.anchor.z, entry.anchor.h));
     } else aleg(startX, startZ, entry.anchor.x, entry.anchor.z);
   }
-  var maisonE = interiorById('maison'), studioE = interiorById('studio'), madridazE = interiorById('madridaz'), hopitalE = interiorById('hopital'), mairieE = interiorById('mairie');   // ?v=36 + ?v=57 + ?v=58
+  var maisonE = interiorById('maison'), studioE = interiorById('studio'), madridazE = interiorById('madridaz'), hopitalE = interiorById('hopital'), mairieE = interiorById('mairie'), cinemaE = interiorById('cinema');   // ?v=36 + ?v=57 + ?v=58 + ?v=60
   /* ?v=50 : le trait part des PIEDS du personnage, jamais de la
      caméra. ?v=51 (retour PC de Naya) : en voiture il part de
      l'AVANT, du capot (2,85 m devant le centre, sens de marche),
@@ -12853,6 +13219,7 @@ function buildGuidePathCompute() {
   function madridazLeg(tx, tz) { ileg(4, tx, tz); }   // ?v=36 : grille du showroom
   function hopitalLeg(tx, tz) { ileg(5, tx, tz); }    // ?v=57 : grille du hall hôpital
   function mairieLeg(tx, tz) { ileg(6, tx, tz); }     // ?v=58 : grille du hall mairie
+  function cinemaLeg(tx, tz) { ileg(7, tx, tz); }     // ?v=60 : grille du hall cinéma
   function studioLeg(tx, tz, targetGi) {
     var giS = S.inStudioCell ? 3 : 2;
     if (targetGi < 0) targetGi = giS;
@@ -12881,6 +13248,7 @@ function buildGuidePathCompute() {
       else if (S.isInside === 'madridaz') madridazLeg(mX(0, 8.6), mZ(0, 8.6));   // ?v=36 : sortir du showroom d'abord
       else if (S.isInside === 'hopital') hopitalLeg(SHELL_HOPITAL_POS.x, 6.4);
       else if (S.isInside === 'mairie') mairieLeg(SHELL_MAIRIE_POS.x + 12.4, 0);   // ?v=58
+      else if (S.isInside === 'cinema') cinemaLeg(SHELL_CINEMA_POS.x - 12.4, 0);   // ?v=60
       else doorLeg(maisonE);                                             // en ville : rues -> portail -> porte de la maison
     } else if (S.navTarget === 'madridaz') {   // ?v=36 : cible interne (preuves), aucun bouton HUD ajouté
       if (S.isInside === 'madridaz') { /* ?v=53 suite : déjà arrivé, aucun trait à l'intérieur */ }
@@ -12888,6 +13256,7 @@ function buildGuidePathCompute() {
       else if (S.isInside === 'studio') studioLeg(SX(13.0), SZ(0), 2);
       else if (S.isInside === 'hopital') hopitalLeg(SHELL_HOPITAL_POS.x, 6.4);   // ?v=57
       else if (S.isInside === 'mairie') mairieLeg(SHELL_MAIRIE_POS.x + 12.4, 0);   // ?v=58
+      else if (S.isInside === 'cinema') cinemaLeg(SHELL_CINEMA_POS.x - 12.4, 0);   // ?v=60
       else doorLeg(madridazE);                                           // en ville : rues -> parvis MadRidaz
     } else if (S.navTarget === 'hopital') {   // ?v=57
       if (S.isInside === 'hopital') { /* déjà arrivé, aucun trait à l'intérieur */ }
@@ -12895,6 +13264,7 @@ function buildGuidePathCompute() {
       else if (S.isInside === 'studio') studioLeg(SX(13.0), SZ(0), 2);
       else if (S.isInside === 'madridaz') madridazLeg(mX(0, 8.6), mZ(0, 8.6));
       else if (S.isInside === 'mairie') mairieLeg(SHELL_MAIRIE_POS.x + 12.4, 0);   // ?v=58
+      else if (S.isInside === 'cinema') cinemaLeg(SHELL_CINEMA_POS.x - 12.4, 0);   // ?v=60
       else doorLeg(hopitalE);                 // en ville : route sud -> parking -> entrée hôpital
     } else if (S.navTarget === 'mairie') {   // ?v=58
       if (S.isInside === 'mairie') { /* déjà arrivé, aucun trait à l'intérieur */ }
@@ -12902,13 +13272,23 @@ function buildGuidePathCompute() {
       else if (S.isInside === 'studio') studioLeg(SX(13.0), SZ(0), 2);
       else if (S.isInside === 'madridaz') madridazLeg(mX(0, 8.6), mZ(0, 8.6));
       else if (S.isInside === 'hopital') hopitalLeg(SHELL_HOPITAL_POS.x, 6.4);
+      else if (S.isInside === 'cinema') cinemaLeg(SHELL_CINEMA_POS.x - 12.4, 0);   // ?v=60
       else doorLeg(mairieE);                 // en ville : route -> parvis -> entrée mairie
+    } else if (S.navTarget === 'cinema') {   // ?v=60
+      if (S.isInside === 'cinema') { /* déjà arrivé, aucun trait à l'intérieur */ }
+      else if (S.isInside === 'maison') maisonLeg(HX(0), HZ(-6.9));
+      else if (S.isInside === 'studio') studioLeg(SX(13.0), SZ(0), 2);
+      else if (S.isInside === 'madridaz') madridazLeg(mX(0, 8.6), mZ(0, 8.6));
+      else if (S.isInside === 'hopital') hopitalLeg(SHELL_HOPITAL_POS.x, 6.4);
+      else if (S.isInside === 'mairie') mairieLeg(SHELL_MAIRIE_POS.x + 12.4, 0);
+      else doorLeg(cinemaE);                 // en ville : boulevard -> parvis -> entrée cinéma
     } else if (S.navTarget === 'aire-jeux') {   // ?v=57 : lieu extérieur, ancre devant l'ouverture nord
       if (S.isInside === 'maison') maisonLeg(HX(0), HZ(-6.9));
       else if (S.isInside === 'studio') studioLeg(SX(13.0), SZ(0), 2);
       else if (S.isInside === 'madridaz') madridazLeg(mX(0, 8.6), mZ(0, 8.6));
       else if (S.isInside === 'hopital') hopitalLeg(SHELL_HOPITAL_POS.x, 6.4);
       else if (S.isInside === 'mairie') mairieLeg(SHELL_MAIRIE_POS.x + 12.4, 0);
+      else if (S.isInside === 'cinema') cinemaLeg(SHELL_CINEMA_POS.x - 12.4, 0);   // ?v=60
       else if (S.mode === 'car' && sedan) aleg(startX, startZ, AIRE_JEUX_ANCHOR.x, AIRE_JEUX_ANCHOR.z, guideProjectToRoad(AIRE_JEUX_ANCHOR.x, AIRE_JEUX_ANCHOR.z, AIRE_JEUX_ANCHOR.h));
       else aleg(startX, startZ, AIRE_JEUX_ANCHOR.x, AIRE_JEUX_ANCHOR.z);
     } else {
@@ -12917,6 +13297,7 @@ function buildGuidePathCompute() {
       else if (S.isInside === 'madridaz') madridazLeg(mX(0, 8.6), mZ(0, 8.6));   // ?v=36 : sortir du showroom d'abord
       else if (S.isInside === 'hopital') hopitalLeg(SHELL_HOPITAL_POS.x, 6.4);   // ?v=57 : sortir du hall d'abord
       else if (S.isInside === 'mairie') mairieLeg(SHELL_MAIRIE_POS.x + 12.4, 0);   // ?v=58
+      else if (S.isInside === 'cinema') cinemaLeg(SHELL_CINEMA_POS.x - 12.4, 0);   // ?v=60
       else doorLeg(studioE);                                             // en ville : rues -> entrée de la tour
     }
     guidePath = pts; guideRoute = pts.slice();
@@ -12994,6 +13375,7 @@ function buildGuideLine() {
   /* ?v=52 : depthTest TRUE — le trait ne se dessine plus à travers
      les murs/voitures (hauteur sol + 0,08 m, voir guideY). */
   guideLine = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.95, depthWrite: false, depthTest: true, fog: false, side: THREE.DoubleSide }));
+  guideLine.userData.srtZone60 = 'always';   // ?v=60 : trait visible aussi dans les coques (sortie)
   guideLine.renderOrder = 20;
   guideLine.frustumCulled = false;
   guideLine.visible = true;
@@ -13167,6 +13549,7 @@ function updateGuide(dt) {
       : S.navTarget === 'madridaz' ? MADRIDAZ_ANCHOR
       : S.navTarget === 'hopital' ? HOPITAL_ANCHOR
       : S.navTarget === 'mairie' ? MAIRIE_ANCHOR
+      : S.navTarget === 'cinema' ? CINEMA_ANCHOR
       : S.navTarget === 'aire-jeux' ? AIRE_JEUX_ANCHOR : { x: 54.25, z: 60 };
     var nRadius = S.mode === 'car' ? 6.0 : 2.2;
     nDone = S.isInside === S.navTarget ||
@@ -13174,7 +13557,7 @@ function updateGuide(dt) {
     if (nDone) {
       var nWas = S.navTarget;
       stopNavGuide();
-      toast(nWas === 'maison' ? 'Te voilà à la maison.' : (nWas === 'madridaz' ? 'Te voilà au Local MadRidaz.' : (nWas === 'hopital' ? 'Te voilà à l\'hôpital.' : (nWas === 'mairie' ? 'Te voilà à la mairie.' : (nWas === 'aire-jeux' ? 'Te voilà à l\'aire de jeux.' : 'Te voilà au studio.')))), 3200);
+      toast(nWas === 'maison' ? 'Te voilà à la maison.' : (nWas === 'madridaz' ? 'Te voilà au Local MadRidaz.' : (nWas === 'hopital' ? 'Te voilà à l\'hôpital.' : (nWas === 'mairie' ? 'Te voilà à la mairie.' : (nWas === 'cinema' ? 'Te voilà au cinéma.' : (nWas === 'aire-jeux' ? 'Te voilà à l\'aire de jeux.' : 'Te voilà au studio.'))))), 3200);
       if (S.guideOn && S.guideStep <= 3) buildGuidePath();   // le guide du débutant reprend la main s'il était actif
       return;
     }
@@ -13293,6 +13676,7 @@ var MAP_PLACES = [
   { id: 'hopital',  label: 'Hôpital',              x: HOPITAL_ANCHOR.x, z: HOPITAL_ANCHOR.z, color: '#ff3b30' },   // ?v=57 : vrai lieu guidable
   { id: 'aire-jeux', label: 'Aire de jeux',        x: AIRE_JEUX_ANCHOR.x, z: AIRE_JEUX_ANCHOR.z, color: '#7ee787' }, // ?v=57
   { id: 'mairie',   label: 'Mairie',              x: MAIRIE_ANCHOR.x, z: MAIRIE_ANCHOR.z, color: '#f5d76e' },   // ?v=58 : vrai lieu guidable, centre-ville
+  { id: 'cinema',   label: 'Cinéma',              x: CINEMA_ANCHOR.x, z: CINEMA_ANCHOR.z, color: '#e879f9' },   // ?v=60 : vrai lieu guidable, est du boulevard
   { id: 'cafe',     label: 'Café — à venir',       x: 20,   z: -85,  color: '#9aa7c7', future: true },
   { id: 'restaurant', label: 'Restaurant — à venir', x: -20, z: -123, color: '#9aa7c7', future: true }
 ];
@@ -13309,6 +13693,7 @@ function playerMapPos() {
   if (S.isInside === 'madridaz') return { x: MADRIDAZ_ANCHOR.x, z: MADRIDAZ_ANCHOR.z };
   if (S.isInside === 'hopital') return { x: HOPITAL_ANCHOR.x, z: HOPITAL_ANCHOR.z };   // ?v=57
   if (S.isInside === 'mairie') return { x: MAIRIE_ANCHOR.x, z: MAIRIE_ANCHOR.z };     // ?v=58
+  if (S.isInside === 'cinema') return { x: CINEMA_ANCHOR.x, z: CINEMA_ANCHOR.z };     // ?v=60
   if (player) return { x: player.position.x, z: player.position.z };
   return { x: PLAYER_START.x, z: PLAYER_START.z };
 }
@@ -13789,7 +14174,7 @@ if (typeof window !== 'undefined' && window.addEventListener) {
 }
 
 /* ---------- Boucle principale ---------- */
-var clock = null, saveTimer = 0;
+var clock = null, saveTimer = 0, frameCount60 = 0;
 /* PASSE ?v=25 — RÉSILIENCE DE BOUCLE : requestAnimationFrame est
    réarmé en premier, donc une exception dans un sous-système ne tue
    pas la boucle — mais répétée chaque frame, elle affamerait tout ce
@@ -13838,7 +14223,11 @@ function animate() {
   safeStep('sky', function () { updateSky(dt); });              // ?v=25 : nuages, soleil, avions (extérieur seulement)
   safeStep('audio', function () { updateAudio(dt); });          // ?v=25 : ambiance ville + pas synchronisés
   updateCamera(dt);
-  safeStep('zone-visibility', updateZoneVisibility59);   // ?v=59 : coques/lumières par zone, anti-surcharge GPU
+  safeStep('zone-visibility', updateZoneVisibility59);   // ?v=60 : dessin strict par zone + pool lumières
+  /* ?v=60 performance : shadow map recalculée une frame sur deux
+     (le soleil suit le joueur, un retard d'une frame est invisible,
+     le coût d'ombre est divisé par deux). */
+  if (renderer) { frameCount60++; renderer.shadowMap.needsUpdate = (frameCount60 % 2 === 0); }
   safeStep('wall-fade', function () { updateWallFade(dt); });    // PASSE CORRECTIVE : transparence des murs occlusants en intérieur — APRÈS updateCamera, sur la position caméra finale de la frame (la caméra ne bouge pas pour ça)
   if (renderer) renderer.render(scene, camera);
 }
@@ -13852,6 +14241,8 @@ function initScene() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false;   // ?v=60 : needsUpdate une frame sur deux (voir animate)
+  renderer.shadowMap.needsUpdate = true;
   /* Ombres : résolution de la shadow map ramenée de 2048 à 1024.
      L'alternative « shadowMap.autoUpdate = false » a été ÉCARTÉE : le
      soleil SUIT le joueur à chaque frame (voir updateCamera), donc une
@@ -13882,51 +14273,26 @@ function initScene() {
   sunLight.shadow.bias = -0.0006;
   sunLight.shadow.normalBias = 0.03;   // ?v=24 : anti-acné sur les surfaces PBR de la maison (parquet / stucco) sans peter-panning visible à cette échelle
   scene.add(sunLight);
+  sunLight.target.userData.srtZone60 = 'always';   // ?v=60 : suit le joueur, jamais classée par position
   scene.add(sunLight.target);
 
-  /* Éclairage propre aux coques intérieures SOUS la ville : chaque coque a ses
-     lumières chaudes pour des pièces bien lisibles (le ciel de la scène
-     reste visible par les fenêtres). */
-  function shellLight(x, y, z, intensity, dist, decay, color) {
-    var pl = new THREE.PointLight(color === undefined ? 0xffe2b0 : color, intensity, dist, decay === undefined ? 1.6 : decay);
-    pl.position.set(x, y, z);
-    scene.add(pl);
-    /* ?v=59 : zone de la lumière (maison/studio souterrains,
-       MadRidaz en vitrine = toujours, pour la vue depuis la rue). */
-    var lz59 = (y < -40 && x < -200) ? 'maison' : (y < -40 && x > 200) ? 'studio' : 'always';
-    if (typeof registerZoneLight59 === 'function') registerZoneLight59(pl, lz59);
+  /* ?v=60 — POOL CONSTANT DE 4 LUMIÈRES PONCTUELLES, déplacées
+     par zone (lightPresets60) et jamais masquées : le nombre de
+     lumières dans chaque programme shader ne change plus aux
+     seuils (avant : 14 lumières créées, visible basculé par zone
+     = recompilation massive + écran noir 7-8 s, photos Naya).
+     Répartition : dehors = accueil maison + 3 MadRidaz vitrine ;
+     maison = salon/salle à manger/cuisine/chambre (bain en
+     débordement) ; studio = bar/salon/nord/cellule ; hôpital,
+     mairie, cinéma = 4 dalles de hall (avant : aucune, halls
+     éclairés par le seul soleil). Caméra maison intouchée. */
+  lightPool60 = [];
+  for (var lp60 = 0; lp60 < 4; lp60++) {
+    var pl60 = new THREE.PointLight(0xffe2b0, 0.8, 18, 1.6);
+    scene.add(pl60);
+    lightPool60.push(pl60);
   }
-  /* PASSE DÉCO + AGRANDISSEMENT : une lumière chaude PAR PIÈCE de la
-     maison agrandie (26 x 17 m, plafond 3,55 m), recentrée sur les
-     nouvelles pièces et relevée sous les nouveaux plafonniers.
-     ?v=24 (passe réalisme) : les lumières de la MAISON passent en
-     atténuation physique (decay 2) avec intensités relevées ×~1,5 —
-     chute de lumière cohérente avec les matériaux PBR, coins qui ne
-     flottent plus. Les lumières de la tour gardent le decay 1,6. */
-  /* ?v=25 (look GTA aussi dans la maison, ordre de Naya : couleurs
-     « plastique », lumière criarde) : lumières maison adoucies
-     (~-30 %), en plus du soleil intérieur à 0,45 et de l'exposition
-     1,0. Palette validée inchangée (murs bleus, lattes, parquet
-     clair) — seule la qualité de rendu change. Caméra maison
-     intouchée. */
-  shellLight(HX(-8.2), HOUSE_FLOOR_RDC + 3.15, HZ(0.5), 1.45, 23, 2, 0xffd9a8);   // ?v=57 salon chaud doux (référence FE70E169)
-  shellLight(HX(0.75), HOUSE_FLOOR_RDC + 3.15, HZ(-5.25), 0.9, 15, 2, 0xffd9a8);
-  shellLight(HX(0.75), HOUSE_FLOOR_RDC + 3.15, HZ(3.25), 1.05, 16, 2, 0xffd9a8);
-  shellLight(HX(9), HOUSE_FLOOR_RDC + 3.15, HZ(3.25), 1.1, 16, 2, 0xffd9a8);
-  shellLight(HX(9), HOUSE_FLOOR_RDC + 3.15, HZ(-5.25), 0.75, 12, 2, 0xffe6c4);
-  /* ?v=27 : lumières du rez-de-chaussée seul — bar d'accueil, salon
-     gauche, nord du hall, et cellule studio quinconce. */
-  shellLight(SX(8.6), STUDIO_FLOOR_RDC + 3.1, SZ(0), 0.62, 20);       // bar d'accueil
-  shellLight(SX(9.5), STUDIO_FLOOR_RDC + 3.1, SZ(9.5), 0.48, 18);     // salon gauche (canapé en L, machines)
-  shellLight(SX(8.75), STUDIO_FLOOR_RDC + 3.1, SZ(-11), 0.48, 18);    // nord du hall (porte STUDIO)
-  shellLight(cellX(0), STUDIO_FLOOR_RDC + 2.9, cellZ(-0.55), 0.66, 16); // cellule studio
-  shellLight(cellX(-3.6), STUDIO_FLOOR_RDC + 2.1, cellZ(-0.55), 0.38, 10); // disque d'or / canapé
-  /* ?v=41 : éclairage du showroom MadRidaz renforcé en blanc froid
-     sous la grille LED hexagonale (mêmes 3 lumières, pas de coût
-     supplémentaire : intensités relevées, portée élargie). */
-  shellLight(mX(-7.5, 0), MADRIDAZ_FLOOR + 4.0, mZ(-7.5, 0), 1.55, 27, 1.6, 0xf2f6ff);
-  shellLight(mX(7.5, 0), MADRIDAZ_FLOOR + 4.0, mZ(7.5, 0), 1.55, 27, 1.6, 0xf2f6ff);
-  shellLight(mX(0, -5.5), MADRIDAZ_FLOOR + 4.0, mZ(0, -5.5), 1.0, 21, 1.6, 0xf2f6ff);
+  applyLightPool60('out');
 
   window.addEventListener('resize', function () {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -14313,7 +14679,8 @@ function initUI() {
   buildMadRidazShowroom();     // ?v=36 : cellule quinconce décorée (procédurale, toujours là)
   buildMadRidazExterior();     // ?v=36 : dalle/parvis + ENTRÉE (façade GLB par-dessus)
   buildHopital57();            // ?v=57 : hôpital (parking/enseigne/hall) + aire de jeux
-  buildMairie58();             // ?v=58 : mairie (parvis/enseigne/drapeaux/hall)
+  buildMairie58();             // ?v=58 : mairie (parvis/enseigne/hall ; drapeaux retirés ?v=60)
+  buildCinema60();             // ?v=60 : cinéma (parvis/enseigne/hall)
   buildCollidersAndSurfaces();
   defineInteractables();
   makeLoader();
