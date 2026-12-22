@@ -488,6 +488,19 @@ var SHELL_MADRIDAZ_POS = { x: 132, y: -0.10, z: -226 }; // ?v=52 : showroom rée
 var MADRIDAZ_FLOOR = SHELL_MADRIDAZ_POS.y + 0.10;   // sol du showroom (monde) = 0
 var MADRIDAZ_FACADE = { x: 122.7, z: -226, ry: -Math.PI / 2 };   // ?v=53 : façade OUEST face à la route (retour Naya : dos gris vu depuis la route)
 var MADRIDAZ_ANCHOR = { x: 119.4, z: -226, h: -Math.PI / 2 };    // ?v=53 : parvis ouest, sortie face à la route
+/* ?v=57 — HÔPITAL + AIRE DE JEUX (photos de Naya : vaste pelouse en
+   bord de route / pelouse derrière trottoir et abribus). Emplacement
+   libre cohérent : la grande pelouse SUD au-delà de la route z=255,
+   façade/entrée face nord vers la route, parking/allée d'accès.
+   Hôpital centre (150 ; 290), échelle x22 (41,9 x 35,1 m, haut. 20,7 m).
+   Hall d'accueil quinconce 24 x 14 m sous la ville (x=700).
+   Aire de jeux centre (-40 ; 283), structure haut. 4,3 m. */
+var SHELL_HOPITAL_POS = { x: 700, y: -60, z: 0 };
+var HOPITAL_FLOOR = SHELL_HOPITAL_POS.y + 0.10;
+var HOPITAL_POS = { x: 150, z: 290 };
+var HOPITAL_ANCHOR = { x: 150, z: 267.5, h: Math.PI };  // sortie face route (nord)
+var AIRE_JEUX_POS = { x: -40, z: 283 };
+var AIRE_JEUX_ANCHOR = { x: -40, z: 271, h: Math.PI };
 var HOUSE_FLOOR_RDC = SHELL_HOUSE_POS.y + 0.10;    // sol RDC maison (monde)
 var HOUSE_FLOOR_ETAGE = SHELL_HOUSE_POS.y + 3.29;  // sol étage maison (monde)
 var SAVE_KEY = 'srt2.save.v1';                 // NOUVELLES clés, préfixe srt2. (ancien jeu intouché)
@@ -585,6 +598,17 @@ var INTERIORS = [
     spawn: { lx: -7.2, lz: 0, y: MADRIDAZ_FLOOR, h: Math.PI / 2 },   // ?v=53 : spawn monde (124,8;-226) face est
     exit: { lx0: -9.6, lz0: -1.8, lx1: -8.2, lz1: 1.8 },   // ?v=53 : sortie ouest (offsets monde)
     camDist: 2.9
+  },
+  {
+    /* ?v=57 — Hôpital : seuil devant le podium d'entrée nord,
+       sortie face à la route sud de la ville (nord, cap π). */
+    id: 'hopital', label: 'Hôpital',
+    door: { x0: 148.0, z0: 269.5, x1: 152.0, z1: 272.6 },
+    anchor: HOPITAL_ANCHOR,
+    shell: SHELL_HOPITAL_POS,
+    spawn: { lx: 0, lz: 5.4, y: HOPITAL_FLOOR, h: Math.PI },
+    exit: { lx0: -1.6, lz0: 6.2, lx1: 1.6, lz1: 7.6 },
+    camDist: 2.9
   }
 ];
 function interiorById(id) {
@@ -651,7 +675,7 @@ function decodeGrid() {
        voitures du pack hors chaussée gardent visuel + collider. */
     var packRects56 = (typeof PACK_CARS_ON_ROAD !== 'undefined' ? PACK_CARS_ON_ROAD : [])
       .map(function (r) { return [r[0] - 0.6, r[1] - 0.6, r[2] + 0.6, r[3] + 0.6]; });
-    [[115, -237, 149, -206], [108, -217, 116, -206]].concat(packRects56).forEach(function (rc) {
+    [[115, -237, 149, -206], [108, -217, 116, -206], [124, 258, 176, 300], [-54, 258, -26, 298]].concat(packRects56).forEach(function (rc) {   // ?v=57 : parcelles hôpital + aire de jeux dégagées (pelouse sud)
       /* ?v=56 : itération par INDICES de cellules (bornes incluses) —
          l'ancien pas de 1 m depuis une borne fractionnaire ratait
          les cellules de bord des emprises voitures. */
@@ -682,6 +706,7 @@ var IGRIDS = [
   { ox: 385.6, oz: -18.4, cell: 0.25, nx: 116, nz: 148, floorY: -59.91, b64: "f//////////////////P//////////////////7//////////////////+4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAB8AAAAAAAAAAAA7gAAAAfAAAAAAAAAAAAO4AAAAHwAAAAAAAAAAADuAAAAB8AAAAAAAAAAAA7gAAAH/8AAAAAAAAAAAO4AAAB//AAAAAAAAAAADuAAAAf/wAAAA4AAAAAA7gAAAH/8AAAAOAAAAAAO4AAAB//AAAADgAAAAADuAAAAf/wAAAA4AAAAAA7gAAAH/8AAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO////////////gAAAAADv///////////4AAAAAA7///////////+AAAAAAO////////////gAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAAH/AAAAA7gAAAAAAAAAAB/wAAAAO4AAAAAAAAAAAQAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAAAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAAD/8AAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAP/wAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAf4AAAAPAAAAAAO4AAAAH+AAAADwAAAAADuAAAAB/gAAAA//AAAAA7gAAAAf4AAAAP/wAAAAO4AAAAH+AAAAD/8AAAADuAAAAB/gAAAA+AAAAAADgAAAAf4AAAAPgMAAAAA4AAAAH+AAAAD4AAAAAAOAAAAB/gAAAA+AAAAAADgAAAAf4AAAAPgAAAAAA4AAAAH+AAAAD4AAAAAAOAAAAB/gAAAA+AAAAAADgAAAAf4AAAAP/wAAAAG4AAAAH+AAAAD/8AAAADuAAAAB/gAAAA//AAAAA7gAAAAf4AAAAPAAAAAAO4AAAAH+AAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAAD/+AAAADuAAAAAAAAAAA////4AA7gAAAAAAAAAAP///+AAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO////////////gAAAAADv///////////4AAAAAA7///////////+AAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO///////////////////v//////////////////5//////////////////+AAAAAAAAAAAAAAAAAAAA==" },
   { ox: 385.6, oz: -18.4, cell: 0.25, nx: 116, nz: 148, floorY: -55.85, b64: "f//////////////////P//////////////////7//////////////////+4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAAAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADv///////////4AAAAAA7///////////+AAAAAAO4QIAAAAAAAADgAAAAADuAAAAAAAAAAAYAAAAAA7gAAAAAAAAAAAAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAGAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA//AAAAA7gAAAAAAAAAAP/wAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAAD/8AAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAP/xAAAAO4AAAAAAAAAADwAQAAADuAAAAAAAAAAA8AEAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPABAAAAO4AAAAAAAAAADwAQAAADuAAAAAAAAAAA//EAAAA7gAAAAAAAAAAP/wAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAMAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAADwA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA//EAAAA7gAAAAAAAAAAPABAAAAO4AAAAAAAAAADwAQAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAADwAAAAADuAAAAAAAAAAA8AAAAAA7gAAAAAAAAAAPAAAAAAO4AAAAAAAAAAD//AAAADuAAAAAAAAAAA////4AA7gAAAAAAAAAAP///+AAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO/////+f/////gAAAAADv////+H/////4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAA/gAAAA4AAAAAA7gAAAAMcAAAAOAAAAAAO4AAAAHGAAAADgAAAAADuAAAAA/gAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAADgAAAAADuAAAAAAAAAAA4AAAAAA7gAAAAAAAAAAOAAAAAAO4AAAAAAAAAABgAAAAADuAAAAAAAAAAAAAAAAAA7gAAAAAAAAAAAAAAAAAO4AAAAAAAAAAAAAAAAADuAAAAAAAAAAAYAAAAAA7hAAAAAAAAAAOAAAAAAO///////////////////v//////////////////5//////////////////+AAAAAAAAAAAAAAAAAAAA==" },
   { ox: 116.75, oz: -235.25, cell: 0.25, nx: 128, nz: 76, floorY: 0, b64: "AAAA" }, // ?v=52 showroom MadRidaz au nouvel emplacement (remplacée par buildMadRidazGrid)
+  { ox: 688, oz: -7.5, cell: 0.25, nx: 96, nz: 60, floorY: -59.9, b64: "AAAA" } // ?v=57 hall hôpital quinconce (remplacée par buildHopitalGrid)
 ];
 var igridData = [];
 function decodeIGrids() {
@@ -848,7 +873,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '56';
+var ASSET_VERSION = '57';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -876,7 +901,10 @@ var FILES = [
   { key: 'portes-bois', label: 'Portes en bois', path: 'portes-bois.glb', size: 248512 }, // ?v=46 : Wooden Interior Door Mint.gg CC0 0 $, toutes les portes sauf l'entrée maison
   { key: 'billard-maison', label: 'Billard de la maison', path: 'billard-maison.glb', size: 616384 }, // ?v=53 suite : Billiard Pool Table Mint.gg CC0 0 $ vérifié, recalé 2,24 x 1,27 x 0,82 m
   { key: 'livres-maison', label: 'Livres de la bibliothèque', path: 'livres-maison.glb', size: 516408 }, // ?v=53 suite : Book Encyclopedia Set Poly Haven CC0 0 $ vérifié, rangée de 20 volumes
-  { key: 'fontaine-pierre', label: 'Fontaines en pierre', path: 'fontaine-pierre.glb', size: 160444 } // ?v=54 : Stone Garden Fountain Mint.gg CC0 0 $ vérifié sur la page détail, décimée 9 362 tris, textures 512, Draco
+  { key: 'fontaine-pierre', label: 'Fontaines en pierre', path: 'fontaine-pierre.glb', size: 160444 }, // ?v=54 : Stone Garden Fountain Mint.gg CC0 0 $ vérifié sur la page détail, décimée 9 362 tris, textures 512, Draco
+  { key: 'hopital', label: 'Hôpital', path: 'hopital.glb', size: 420420 }, // ?v=57 : Large City Hospital Mint.gg CC0 0 $ vérifié page détail, décimé, textures 1024, Draco
+  { key: 'mobilier-hopital', label: 'Mobilier de l\'hôpital', path: 'mobilier-hopital.glb', size: 975560 }, // ?v=57 : Reception Desk + Hospital Waiting Room Chairs + Steel Wheelchair Mint.gg CC0 0 $ vérifiés
+  { key: 'aire-jeux', label: 'Aire de jeux enfants', path: 'aire-jeux.glb', size: 174852 } // ?v=57 : Children's Playground Set Mint.gg CC0 0 $ vérifié page détail (Relebook ggach808741 0 $ mais 2,6 M polys/112 Mo, non téléchargeable ici)
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
 var loaded = {};   // key -> { status, gltf, loadedBytes }
@@ -1939,6 +1967,34 @@ function buildCollidersAndSurfaces() {
   FOUNTAIN_CITY_SPOTS.forEach(function (sp) {
     addRect(sp[0] - 1.85, sp[1] - 1.85, sp[0] + 1.85, sp[1] + 1.85, 0, 5.3);
   });
+  /* ?v=57 — HÔPITAL extérieur : colliders aux ailes visibles du
+     modèle (X de 4 ailes + tour centrale), couloir d'entrée nord
+     libre jusqu'au seuil, aucun blocage invisible sur le parking. */
+  addRect(142, 282, 158, 298, 0, 21);          // tour centrale + podium
+  addRect(128, 274, 145, 289, 0, 21);          // aile nord-ouest
+  addRect(155, 274, 172, 289, 0, 21);          // aile nord-est
+  addRect(128, 291, 145, 306, 0, 21);          // aile sud-ouest
+  addRect(155, 291, 172, 306, 0, 21);          // aile sud-est
+  addRect(146.2, 271.8, 148.0, 282, 0, 6);     // flanc ouest du podium
+  addRect(152.0, 271.8, 153.8, 282, 0, 6);     // flanc est du podium
+  /* ?v=57 — AIRE DE JEUX : collider = emprise visible du tapis de
+     sécurité du modèle (6,9 x 6,2 m), clôture basse avec ouverture nord. */
+  addRect(-43.45, 279.9, -36.55, 286.1, 0, 4.3);
+  addRect(-48, 275.9, -41.6, 276.15, 0, 0.9); addRect(-38.4, 275.9, -32, 276.15, 0, 0.9);
+  addRect(-48, 289.85, -32, 290.1, 0, 0.9);
+  addRect(-48.15, 276, -47.9, 290, 0, 0.9); addRect(-32.1, 276, -31.85, 290, 0, 0.9);
+  /* ?v=57 — HALL HÔPITAL quinconce : murs + mobilier alignés grille. */
+  var HY57 = SHELL_HOPITAL_POS.y, HX57 = SHELL_HOPITAL_POS.x;
+  addRect(HX57 - 12.15, -7.15, HX57 + 12.15, -6.85, HY57, HY57 + 4.2);
+  addRect(HX57 - 12.15, 6.85, HX57 - 1.6, 7.15, HY57, HY57 + 4.2);
+  addRect(HX57 + 1.6, 6.85, HX57 + 12.15, 7.15, HY57, HY57 + 4.2);
+  addRect(HX57 - 12.15, -7.15, HX57 - 11.85, 7.15, HY57, HY57 + 4.2);
+  addRect(HX57 + 11.85, -7.15, HX57 + 12.15, 7.15, HY57, HY57 + 4.2);
+  HOPITAL_FURNITURE.forEach(function (f) {
+    addRect(HX57 + f[0], f[1], HX57 + f[2], f[3], HY57, HY57 + 1.2);
+  });
+  addSurface(HX57 - 12, -7, HX57 + 12, 7, HOPITAL_FLOOR);
+  buildHopitalGrid();
   /* ===== TOUR ?v=27 : REZ-DE-CHAUSSÉE SEUL (plan de Naya) =====
      Le 2e étage, l'ascenseur et la régie sont supprimés pour
      l'instant : plus aucun collider d'étage, de cabine ou de Miller.
@@ -2024,7 +2080,7 @@ function buildCollidersAndSurfaces() {
   hRect(7.32, 6.52, 8.48, 7.68, HY, HY + 0.55);            // pouf 2
   hRect(12.42, 6.15, 12.87, 6.85, HY, HY + 2.3);           // vitrine à figurines (conservée)
   hRect(11.55, -3.0, 12.25, -2.3, HY, HY + 0.6);           // panier à linge du bain (conservé, décalé ?v=36)
-  hRect(-1.62, 0.17, 0.62, 1.44, HY, HY + 0.82);           // ?v=53 suite : billard centre espace ouvert (2,24 x 1,27)
+  hRect(-1.90, 0.10, 0.90, 1.50, HY, HY + 0.85);           // ?v=57 : billard vraie taille 2,80 x 1,40 x 0,85 m
   /* Sol unique de la maison agrandie (plain-pied) */
   hSurf(-13, -8.5, 13, 8.5, HOUSE_FLOOR_RDC);
   buildHouseGrid();
@@ -2104,6 +2160,37 @@ function buildCollidersAndSurfaces() {
 /* ?v=36 — grille du showroom MadRidaz (IGRIDS[4], cellule 0,25 m,
    mobilier dilaté 0,20 m, palier de porte recreusé après mobilier :
    spawn et seuil jamais dans une cellule bloquée). */
+/* ?v=57 — grille du hall d'accueil hôpital (IGRIDS[5]) : 24 x 14 m,
+   mobilier dilaté 0,20 m, palier d'entrée recreusé après mobilier. */
+var HOPITAL_FURNITURE = [
+  [-2.55, -5.0, 2.55, -4.2],        // bureaux d'accueil (2 x 2,38 m)
+  [-11.15, -3.65, -10.45, -1.35], [-11.15, 0.35, -10.45, 2.65],   // chaises ouest
+  [10.45, -3.65, 11.15, -1.35], [10.45, 0.35, 11.15, 2.65],       // chaises est
+  [-7.15, 5.55, -4.85, 6.25], [4.85, 5.55, 7.15, 6.25],           // chaises sud
+  [-4.0, 4.25, -3.2, 5.35], [3.2, 4.25, 4.0, 5.35]                // fauteuils roulants
+];
+function buildHopitalGrid() {
+  var ox = SHELL_HOPITAL_POS.x - 12.25, oz = -7.25, nx = 98, nz = 58;
+  var data = new Uint8Array(Math.ceil(nx * nz / 8));
+  for (var i = 0; i < data.length; i++) data[i] = 0xFF;
+  function setB(cx, cz, blocked) {
+    if (cx < 0 || cz < 0 || cx >= nx || cz >= nz) return;
+    var k = cz * nx + cx;
+    if (blocked) data[k >> 3] |= (1 << (7 - (k & 7))); else data[k >> 3] &= ~(1 << (7 - (k & 7)));
+  }
+  function fill(lx0, lz0, lx1, lz1, blocked, dil) {
+    dil = dil || 0;
+    var cx0 = Math.floor((SHELL_HOPITAL_POS.x + lx0 - dil - ox) / 0.25), cx1 = Math.floor((SHELL_HOPITAL_POS.x + lx1 + dil - ox) / 0.25);
+    var cz0 = Math.floor((lz0 - dil - oz) / 0.25), cz1 = Math.floor((lz1 + dil - oz) / 0.25);
+    for (var cz = cz0; cz <= cz1; cz++) for (var cx = cx0; cx <= cx1; cx++) setB(cx, cz, blocked);
+  }
+  fill(-11.85, -6.85, 11.85, 6.85, false);
+  HOPITAL_FURNITURE.forEach(function (f) { fill(f[0], f[1], f[2], f[3], true, 0.2); });
+  fill(-1.6, 4.6, 1.6, 7.4, false);   // palier d'entrée + seuil : rien devant la porte
+  IGRIDS[5].ox = ox; IGRIDS[5].oz = oz; IGRIDS[5].cell = 0.25;
+  IGRIDS[5].nx = nx; IGRIDS[5].nz = nz; IGRIDS[5].floorY = HOPITAL_FLOOR;
+  igridData[5] = data;
+}
 function buildMadRidazGrid() {
   var ox = mX(0, 9.25), oz = mZ(-15.25, 0), nx = 74, nz = 122;   // ?v=53 : grille pivotée
   var data = new Uint8Array(Math.ceil(nx * nz / 8));
@@ -2176,7 +2263,7 @@ function buildHouseGrid() {
   fill(7.32, 6.52, 8.48, 7.68, true, 0.2);
   fill(12.42, 6.15, 12.87, 6.85, true, 0.2);        // vitrine à figurines
   fill(11.55, -3.0, 12.25, -2.3, true, 0.2);        // panier à linge
-  fill(-1.62, 0.17, 0.62, 1.44, true, 0.2);         // ?v=53 suite : billard
+  fill(-1.90, 0.10, 0.90, 1.50, true, 0.2);         // ?v=57 : billard 2,80 x 1,40
   // Paliers de porte recreusés APRÈS le mobilier (règle ?v=27) :
   fill(4.88, -5.8, 5.12, -4.2, false);              // porte bain
   fill(4.88, 3.4, 5.12, 5.0, false);                // porte chambre
@@ -2970,16 +3057,17 @@ function applyAsset(key, gltf) {
       var removed53 = 0, removedMad55 = 0, removedCarLow55 = 0, clippedPieces55 = 0;
       var packHash53 = {};
       PACK_CARS_ON_ROAD.forEach(function (r, ri) {
-        for (var gx = Math.floor((r[0] - 0.15) / 20); gx <= Math.floor((r[2] + 0.15) / 20); gx++)
-          for (var gz = Math.floor((r[1] - 0.15) / 20); gz <= Math.floor((r[3] + 0.15) / 20); gz++)
+        for (var gx = Math.floor((r[0] - 1.7) / 20); gx <= Math.floor((r[2] + 1.7) / 20); gx++)
+          for (var gz = Math.floor((r[1] - 1.7) / 20); gz <= Math.floor((r[3] + 1.7) / 20); gz++)
             (packHash53[(gx + 64) * 256 + (gz + 64)] = packHash53[(gx + 64) * 256 + (gz + 64)] || []).push(ri);
       });
-      function packCarHit53(x, z) {
+      function packCarHit53(x, z, margin57) {
+        var m57 = (margin57 === undefined ? 0.15 : margin57);
         var cell = packHash53[(Math.floor(x / 20) + 64) * 256 + (Math.floor(z / 20) + 64)];
         if (!cell) return false;
         for (var i = 0; i < cell.length; i++) {
           var r = PACK_CARS_ON_ROAD[cell[i]];
-          if (x > r[0] - 0.15 && x < r[2] + 0.15 && z > r[1] - 0.15 && z < r[3] + 0.15) return true;
+          if (x > r[0] - m57 && x < r[2] + m57 && z > r[1] - m57 && z < r[3] + m57) return true;
         }
         return false;
       }
@@ -3015,7 +3103,7 @@ function applyAsset(key, gltf) {
               if (packSeen55[cell[i]] === packStamp55) continue;
               packSeen55[cell[i]] = packStamp55;
               var r = PACK_CARS_ON_ROAD[cell[i]];
-              if (triRectOverlap55(vx0, vz0, vx1, vz1, vx2, vz2, r[0] - 0.15, r[1] - 0.15, r[2] + 0.15, r[3] + 0.15)) return true;
+              if (triRectOverlap55(vx0, vz0, vx1, vz1, vx2, vz2, r[0] - 0.6, r[1] - 0.6, r[2] + 0.6, r[3] + 0.6)) return true;
             }
           }
         return false;
@@ -3074,6 +3162,17 @@ function applyAsset(key, gltf) {
           }
           if (cx > 122.4 && cx < 141.6 && cz > -241.6 && cz < -210.4 && cy < 8.5) { removed53++; continue; }
           if (cy > 0.12 && cy < 2.8 && packCarHit53(cx, cz)) { removed53++; continue; }   // ?v=53 suite : voiture pack garée sur la chaussée
+          /* ?v=57 AUDIT MAP (retour Naya : « bouts de véhicules,
+             notamment des coffres ») : audit exhaustif du vrai GLB
+             (829 298 triangles) — les feux arrière/coffres des
+             voitures pack retirées dépassent l'emprise mesurée
+             (centroïdes jusqu'à 1,5 m dehors, plans Car_Taillights
+             y 0,84..1,21) et survivaient au critère +0,15 m.
+             Matériaux véhicule uniquement, centroïde au-dessus du
+             trottoir (y > 0,20 : ni dalle ni bordure touchées),
+             marge 1,6 m : les 2 voitures pack hors chaussée
+             conservées sont à plus de 2,5 m de toute emprise. */
+          if (isCarMat55 && cy > 0.20 && cy < 2.8 && packCarHit53(cx, cz, 1.6)) { removed53++; continue; }
           /* ?v=55 voitures pack : bas de roues/carrosserie sous
              l'ancien seuil (centroïde y <= 0,116, sommets jusqu'à
              0,185) et triangles recouvrant l'emprise centroïde
@@ -3472,9 +3571,27 @@ function applyAsset(key, gltf) {
       var nd = sc.getObjectByName(n); if (nd) nd.position.x += 1.85;
     });
     scene.add(sc);
+    /* ?v=57 refonte maison : cuisine blanche, canapé clair, salle à
+       manger bois clair, lit crème (matériaux clonés, géométrie et
+       colliders intacts). */
     sc.traverse(function (o) {
       var envM = ensureHouseEnv();
-      if (o.isMesh && o.material && envM) { o.material.envMap = envM; o.material.envMapIntensity = 0.55; }
+      if (!o.isMesh || !o.material) return;
+      var names57 = [], cur57 = o;
+      while (cur57) { if (cur57.name) names57.push(cur57.name); cur57 = cur57.parent; }
+      var joined57 = names57.join('|'), tint57 = null;
+      if (/MeubleBasCuisine|IlotCuisine|MeubleVasque/.test(joined57)) tint57 = 0xf6f2ea;
+      else if (/Maison_Canape|Maison_Fauteuil/.test(joined57)) tint57 = 0xe6e0d4;
+      else if (/TableManger|ChaiseManger|ChaiseSud|TableMangerSud/.test(joined57)) tint57 = 0xc9a06c;
+      else if (/Maison_Lit|Chevet/.test(joined57)) tint57 = 0xead9c2;
+      else if (/Bibliotheque|EtagereHaute/.test(joined57)) tint57 = 0xa9743f;
+      if (tint57 !== null && !Array.isArray(o.material)) {
+        o.material = o.material.clone();
+        o.material.map = null;
+        o.material.color.setHex(tint57);
+        o.material.roughness = 0.82;
+      }
+      if (envM) { o.material.envMap = envM; o.material.envMapIntensity = 0.55; }
     });
     /* ?v=53 suite : vraies plantes en plus (clones monstera/areca
        existantes) — entrée nord, coin billard, salle à manger. */
@@ -3494,6 +3611,26 @@ function applyAsset(key, gltf) {
       if (names.indexOf('Maison_Baignoire') >= 0) return 'baignoire-maison';
       return null;
     });
+  } else if (key === 'hopital') {
+    /* ?v=57 : grand hôpital Mint CC0, échelle x22, façade podium
+       face nord vers la route z=255. Origine du modèle décalée :
+       base y=-0,523 x22 relevée au sol. */
+    sc.scale.setScalar(22);
+    sc.rotation.y = Math.PI;
+    sc.position.set(HOPITAL_POS.x, 0.523 * 22, HOPITAL_POS.z);
+    sc.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    scene.add(sc);
+  } else if (key === 'mobilier-hopital') {
+    sc.position.set(SHELL_HOPITAL_POS.x, HOPITAL_FLOOR, SHELL_HOPITAL_POS.z);
+    scene.add(sc);
+    registerShellFurniture(sc, function () { return 'hopital'; }, function () { return null; });
+  } else if (key === 'aire-jeux') {
+    /* ?v=57 : structure toboggans/balançoires Mint CC0, échelle
+       x3,6 -> haut. 4,3 m, emprise 6,9 x 6,2 m sur sol de sécurité. */
+    sc.scale.setScalar(3.6);
+    sc.position.set(AIRE_JEUX_POS.x, 0.599 * 3.6 + 0.04, AIRE_JEUX_POS.z);
+    sc.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    scene.add(sc);
   } else if (key === 'fontaine-pierre') {
     /* ?v=54 : gabarit cloné aux 18 emplacements ville + jardin
        maison ; anciennes retirées seulement maintenant que le
@@ -3509,6 +3646,7 @@ function applyAsset(key, gltf) {
     /* ?v=53 suite : vrai billard Mint CC0 au centre de l'espace
        ouvert, dégagements de queue tout autour, aucune porte bloquée. */
     sc.position.set(HX(-0.5), HOUSE_FLOOR_RDC, HZ(0.8));
+    sc.scale.set(1.25, 1.04, 1.10);   // ?v=57 : 2,24x1,27x0,82 -> vraie taille 2,80 x 1,40 x 0,85 m, passage libre autour
     scene.add(sc);
     registerShellFurniture(sc, function () { return 'maison'; }, function () { return null; });
   } else if (key === 'livres-maison') {
@@ -4336,10 +4474,15 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
   function wallMat(color) {
     return std({ color: color, map: stuccoDiff, normalMap: stuccoNor, normalScale: new THREE.Vector2(0.35, 0.35), roughnessMap: stuccoArm, roughness: 1.0, metalness: 0.0 }, 0.35);
   }
-  var wallSalon = wallMat(0x465f80), wallWarm = wallMat(0x465f80), wallCuisine = wallMat(0x465f80),
-      wallChambre = wallMat(0x465f80), wallBain = wallMat(0x465f80),   // ?v=25 : bleu validé 0x49688f légèrement désaturé/assombri (look GTA, même identité)
-      wallBlue = std({ color: 0x16283f, roughness: 0.9, metalness: 0.0 }, 0.3),
-      trimGold = std({ color: 0xc9a227, emissive: 0x4a3200, metalness: 0.9, roughness: 0.32 }, 0.9),
+  /* ?v=57 REFONTE MAISON (référence FE70E169 de Naya) : murs crème,
+     soubassement lambris bois, parquet chevron chêne foncé, plafond
+     bois + poutres + spots, cuisine blanche, canapé clair, rideaux
+     crème, appliques chaudes. Plan/actions/collisions/porte nord/
+     caméra intacts ; mur TV tasseaux ?v=55 conservé tel quel. */
+  var wallSalon = wallMat(0xf2e7d3), wallWarm = wallMat(0xf2e7d3), wallCuisine = wallMat(0xf2e7d3),
+      wallChambre = wallMat(0xf2e7d3), wallBain = wallMat(0xe8f0ee),
+      wallBlue = std({ color: 0x8a5a33, roughness: 0.85, metalness: 0.0 }, 0.3),
+      trimGold = std({ color: 0x8a5a33, metalness: 0.1, roughness: 0.7 }, 0.4),
       woodDark = std({ color: 0x6e4f2e, roughness: 0.78, metalness: 0.0 }),
       woodMid = std({ color: 0x8a6844, roughness: 0.74, metalness: 0.0 }),
       white = std({ color: 0xf4f1ea, roughness: 0.55, metalness: 0.0 }),
@@ -4357,14 +4500,14 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
       weaveNor.wrapS = weaveNor.wrapT = THREE.RepeatWrapping;
       weaveNor.repeat.set(6, 6);
     }
-    return std({ map: rugTexture(), normalMap: weaveNor, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.96, metalness: 0.0 }, 0.25);
+    return std({ color: 0xe9dcc4, map: rugTexture(), normalMap: weaveNor, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.96, metalness: 0.0 }, 0.25);
   }
   /* Bandeaux bas (générateurs de texture paramétrés par la longueur) —
      PASSE REPEINTURE 2026-12-21 : espace ouvert et chambre en panneaux
      BLEU PROFOND, salon en LATTES DE BOIS verticales, bain inchangé
      (carrelage aqua). Cimaises et plinthes BLANCHES partout. */
-  var lowBlue = panelTexture('#38557c', 'rgba(16,26,44,0.85)'),
-      lowSlat = function (len) { return verticalSlatTexture(Math.max(1, Math.round(len / 1.44)), 1); },
+  var lowBlue = panelTexture('#a9743f', 'rgba(80,48,20,0.85)'),
+      lowSlat = function (len) { return panelTexture('#a9743f', 'rgba(80,48,20,0.85)'); },
       lowSalon = lowSlat,
       lowBureau = lowBlue,
       lowChambre = lowBlue,
@@ -4381,17 +4524,20 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
      n'héritent que de sa carte de rugosité) ; albédo + normale + ARM
      (aoMap + roughnessMap, uv2 posé par pfloorUV2), répétitions à
      l'échelle réelle. Repli : les canvas procéduraux historiques. */
-  var pqMat = std({ map: houseTex('maison-parquet-diff.jpg', true, 10.6, 10.0, function () { return parquetTexture(false, 6, 6).image; }),
-                    normalMap: houseTex('maison-parquet-nor.jpg', false, 10.6, 10.0, flatNorImg), normalScale: new THREE.Vector2(0.5, 0.5),
-                    aoMap: houseTex('maison-parquet-arm.jpg', false, 10.6, 10.0, midArmImg), roughnessMap: houseTex('maison-parquet-arm.jpg', false, 10.6, 10.0, midArmImg), roughness: 1.0, metalness: 0.0 }, 0.5);
+  /* ?v=57 : parquet chevron chêne foncé — Poly Haven
+     « herringbone_parquet » CC0 1K (tuile réelle 3,4 m), assombri
+     vers la référence ; repeat à l'échelle réelle 18x17 m. */
+  var pqMat = std({ map: houseTex('maison-chevron-diff.jpg', true, 5.3, 5.0, function () { return parquetTexture(false, 6, 6).image; }),
+                    normalMap: houseTex('maison-chevron-nor.jpg', false, 5.3, 5.0, flatNorImg), normalScale: new THREE.Vector2(0.5, 0.5),
+                    aoMap: houseTex('maison-chevron-arm.jpg', false, 5.3, 5.0, midArmImg), roughnessMap: houseTex('maison-chevron-arm.jpg', false, 5.3, 5.0, midArmImg), roughness: 1.0, metalness: 0.0 }, 0.5);
   pfloorUV2(18.0, 17.0, pqMat, -4, 0, G);           // ESPACE OUVERT : UN seul parquet clair continu sur x[-13 ; 5], z[-8,5 ; 8,5]
   var mbMat = std({ color: 0xdfe9e8, map: houseTex('maison-marbre-diff.jpg', true, 5.2, 4.2, function () { return tileTexture('#a8d4d8', '#eef6f4', 5, 4).image; }),
                     normalMap: houseTex('maison-marbre-nor.jpg', false, 5.2, 4.2, flatNorImg), normalScale: new THREE.Vector2(0.4, 0.4),
                     aoMap: houseTex('maison-marbre-arm.jpg', false, 5.2, 4.2, midArmImg), roughnessMap: houseTex('maison-marbre-arm.jpg', false, 5.2, 4.2, midArmImg), roughness: 1.0, metalness: 0.0 }, 0.55);
   pfloorUV2(7.73, 6.23, mbMat, 8.99, -5.24, G); // BAIN : pierre claire teintée froid (remplace les carreaux aqua procéduraux au sol ; le bandeau bas aqua des murs est conservé)
-  var pcMat = std({ map: houseTex('maison-parquet-chambre-diff.jpg', true, 4.5, 6.0, function () { return parquetTexture(true, 3, 4).image; }),
-                    normalMap: houseTex('maison-parquet-nor.jpg', false, 4.5, 6.0, flatNorImg), normalScale: new THREE.Vector2(0.5, 0.5),
-                    aoMap: houseTex('maison-parquet-arm.jpg', false, 4.5, 6.0, midArmImg), roughnessMap: houseTex('maison-parquet-arm.jpg', false, 4.5, 6.0, midArmImg), roughness: 1.0, metalness: 0.0 }, 0.5);
+  var pcMat = std({ map: houseTex('maison-chevron-diff.jpg', true, 2.27, 3.0, function () { return parquetTexture(true, 3, 4).image; }),
+                    normalMap: houseTex('maison-chevron-nor.jpg', false, 2.27, 3.0, flatNorImg), normalScale: new THREE.Vector2(0.5, 0.5),
+                    aoMap: houseTex('maison-chevron-arm.jpg', false, 2.27, 3.0, midArmImg), roughnessMap: houseTex('maison-chevron-arm.jpg', false, 2.27, 3.0, midArmImg), roughness: 1.0, metalness: 0.0 }, 0.5);
   pfloorUV2(7.73, 10.23, pcMat, 8.99, 3.24, G);      // CHAMBRE : parquet bois CHAUD (référence chambre gamer de Naya — bruns chauds ; les murs restent bleu 0x49688f)
 
   /* ----- Murs (segments alignés sur les colliders) ----- */
@@ -4486,11 +4632,11 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
      dedans (voir updateWallFade), transparence 3D en plus. Les
      disques lumineux et halos, eux, restent visibles (déco du
      plafond, jamais enregistrés). */
-  var houseCeilMesh = pbox(26.5, 0.15, 17.5, std({ color: 0xf5efe2, map: stuccoDiff, normalMap: stuccoNor, normalScale: new THREE.Vector2(0.25, 0.25), roughness: 0.95, metalness: 0.0 }, 0.3), 0, 3.67, 0, G);   // ?v=24 : plafond en stucco PBR comme les murs (teinte crème conservée)
+  var houseCeilMesh = pbox(26.5, 0.15, 17.5, std({ color: 0xc79a68, map: houseTex('ext-bois-diff.jpg', true, 9, 6), normalMap: houseTex('ext-bois-nor.jpg', false, 9, 6, flatNorImg), normalScale: new THREE.Vector2(0.4, 0.4), roughness: 0.85, metalness: 0.0 }, 0.35), 0, 3.67, 0, G);   // ?v=57 plafond bois   // ?v=24 : plafond en stucco PBR comme les murs (teinte crème conservée)
   registerFadeWall(houseCeilMesh, HX(-13.25), HZ(-8.75), HX(13.25), HZ(8.75), 'maison', HOUSE_FLOOR_RDC + 3.55, HOUSE_FLOOR_RDC + 3.80, 'ceil-house');
   function addHalo(x, y, z, s) { var sp = haloSprite(s); sp.position.set(x, y, z); G.add(sp); }
   [[-8.2, 0.5, 2.3], [0.75, -5.25, 2.0], [0.75, 3.25, 2.1], [9, -5.25, 1.8], [9, 3.25, 2.2]].forEach(function (dp) {
-    var disc = new THREE.Mesh(new THREE.CircleGeometry(0.34, 20), new THREE.MeshBasicMaterial({ color: 0xfff3d6 }));
+    var disc = new THREE.Mesh(new THREE.CircleGeometry(0.11, 20), new THREE.MeshBasicMaterial({ color: 0xfff3d6 }));   // ?v=57 spots encastrés
     disc.rotation.x = Math.PI / 2;
     disc.position.set(dp[0], 3.58, dp[1]);
     G.add(disc);
@@ -4502,6 +4648,27 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
   registerFadeWall(beamA, HX(-6.31), HZ(-8.3), HX(-6.09), HZ(8.3), 'maison', HOUSE_FLOOR_RDC + 3.30, HOUSE_FLOOR_RDC + 3.58, 'beam');
   var beamB = pbox(0.22, 0.22, 16.6, woodDark, -10.4, 3.44, 0, G);
   registerFadeWall(beamB, HX(-10.51), HZ(-8.3), HX(-10.29), HZ(8.3), 'maison', HOUSE_FLOOR_RDC + 3.30, HOUSE_FLOOR_RDC + 3.58, 'beam');
+  /* ?v=57 : poutres apparentes sur toute la pièce de vie + chambre/bain. */
+  [-2.0, 2.2, 6.4, 10.6].forEach(function (bx57) {
+    var bm57 = pbox(0.24, 0.24, 16.6, woodDark, bx57, 3.43, 0, G);
+    registerFadeWall(bm57, HX(bx57 - 0.12), HZ(-8.3), HX(bx57 + 0.12), HZ(8.3), 'maison', HOUSE_FLOOR_RDC + 3.28, HOUSE_FLOOR_RDC + 3.58, 'beam');
+  });
+  /* ?v=57 : appliques murales chaudes (salon + espace ouvert). */
+  [[-12.78, -3.7, Math.PI / 2], [-12.78, 4.7, Math.PI / 2], [4.8, 0.6, -Math.PI / 2], [-7.5, 8.28, Math.PI]].forEach(function (ap57) {
+    var sconce57 = pbox(0.07, 0.22, 0.16, std({ color: 0xffe2b0, emissive: 0xffb45e, emissiveIntensity: 1.6, roughness: 0.6 }), ap57[0], 2.25, ap57[1], G);
+    sconce57.rotation.y = ap57[2];
+    addHalo(ap57[0], 2.25, ap57[1], 1.1);
+  });
+  /* ?v=57 : étagères ouvertes cuisine (mur sud) + bocaux/plantes. */
+  [1.95, 2.35].forEach(function (sy57) {
+    pbox(2.6, 0.05, 0.28, woodMid, 1.8, sy57, 8.22, G);
+  });
+  [[0.9, 2.08], [1.5, 2.08], [2.2, 2.48], [2.8, 2.08]].forEach(function (jr57) {
+    var jar57 = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.2, 10), white);
+    jar57.position.set(jr57[0], jr57[1], 8.22); G.add(jar57);
+  });
+  var shelfPlant57 = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 8), lam(0x4c8a3e));
+  shelfPlant57.position.set(2.9, 2.55, 8.22); G.add(shelfPlant57);
   /* Montants dorés des ouvertures (finition) */
   function trimV(x, z) { pbox(0.1, 2.42, 0.1, trimGold, x, 1.21, z, G); }
   function trimL(x, z, alongZ, len) { if (alongZ) pbox(0.26, 0.12, len, trimGold, x, 2.48, z, G); else pbox(len, 0.12, 0.26, trimGold, x, 2.48, z, G); }
@@ -4551,7 +4718,7 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
   function fakeWindow(x, z, ry, wdt, y, curtain) {
     var grp = new THREE.Group();
     grp.position.set(x, y || 1.78, z); grp.rotation.y = ry;
-    var glow = new THREE.Mesh(new THREE.PlaneGeometry(wdt, 1.45), new THREE.MeshBasicMaterial({ color: 0xd6ecfa }));
+    var glow = new THREE.Mesh(new THREE.PlaneGeometry(wdt, 1.45), new THREE.MeshBasicMaterial({ color: 0xfff0d8 }));   // ?v=57 jour naturel chaud
     grp.add(glow);
     var t1 = new THREE.Mesh(new THREE.BoxGeometry(wdt + 0.14, 0.08, 0.05), woodDark); t1.position.set(0, 0.76, 0.02); grp.add(t1);
     var t2 = t1.clone(); t2.position.y = -0.76; grp.add(t2);
@@ -4571,11 +4738,11 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
     }
     G.add(grp);
   }
-  fakeWindow(-9.5, -8.33, 0, 1.7, 1.78, 0x7a3038); fakeWindow(-5.5, -8.33, 0, 1.7, 1.78, 0x7a3038);
-  fakeWindow(-9.5, 8.33, Math.PI, 1.7, 1.78, 0x7a3038); fakeWindow(-5.5, 8.33, Math.PI, 1.7, 1.78, 0x7a3038);
-  fakeWindow(-2.55, -8.33, 0, 1.5, 1.78, 0x8a7360); fakeWindow(3.2, -8.33, 0, 1.5, 1.78, 0x8a7360);   // ?v=55 : fenêtre ouest entièrement sur le segment de mur x[-3,38 ; -1,15] (était à -1,6, à cheval sur le jour de porte)
-  fakeWindow(3.45, 8.33, Math.PI, 1.3, 1.78, 0xa8573c);
-  fakeWindow(9.0, 8.33, Math.PI, 1.9, 1.78, 0x5a6b84);
+  fakeWindow(-9.5, -8.33, 0, 1.7, 1.78, 0xf3ead8); fakeWindow(-5.5, -8.33, 0, 1.7, 1.78, 0xf3ead8);
+  fakeWindow(-9.5, 8.33, Math.PI, 1.7, 1.78, 0xf3ead8); fakeWindow(-5.5, 8.33, Math.PI, 1.7, 1.78, 0xf3ead8);
+  fakeWindow(-2.55, -8.33, 0, 1.5, 1.78, 0xf3ead8); fakeWindow(3.2, -8.33, 0, 1.5, 1.78, 0xf3ead8);   // ?v=55 : fenêtre ouest entièrement sur le segment de mur x[-3,38 ; -1,15] (était à -1,6, à cheval sur le jour de porte)
+  fakeWindow(3.45, 8.33, Math.PI, 1.3, 1.78, 0xf3ead8);
+  fakeWindow(9.0, 8.33, Math.PI, 1.9, 1.78, 0xf3ead8);
   fakeWindow(8.9, -8.33, 0, 1.0, 2.1, 0x9fc4bd);
   /* ?v=36 : plantes et lampadaires procéduraux SUPPRIMÉS (remplacés
      par les vraies pièces de mobilier-maison.glb aux mêmes endroits) ;
@@ -4611,7 +4778,7 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
   miniPot.position.set(-12.6, 0.63, 1.5); G.add(miniPot);
   var miniFol = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), lam(0x4c8a3e));
   miniFol.position.set(-12.6, 0.82, 1.5); G.add(miniFol);
-  pfloor(4.8, 5.4, rugMat(), -10.05, 0.5, G, 0.02); // tapis (?v=24 : PBR — albédo canvas conservé + normale de tissage procédurale, voir rugMat)
+  pfloor(5.8, 6.6, rugMat(), -10.05, 0.5, G, 0.02);   // ?v=57 grand tapis clair // tapis (?v=24 : PBR — albédo canvas conservé + normale de tissage procédurale, voir rugMat)
   pbox(0.32, 0.035, 0.24, lam(0xa33), -10.9, 0.41, 0.28, G);                              // livres sur la vraie table basse (plateau 0,39)
   pbox(0.28, 0.03, 0.21, lam(0x2e4a6b), -10.89, 0.443, 0.29, G);
   var mug = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.09, 10), white);
@@ -6059,6 +6226,13 @@ function buildAllRoadOverlays(cityScene) {
         else if (dir === 'S') { x0 = iv[0]; x1 = iv[1]; z0 = pc.z1; z1 = pc.z1 + 0.35; }
         else if (dir === 'W') { z0 = iv[0]; z1 = iv[1]; x0 = pc.x0 - 0.35; x1 = pc.x0; }
         else { z0 = iv[0]; z1 = iv[1]; x0 = pc.x1; x1 = pc.x1 + 0.35; }
+        /* ?v=57 audit : jamais de bande bordure sur une chaussée. */
+        for (var bgi = 0; bgi < pieces.length; bgi++) {
+          var bgp = pieces[bgi];
+          var bgox = Math.min(x1, bgp.x1 - 0.02) - Math.max(x0, bgp.x0 + 0.02);
+          var bgoz = Math.min(z1, bgp.z1 - 0.02) - Math.max(z0, bgp.z0 + 0.02);
+          if (bgox > 0 && bgoz > 0 && bgox * bgoz > 0.001) return;
+        }
         var key = [x0, z0, x1, z1].map(function (v) { return Math.round(v * 20) / 20; }).join(',');
         if (bordureSeen[key]) return;
         bordureSeen[key] = true;
@@ -6184,6 +6358,62 @@ function buildAllRoadOverlays(cityScene) {
     }
   });
   stats.removedCurbFaces = removedCurbFaces;
+  /* ?v=57 AUDIT MAP COMPLET (retour Naya : « bouts de trottoir au
+     milieu des routes »). Audit exhaustif du vrai GLB ville
+     (829 298 triangles, aucun échantillon) : 8 256 triangles bas
+     Color survivaient dans les chaussées après les critères
+     ?v=48/?v=51/?v=52 — faces verticales de bordure descendant à
+     y -0,126 (garde cMinY >= -0,10 qui les excluait), dessus plats
+     à y 0,185 (hors bande 0,09..0,14), chanfreins 0,012..0,185.
+     Retrait exhaustif : tout triangle Color/Color.001/Tile_1 bas
+     (maxY <= 0,20, minY >= -0,15, visible au-dessus du voile route
+     maxY > 0,03) qui RECOUVRE l'intérieur d'une pièce de chaussée
+     (SAT triangle/rectangle, marge 0,02 pour préserver la vraie
+     bordure au bord) est retiré, centroïde dedans ou dehors.
+     Routes (y 0,012), herbe, bâtiments (maxY > 0,20) intouchés. */
+  var removedLow57 = 0, stamp57 = 0;
+  cityScene.traverse(function (o) {
+    if (!o.isMesh || !o.material || Array.isArray(o.material) ||
+        (o.material.name !== 'Color' && o.material.name !== 'Color.001' && o.material.name !== 'Tile_1') ||
+        !o.geometry || !o.geometry.index || !o.geometry.attributes.position) return;
+    o.updateWorldMatrix(true, false);
+    var lpos = o.geometry.attributes.position.array;
+    var lidx = o.geometry.index.array;
+    var le = o.matrixWorld.elements;
+    for (var lt = 0; lt < lidx.length; lt += 3) {
+      var lxs = [], lys = [], lzs = [];
+      for (var lk = 0; lk < 3; lk++) {
+        var lvi = lidx[lt + lk];
+        var llx = lpos[lvi * 3], lly = lpos[lvi * 3 + 1], llz = lpos[lvi * 3 + 2];
+        lxs.push(le[0] * llx + le[4] * lly + le[8] * llz + le[12]);
+        lys.push(le[1] * llx + le[5] * lly + le[9] * llz + le[13]);
+        lzs.push(le[2] * llx + le[6] * lly + le[10] * llz + le[14]);
+      }
+      var lMaxY = Math.max(lys[0], lys[1], lys[2]), lMinY = Math.min(lys[0], lys[1], lys[2]);
+      if (lMaxY > 0.20 || lMaxY <= 0.03 || lMinY < -0.15) continue;
+      var lMinX = Math.min(lxs[0], lxs[1], lxs[2]), lMaxX = Math.max(lxs[0], lxs[1], lxs[2]);
+      var lMinZ = Math.min(lzs[0], lzs[1], lzs[2]), lMaxZ = Math.max(lzs[0], lzs[1], lzs[2]);
+      stamp57++;
+      var lHit = false;
+      for (var lgx = Math.floor(lMinX / 16); lgx <= Math.floor(lMaxX / 16) && !lHit; lgx++)
+        for (var lgz = Math.floor(lMinZ / 16); lgz <= Math.floor(lMaxZ / 16) && !lHit; lgz++) {
+          var lcell = roadIndexV48.idx[lgx + ',' + lgz];
+          if (!lcell) continue;
+          for (var lci = 0; lci < lcell.length; lci++) {
+            var lpc = lcell[lci];
+            if (lpc._s57 === stamp57) continue;
+            lpc._s57 = stamp57;
+            if (triRectOverlap55(lxs[0], lzs[0], lxs[1], lzs[1], lxs[2], lzs[2],
+                lpc.x0 + 0.02, lpc.z0 + 0.02, lpc.x1 - 0.02, lpc.z1 - 0.02)) { lHit = true; break; }
+          }
+        }
+      if (!lHit) continue;
+      var lkey = o.uuid;
+      if (!removals[lkey]) removals[lkey] = { mesh: o, tris: {} };
+      if (!removals[lkey].tris[lt]) { removals[lkey].tris[lt] = true; removedLow57++; }
+    }
+  });
+  stats.removedLowAudit57 = removedLow57;
   Object.keys(removals).forEach(function (key) {
     var rem = removals[key], geo = rem.mesh.geometry;
     var idx = geo.index.array, kept = [];
@@ -7200,7 +7430,7 @@ function placeVehicle(key, sc) {
 /* Remplaçants si un GLB échoue : le jeu continue (jamais d'écran noir). */
 function applyFallback(key) {
   if (!scene) return;
-  if (key === 'streamer' || key === 'avions' || key === 'population' || key === 'fontaine-pierre') return;   // ?v=54 : échec fontaine = anciennes conservées
+  if (key === 'streamer' || key === 'avions' || key === 'population' || key === 'fontaine-pierre' || key === 'hopital' || key === 'mobilier-hopital' || key === 'aire-jeux') return; // ?v=57 : échec = lieu absent mais jeu jouable, jamais d'écran noir   // ?v=54 : échec fontaine = anciennes conservées
   /* ?v=36 : échec silencieux — maison/tour/showroom restent jouables
      (coques procédurales), la végétation du pack reste en place tant
      que le remplacement n'est pas chargé (jamais d'arbres retirés
@@ -7286,61 +7516,17 @@ function applyFallback(key) {
   }
 }
 /* ---------- Personnage ---------- */
-/* ?v=56 — TENUE DE BAIN (demande de Naya : plus de T-shirt ni de
-   jean dans la baignoire, en caleçon simplement). Le personnage
-   validé est UN mesh / UNE texture atlas : on ne touche ni au
-   modèle ni à la texture. Shader temporaire piloté par
-   uBathOutfit (0 = tenue normale, restauration exacte ; 1 = bain),
-   recoloration par hauteur en pose de référence (position.y de
-   0 aux pieds à 1 au sommet de la tête, mesuré sur le GLB) :
-   - torse/épaules/manches (y 0,585..0,865, noir du maillot) ->
-     peau (la chaîne dorée, claire et saturée, est conservée) ;
-   - bassin/haut des cuisses (y 0,40..0,585, jean bleu) ->
-     caleçon bleu nuit ;
-   - jambes et pieds (y < 0,40, jean + baskets blanches) -> peau.
-   Tête, cou tatoué, bras (peau/tatouages, non noirs) inchangés. */
-var bathOutfitUniform = { value: 0 };
-function installBathOutfit(inner) {
-  inner.traverse(function (o) {
-    if (!o.isMesh || !o.material || o.material.userData.bathOutfit) return;
-    var mt = o.material;
-    mt.userData.bathOutfit = true;
-    mt.onBeforeCompile = function (shader) {
-      shader.uniforms.uBathOutfit = bathOutfitUniform;
-      shader.vertexShader = 'varying float vBathY;\n' + shader.vertexShader
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\n vBathY = position.y;');
-      shader.fragmentShader = ('varying float vBathY;\nuniform float uBathOutfit;\n') + shader.fragmentShader
-        .replace('#include <map_fragment>', `#include <map_fragment>
-        if (uBathOutfit > 0.5) {
-          vec3 bathSkin = vec3(0.85, 0.62, 0.45);
-          float bathLum = dot(diffuseColor.rgb, vec3(0.3333));
-          float bathMax = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
-          float bathMin = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
-          if (vBathY > 0.585 && vBathY < 0.865) {
-            /* maillot noir (sombre, peu saturé) -> peau ; chaîne dorée conservée */
-            if (bathLum < 0.16) diffuseColor.rgb = bathSkin * (0.82 + bathLum * 1.2);
-          } else if (vBathY >= 0.40 && vBathY <= 0.585) {
-            /* jean (bleu dominant) -> caleçon bleu nuit */
-            if (diffuseColor.b > diffuseColor.r + 0.03) diffuseColor.rgb = vec3(0.07, 0.09, 0.20) * (0.75 + bathLum);
-          } else if (vBathY < 0.40) {
-            /* jambes/pieds : jean bleu et baskets blanches -> peau */
-            if (diffuseColor.b > diffuseColor.r + 0.03 || bathMin > 0.55)
-              diffuseColor.rgb = bathSkin * (0.80 + bathLum * 0.35);
-          }
-        }`);
-    };
-    mt.customProgramCacheKey = function () { return 'bath-outfit-v56'; };
-    mt.needsUpdate = true;
-  });
-}
-function setBathOutfit(on) { bathOutfitUniform.value = on ? 1 : 0; }
+/* ?v=57 (retour Naya, photo E9DEF184) : le shader caleçon ?v=56
+   changeait la couleur des habits ET de la barbe — RETIRÉ
+   entièrement, retour exactement comme avant ?v=56 : personnage
+   habillé normal dans le bain assis avec eau (?v=55 conservé).
+   Le caleçon sera revu plus tard, ne pas retenter ce shader. */
 function buildPlayer(gltf) {
   if (player) { scene.remove(player); }
   player = new THREE.Group();
   if (gltf) {
     var inner = gltf.scene;
     playerInner = inner;   // ?v=50 : échelle réduite en conduite (tête sous le toit)
-    installBathOutfit(inner);   // ?v=56 : caleçon dans le bain (shader réversible, modèle validé intact)
     inner.scale.setScalar(CHAR_SCALE);
     setShadow(inner, true, false);
     player.add(inner);
@@ -7678,6 +7864,138 @@ function buildMadRidazExterior() {
   scene.updateMatrixWorld(true);
   slab.matrixAutoUpdate = false; ent.matrixAutoUpdate = false;
 }
+
+/* =====================================================================
+   ?v=57 — HÔPITAL (extérieur procédural d'accès + hall quinconce) et
+   AIRE DE JEUX ENFANTS, sur la grande pelouse sud (photos de Naya).
+   Bâtiment et structure = vrais modèles Mint.gg CC0 (applyAsset) ;
+   ici : parking/allée, enseigne HÔPITAL + croix rouge, ENTRÉE/SORTIE,
+   hall décoré (murs texture blanche de Naya, sol marbre de Naya,
+   plafond, lumières, ACCUEIL, croix), sol de sécurité + clôture
+   basse de l'aire de jeux avec ouverture face au trottoir/route.
+   ===================================================================== */
+var hopital57Built = false;
+function buildHopital57() {
+  if (!scene || hopital57Built) return;
+  hopital57Built = true;
+  function solid57(hex) { return function () { var cv = document.createElement('canvas'); cv.width = cv.height = 64; var c = cv.getContext('2d'); c.fillStyle = hex; c.fillRect(0, 0, 64, 64); return cv; }; }
+  var env57 = ensureHouseEnv();
+  function pbr57(base, rx, ry, tint, rough) {
+    return new THREE.MeshStandardMaterial({
+      map: houseTex(base + '-diff.jpg', true, rx, ry, solid57('#cfd4d8')),
+      normalMap: houseTex(base + '-nor.jpg', false, rx, ry, flatNorImg),
+      aoMap: houseTex(base + '-arm.jpg', false, rx, ry, midArmImg), aoMapIntensity: 0.7,
+      roughnessMap: houseTex(base + '-arm.jpg', false, rx, ry, midArmImg),
+      color: tint || 0xffffff, roughness: rough === undefined ? 1.0 : rough, metalness: 0.0,
+      envMap: env57, envMapIntensity: 0.4
+    });
+  }
+  function box57(w, h, d, mat, x, y, z, parent) {
+    var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+    (parent || scene).add(m); return m;
+  }
+  /* --- Extérieur hôpital : parking + allée d'accès depuis la route --- */
+  var asphalt57 = pbr57('ext-asphalte', 18, 6, 0xffffff, 1.0);
+  var park57 = box57(40, 0.08, 12, asphalt57, 150, 0.0, 266.5); park57.castShadow = false;
+  var drive57 = box57(8, 0.08, 7, asphalt57, 150, 0.0, 259.5); drive57.castShadow = false;
+  var walk57 = box57(4.4, 0.10, 12, extPbrMaterial('trottoir', 3, 8, 0xd8d8d8), 150, 0.02, 266.5); walk57.castShadow = false;
+  /* Marquages places de parking (bandes blanches au sol) */
+  var lineMat57 = new THREE.MeshBasicMaterial({ color: 0xf2f2f2 });
+  for (var pi57 = 0; pi57 < 7; pi57++) {
+    var lx57 = 132.5 + pi57 * 3.2;
+    if (lx57 > 145 && lx57 < 155) continue;
+    var ln57 = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 5.2), lineMat57);
+    ln57.rotation.x = -Math.PI / 2; ln57.position.set(lx57, 0.055, 265.5); scene.add(ln57);
+  }
+  /* Enseigne HÔPITAL + croix rouge, lisibles depuis la route (nord) */
+  var sign57 = signMesh('HÔPITAL', 11, 2.2, '#0b4f8a', false);
+  sign57.position.set(150, 15.5, 273.2); sign57.rotation.y = Math.PI; scene.add(sign57);
+  var crossMat57 = new THREE.MeshBasicMaterial({ color: 0xe02020 });
+  var crossG57 = new THREE.Group();
+  var cv57 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.7, 0.18), crossMat57); crossG57.add(cv57);
+  var ch57 = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.9, 0.18), crossMat57); crossG57.add(ch57);
+  crossG57.position.set(150, 19.3, 273.2); scene.add(crossG57);
+  var ent57 = signMesh('ENTRÉE', 2.6, 0.62, '#0b4f8a', true);
+  ent57.position.set(150, 3.6, 271.9); ent57.rotation.y = Math.PI; scene.add(ent57);
+  /* Portes vitrées de l'entrée (visuel, seuil = fondu quinconce) */
+  var glass57 = new THREE.MeshStandardMaterial({ color: 0x9fc8dc, transparent: true, opacity: 0.35, roughness: 0.12, metalness: 0.4, envMap: env57, envMapIntensity: 0.9, depthWrite: false, side: THREE.DoubleSide });
+  var door57 = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.1), glass57);
+  door57.position.set(150, 1.55, 272.35); door57.rotation.y = Math.PI; scene.add(door57);
+  box57(3.5, 0.18, 0.24, new THREE.MeshLambertMaterial({ color: 0x2b2f36 }), 150, 3.2, 272.35);
+  /* --- Aire de jeux : sol de sécurité, allée, clôture basse --- */
+  var safety57 = box57(17, 0.08, 15, pbr57('ext-trottoir-naya', 9, 8, 0x9fd08a, 1.0), -40, 0.0, 283); safety57.castShadow = false;
+  var path57 = box57(3.2, 0.08, 14, extPbrMaterial('trottoir', 2, 8, 0xd8d8d8), -40, 0.0, 268.5); path57.castShadow = false;
+  var fenceMat57 = new THREE.MeshStandardMaterial({ color: 0x3f7d4e, roughness: 0.6, metalness: 0.5, envMap: env57, envMapIntensity: 0.4 });
+  function fence57(w, d, x, z) {
+    var f = box57(w, 0.85, d, fenceMat57, x, 0.45, z); f.castShadow = false;
+    var rail = box57(w === 0.08 ? 0.12 : w, 0.07, d === 0.08 ? 0.12 : d, fenceMat57, x, 0.9, z); rail.castShadow = false;
+  }
+  fence57(6.4, 0.08, -44.8, 276); fence57(6.4, 0.08, -35.2, 276);   // nord, ouverture centrale 3,2 m
+  fence57(16, 0.08, -40, 290); fence57(0.08, 14, -48, 283); fence57(0.08, 14, -32, 283);
+  var parc57 = signMesh('AIRE DE JEUX', 3.4, 0.7, '#2e7d32', true);
+  parc57.position.set(-40, 1.7, 275.8); parc57.rotation.y = Math.PI; scene.add(parc57);
+  box57(0.09, 1.7, 0.09, fenceMat57, -41.4, 0.85, 275.85); box57(0.09, 1.7, 0.09, fenceMat57, -38.6, 0.85, 275.85);
+  /* --- Hall d'accueil quinconce 24 x 14 m, plafond 4,20 m --- */
+  var G57 = new THREE.Group();
+  G57.position.set(SHELL_HOPITAL_POS.x, HOPITAL_FLOOR, SHELL_HOPITAL_POS.z);
+  scene.add(G57);
+  var floor57 = box57(24.4, 0.12, 14.4, pbr57('madridaz-sol-marbre-naya', 20, 12, 0xffffff, 0.35), 0, -0.06, 0, G57);
+  floor57.castShadow = false;
+  function wall57(w, h, d, x, y, z, len) {
+    var m = box57(w, h, d, pbr57('tour-hall-blanc-naya', Math.max(0.2, len / 2.8), h / 2.8, 0xffffff, 0.9), x, y, z, G57);
+    m.castShadow = false;
+    registerFadeWall(m, SHELL_HOPITAL_POS.x + x - w / 2, z - d / 2, SHELL_HOPITAL_POS.x + x + w / 2, z + d / 2,
+      'hopital', HOPITAL_FLOOR + y - h / 2, HOPITAL_FLOOR + y + h / 2, 'wall');
+    return m;
+  }
+  wall57(24.4, 4.2, 0.3, 0, 2.1, -7.15, 24.4);                 // fond nord (derrière accueil)
+  wall57(10.4, 4.2, 0.3, -6.8, 2.1, 7.15, 10.4);               // sud ouest de la porte
+  wall57(10.4, 4.2, 0.3, 6.8, 2.1, 7.15, 10.4);                // sud est de la porte
+  wall57(3.2, 1.1, 0.3, 0, 3.65, 7.15, 3.2);                   // linteau porte
+  wall57(0.3, 4.2, 14.4, -12.15, 2.1, 0, 14.4);                // ouest
+  wall57(0.3, 4.2, 14.4, 12.15, 2.1, 0, 14.4);                 // est
+  /* Bandeau bleu hospitalier + plinthes */
+  var bandMat57 = new THREE.MeshLambertMaterial({ color: 0x0b4f8a });
+  box57(24, 0.55, 0.06, bandMat57, 0, 3.35, -6.97, G57).castShadow = false;
+  box57(0.06, 0.55, 14, bandMat57, -11.97, 3.35, 0, G57).castShadow = false;
+  box57(0.06, 0.55, 14, bandMat57, 11.97, 3.35, 0, G57).castShadow = false;
+  /* Plafond + dalles lumineuses */
+  var ceil57 = box57(24.4, 0.16, 14.4, pbr57('tour-mur', 8, 5, 0xdfe6ea, 1.0), 0, 4.28, 0, G57);
+  ceil57.castShadow = false;
+  registerFadeWall(ceil57, SHELL_HOPITAL_POS.x - 12.2, -7.2, SHELL_HOPITAL_POS.x + 12.2, 7.2,
+    'hopital', HOPITAL_FLOOR + 4.2, HOPITAL_FLOOR + 4.36, 'ceil-mid');
+  var lampMat57 = new THREE.MeshBasicMaterial({ color: 0xf4f9ff });
+  for (var lxi = -8; lxi <= 8; lxi += 4) for (var lzi = -4; lzi <= 4; lzi += 4) {
+    var lamp57 = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.05, 0.5), lampMat57);
+    lamp57.position.set(lxi, 4.17, lzi); G57.add(lamp57);
+  }
+  /* Fond opaque anti-vide (BackSide) comme les autres coques */
+  var back57 = new THREE.Mesh(new THREE.BoxGeometry(26, 6, 16),
+    new THREE.MeshBasicMaterial({ color: 0x10151d, side: THREE.BackSide }));
+  back57.position.set(0, 2.4, 0); G57.add(back57);
+  /* Signalétique intérieure */
+  var acc57 = signMesh('ACCUEIL', 4.6, 1.0, '#0b4f8a', true);
+  acc57.position.set(0, 2.75, -6.93); G57.add(acc57);
+  var crossIn57 = new THREE.Group();
+  crossIn57.add(new THREE.Mesh(new THREE.BoxGeometry(0.34, 1.05, 0.08), crossMat57));
+  crossIn57.add(new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.34, 0.08), crossMat57));
+  crossIn57.position.set(-3.4, 2.75, -6.93); G57.add(crossIn57);
+  var sort57 = signMesh('SORTIE', 2.2, 0.55, '#137333', true);
+  sort57.position.set(0, 3.35, 6.93); sort57.rotation.y = Math.PI; G57.add(sort57);
+  var urg57 = signMesh('URGENCES', 3.2, 0.75, '#b3261e', true);
+  urg57.position.set(-11.93, 2.6, -4); urg57.rotation.y = Math.PI / 2; G57.add(urg57);
+  var cons57 = signMesh('CONSULTATIONS', 4.2, 0.75, '#0b4f8a', true);
+  cons57.position.set(11.93, 2.6, -4); cons57.rotation.y = -Math.PI / 2; G57.add(cons57);
+  /* Portes intérieures fermées (décor, futures pièces) face aux murs */
+  var doorMat57 = new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.8, envMap: env57, envMapIntensity: 0.3 });
+  [[-8, -6.95, 0], [8, -6.95, 0]].forEach(function (dp) {
+    var dm = box57(1.5, 2.5, 0.09, doorMat57, dp[0], 1.25, dp[1], G57); dm.castShadow = false;
+    box57(0.07, 0.07, 0.16, new THREE.MeshLambertMaterial({ color: 0xc0c4c8 }), dp[0] + 0.55, 1.05, dp[1] + 0.08, G57);
+  });
+  scene.updateMatrixWorld(true);
+}
+
 function buildVersil(gltf) {
   if (!gltf) return;
   if (versil) { scene.remove(versil); versilMixer = null; }
@@ -8343,13 +8661,23 @@ function versilInteract(kind) {
   S.busyAction = true; S.inputLocked = true; S.poseAction = 'versil-' + kind;
   versilInteractState = { kind: kind, phase: 'approach', t: 0, step: 0, path: null, seg: 1,
                           faceV: 0, faceP: 0 };
-  if (dist > 2.2) {
+  /* ?v=57 (retour Naya) : les deux personnages se rentraient dedans
+     sur « Parler » — cause : si dist <= 2,2 m aucune approche, l'acte
+     démarrait collé (clips rap/talk qui penchent). Désormais Versil
+     se replace TOUJOURS à VERSIL_TALK_DIST (1,7 m) face au joueur,
+     en avançant ou en reculant, avant l'acte ; la séparation est
+     ensuite maintenue pendant tout l'acte (updateVersilInteract). */
+  var wantDist57 = kind === 'dance' ? 2.1 : VERSIL_TALK_DIST;
+  versilInteractState.wantDist = wantDist57;
+  if (dist < wantDist57 - 0.18 || dist > wantDist57 + 0.35) {
     var dx = versil.position.x - player.position.x, dz = versil.position.z - player.position.z;
     var dl = Math.hypot(dx, dz) || 1;
-    var tx = player.position.x + dx / dl * VERSIL_TALK_DIST;
-    var tz = player.position.z + dz / dl * VERSIL_TALK_DIST;
+    var tx = player.position.x + dx / dl * wantDist57;
+    var tz = player.position.z + dz / dl * wantDist57;
     var path = versilScenePath(IGRIDS[4], igridData[4], versil.position.x, versil.position.z, tx, tz);
-    if (path) { versilInteractState.path = path; versilPlayClip('walk'); return true; }
+    if (path && path.length > 1) { versilInteractState.path = path; versilPlayClip('walk'); return true; }
+    /* Repli sans chemin : recul direct le long de l'axe, jamais collé */
+    versil.position.x = tx; versil.position.z = tz;
   }
   versilInteractStartAct();
   return true;
@@ -8401,6 +8729,17 @@ function updateVersilInteract(dt) {
   versil.rotation.y = angleLerp(versil.rotation.y, st.faceV, 1 - Math.exp(-6 * dt));
   playerHeading = angleLerp(playerHeading, st.faceP, 1 - Math.exp(-6 * dt));
   player.rotation.y = playerHeading;
+  /* ?v=57 : séparation maintenue pendant tout l'acte — si les clips
+     rapprochent les corps sous 1,45 m, Versil recule en douceur le
+     long de l'axe face à face ; aucune interpénétration possible. */
+  var sepDx57 = versil.position.x - player.position.x, sepDz57 = versil.position.z - player.position.z;
+  var sepD57 = Math.hypot(sepDx57, sepDz57);
+  var sepMin57 = st.kind === 'dance' ? 1.85 : 1.45;
+  if (sepD57 > 0.001 && sepD57 < sepMin57) {
+    var push57 = Math.min(sepMin57 - sepD57, dt * 1.6);
+    versil.position.x += sepDx57 / sepD57 * push57;
+    versil.position.z += sepDz57 / sepD57 * push57;
+  }
   versilBubblePlace();
   if (st.kind === 'talk') {
     if (st.step === 0 && st.t >= 3.2) {
@@ -8507,11 +8846,11 @@ function popClone(template) {
   }
   return clone;
 }
-function popMakeNPC(behavior) {
-  var v = popPick([POP_VARIANTS[0], POP_VARIANTS[0], POP_VARIANTS[1],
+function popMakeNPC(behavior, forceVariant) {
+  var v = (typeof forceVariant === 'number' ? POP_VARIANTS[forceVariant] : popPick([POP_VARIANTS[0], POP_VARIANTS[0], POP_VARIANTS[1],
                    POP_VARIANTS[2], POP_VARIANTS[2], POP_VARIANTS[3],
                    POP_VARIANTS[3], POP_VARIANTS[4], POP_VARIANTS[4],
-                   POP_VARIANTS[5]]);
+                   POP_VARIANTS[5]]));
   var tpl = popTemplates[v[0]];
   if (!tpl) return null;
   var inner = popClone(tpl);
@@ -8672,6 +9011,116 @@ function buildPopulation(gltf) {
     });
   });
 }
+
+/* =====================================================================
+   ?v=57 — ACCUEIL TOUR VIVANT (demande de Naya) : un personnage
+   actif derrière le comptoir/bar de l'accueil Shade Radio.
+   Modèle population existant (businesswoman, proportions réalistes
+   Grab3D CC0 ?v=44, hauteur ~1,88 m), réutilisé tel quel.
+   Boucle de vie : le plus souvent derrière le bar (couloir entre
+   dos de bar x7,46 et comptoir x8,23, face à l'entrée est), petits
+   allers-retours le long du comptoir, parfois sortie par le sud,
+   marche jusqu'à la machine à café (4,25 ; 15,15), pause café
+   tasse en main, retour derrière le comptoir. Aucun collider :
+   elle ne bloque ni portes, ni passages, ni le joueur (elle
+   s'arrête si le joueur est juste devant elle).
+   Hors popGroup (masqué en intérieur) : groupe propre, mise à jour
+   seulement quand le joueur est dans le hall.
+   ===================================================================== */
+var hallNpc57 = null, hallNpcState57 = null;
+function buildHallNpc57() {
+  if (hallNpc57 || !popTemplates[POP_VARIANTS[0][0]]) return;
+  var npc = popMakeNPC('hall', 0);   // businesswoman
+  if (!npc) return;
+  var idx = popNPCs.indexOf(npc);
+  if (idx >= 0) popNPCs.splice(idx, 1);
+  scene.add(npc.group);              // sort de popGroup (visible en intérieur)
+  npc.group.position.set(SX(7.85), STUDIO_FLOOR_RDC, SZ(0));
+  npc.heading = Math.PI / 2;         // face est, vers l'entrée
+  npc.group.rotation.y = npc.heading;
+  popPlay(npc, 'idle', 1);
+  /* Tasse de café en main droite (visible pendant la pause café) */
+  var hand57 = findNode(npc.inner, 'RightHand');
+  if (hand57) {
+    var cup57 = new THREE.Group();
+    var cupBody57 = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.028, 0.09, 14),
+      new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.35 }));
+    var cupTop57 = new THREE.Mesh(new THREE.CircleGeometry(0.032, 14),
+      new THREE.MeshBasicMaterial({ color: 0x3a2415 }));
+    cupTop57.rotation.x = -Math.PI / 2; cupTop57.position.y = 0.046;
+    cup57.add(cupBody57); cup57.add(cupTop57);
+    cup57.position.set(0, 0.10, 0.03);
+    cup57.visible = false;
+    hand57.add(cup57);
+    npc.cup57 = cup57;
+  }
+  hallNpc57 = npc;
+  hallNpcState57 = { phase: 'bar', t: 0, dur: 14, path: null, seg: 0, clip: 'idle' };
+}
+function hallNpcGo57(points, nextPhase) {
+  hallNpcState57.path = points; hallNpcState57.seg = 0;
+  hallNpcState57.phase = 'walk'; hallNpcState57.next = nextPhase; hallNpcState57.t = 0;
+  if (hallNpc57.currentClip !== 'walk') popPlay(hallNpc57, 'walk', 0.95);
+}
+function updateHallNpc57(dt) {
+  if (!hallNpc57) { if (popBuilt) buildHallNpc57(); return; }
+  var inHall = S.isInside === 'studio' && !S.inStudioCell;
+  hallNpc57.group.visible = inHall;
+  if (!inHall || !player) return;
+  var npc = hallNpc57, st = hallNpcState57, gp = npc.group.position;
+  st.t += dt;
+  /* Le joueur juste devant : elle s'arrête, jamais de traversée */
+  var pdx = player.position.x - gp.x, pdz = player.position.z - gp.z;
+  var pdist = Math.hypot(pdx, pdz);
+  if (st.phase === 'walk' && pdist < 1.05) { npc.mixer.update(dt * 0.15); return; }
+  if (st.phase === 'bar') {
+    if (st.t > 4 && npc.currentClip === 'idle' && popRand() < dt * 0.08) popPlay(npc, 'talk', 0.8);
+    if (st.t >= st.dur) {
+      st.t = 0;
+      var r57 = popRand();
+      if (r57 < 0.45) {
+        /* Petit aller-retour le long du comptoir, toujours derrière */
+        var tz57 = (popRand() < 0.5 ? -1 : 1) * (0.9 + popRand() * 0.7);
+        hallNpcGo57([[7.85, tz57]], 'bar');
+        st.dur = 10 + popRand() * 10;
+      } else {
+        /* Café : sortie sud du comptoir, allée ouest, machine à café */
+        hallNpcGo57([[7.85, 3.1], [6.3, 5.2], [5.7, 9.5], [5.65, 13.2], [5.6, 15.15]], 'coffee');
+      }
+    }
+  } else if (st.phase === 'coffee') {
+    if (npc.cup57) npc.cup57.visible = true;
+    if (npc.currentClip !== 'talk') popPlay(npc, 'talk', 0.7);
+    npc.heading = angleLerp(npc.heading, -Math.PI / 2, Math.min(1, dt * 4));
+    npc.group.rotation.y = npc.heading;
+    if (st.t >= 7) {
+      if (npc.cup57) npc.cup57.visible = false;
+      hallNpcGo57([[5.65, 13.2], [5.7, 9.5], [6.3, 5.2], [7.85, 3.1], [7.85, 0]], 'bar');
+      st.dur = 14 + popRand() * 12;
+    }
+  } else if (st.phase === 'walk') {
+    var target = st.path[st.seg];
+    var tx = SX(target[0]), tz = SZ(target[1]);
+    var dx = tx - gp.x, dz = tz - gp.z, dl = Math.hypot(dx, dz);
+    if (dl < 0.12) {
+      st.seg++;
+      if (st.seg >= st.path.length) {
+        st.phase = st.next; st.t = 0;
+        popPlay(npc, st.phase === 'coffee' ? 'talk' : 'idle', st.phase === 'coffee' ? 0.7 : 1);
+        if (st.phase === 'bar') { npc.heading = Math.PI / 2; }
+      }
+    } else {
+      var sp57 = 1.25;
+      gp.x += dx / dl * sp57 * dt;
+      gp.z += dz / dl * sp57 * dt;
+      npc.heading = angleLerp(npc.heading, Math.atan2(dx, dz), Math.min(1, dt * 6));
+      npc.group.rotation.y = npc.heading;
+    }
+    if (st.t > 45) { st.phase = 'bar'; st.t = 0; popPlay(npc, 'idle', 1); }   // filet anti-blocage
+  }
+  npc.mixer.update(dt);
+}
+
 function popPlaceWalker(npc, dt) {
   var pts = npc.route;
   var a = pts[npc.seg], b = pts[npc.seg + 1];
@@ -9909,6 +10358,7 @@ function playerZone() {
   if (!player) return 'out';
   if (S.isInside === 'maison') return 'maison';
   if (S.isInside === 'madridaz') return 'madridaz';   // ?v=36 : showroom quinconce
+  if (S.isInside === 'hopital') return 'hopital';     // ?v=57 : hall d'accueil quinconce
   if (S.isInside === 'studio') {
     /* ?v=27 : rez-de-chaussée seul — zone 'hall', ou zone 'studio'
        dans la cellule quinconce (déportée de 300 m en z). */
@@ -10380,7 +10830,7 @@ function updateCamera(dt) {
      la position locale du joueur (mêmes repères que les
      collisions). ?v=27 : hall RDC ou cellule quinconce. */
   if (!inCar && playerZone() !== 'out') {
-    var shPos = S.isInside === 'maison' ? SHELL_HOUSE_POS : (S.isInside === 'madridaz' ? SHELL_MADRIDAZ_POS : (S.inStudioCell ? STUDIO_CELL_POS : SHELL_STUDIO_POS));
+    var shPos = S.isInside === 'maison' ? SHELL_HOUSE_POS : (S.isInside === 'madridaz' ? SHELL_MADRIDAZ_POS : (S.isInside === 'hopital' ? SHELL_HOPITAL_POS : (S.inStudioCell ? STUDIO_CELL_POS : SHELL_STUDIO_POS)));
     var plx = player.position.x - shPos.x, plz = player.position.z - shPos.z;
     var room = null, floorY = 0, ceilH = 3.55;
     if (S.isInside === 'maison') {
@@ -10388,6 +10838,9 @@ function updateCamera(dt) {
       if (plx < 5) room = { x0: -13, z0: -8.5, x1: 5, z1: 8.5 };              // espace ouvert salon / salle à manger / cuisine
       else if (plz < -2) room = { x0: 5, z0: -8.5, x1: 13, z1: -2 };          // salle de bain
       else room = { x0: 5, z0: -2, x1: 13, z1: 8.5 };                          // chambre + coin studio
+    } else if (playerZone() === 'hopital') {   // ?v=57 : hall 24 x 14 m, paramètres 6,8/3,15 inchangés
+      floorY = HOPITAL_FLOOR; ceilH = 4.20;
+      room = { x0: -12.0, z0: -7.0, x1: 12.0, z1: 7.0 };
     } else if (playerZone() === 'madridaz') {   // showroom pivoté ?v=53 : 18 m en x monde, 30 m en z monde
       floorY = MADRIDAZ_FLOOR; ceilH = 4.40;
       room = { x0: -9.0, z0: -15.0, x1: 9.0, z1: 15.0 };   // ?v=55 : rectangle NON pivoté avant (x ±15 / z ±9) laissait la caméra sortir par la façade ouest à la porte — paramètres 6,8/3,15 inchangés
@@ -10841,7 +11294,6 @@ function defineInteractables() {
     action: function () {
       if (S.bathing) {
         S.bathing = false;
-        setBathOutfit(false);   // ?v=56 : tenue normale restaurée exactement
         if (bathWaterGroup) bathWaterGroup.visible = false;   // ?v=55 : on vide la cuve en sortant
         player.position.set(HX(7.05), HOUSE_FLOOR_RDC, HZ(-6.55));
         playerHeading = 0;   // face à la pièce (sud)
@@ -10858,7 +11310,6 @@ function defineInteractables() {
         player.rotation.y = playerHeading;
         snapInteriorCamera();
         S.bathing = true;
-        setBathOutfit(true);   // ?v=56 : en caleçon dans le bain
         if (bathWaterGroup) bathWaterGroup.visible = true;   // ?v=55 : eau + mousse pendant le bain
         playClip('sit', false);   // ?v=55 : pose assise figée (plus lie_down allongé)
         S.inputLocked = false;
@@ -12042,7 +12493,7 @@ function buildGuidePathCompute() {
            guideProjectToRoad(entry.anchor.x, entry.anchor.z, entry.anchor.h));
     } else aleg(startX, startZ, entry.anchor.x, entry.anchor.z);
   }
-  var maisonE = interiorById('maison'), studioE = interiorById('studio'), madridazE = interiorById('madridaz');   // ?v=36
+  var maisonE = interiorById('maison'), studioE = interiorById('studio'), madridazE = interiorById('madridaz'), hopitalE = interiorById('hopital');   // ?v=36 + ?v=57
   /* ?v=50 : le trait part des PIEDS du personnage, jamais de la
      caméra. ?v=51 (retour PC de Naya) : en voiture il part de
      l'AVANT, du capot (2,85 m devant le centre, sens de marche),
@@ -12074,6 +12525,7 @@ function buildGuidePathCompute() {
     ileg(0, tx, tz);   // VERSION CONSOLIDÉE : maison de plain-pied — plus de segment « escalier » entre deux grilles, tout est routé sur la grille 0
   }
   function madridazLeg(tx, tz) { ileg(4, tx, tz); }   // ?v=36 : grille du showroom
+  function hopitalLeg(tx, tz) { ileg(5, tx, tz); }    // ?v=57 : grille du hall hôpital
   function studioLeg(tx, tz, targetGi) {
     var giS = S.inStudioCell ? 3 : 2;
     if (targetGi < 0) targetGi = giS;
@@ -12105,11 +12557,26 @@ function buildGuidePathCompute() {
       if (S.isInside === 'madridaz') { /* ?v=53 suite : déjà arrivé, aucun trait à l'intérieur */ }
       else if (S.isInside === 'maison') maisonLeg(HX(0), HZ(-6.9));
       else if (S.isInside === 'studio') studioLeg(SX(13.0), SZ(0), 2);
+      else if (S.isInside === 'hopital') hopitalLeg(SHELL_HOPITAL_POS.x, 6.4);   // ?v=57
       else doorLeg(madridazE);                                           // en ville : rues -> parvis MadRidaz
+    } else if (S.navTarget === 'hopital') {   // ?v=57
+      if (S.isInside === 'hopital') { /* déjà arrivé, aucun trait à l'intérieur */ }
+      else if (S.isInside === 'maison') maisonLeg(HX(0), HZ(-6.9));
+      else if (S.isInside === 'studio') studioLeg(SX(13.0), SZ(0), 2);
+      else if (S.isInside === 'madridaz') madridazLeg(mX(0, 8.6), mZ(0, 8.6));
+      else doorLeg(hopitalE);                 // en ville : route sud -> parking -> entrée hôpital
+    } else if (S.navTarget === 'aire-jeux') {   // ?v=57 : lieu extérieur, ancre devant l'ouverture nord
+      if (S.isInside === 'maison') maisonLeg(HX(0), HZ(-6.9));
+      else if (S.isInside === 'studio') studioLeg(SX(13.0), SZ(0), 2);
+      else if (S.isInside === 'madridaz') madridazLeg(mX(0, 8.6), mZ(0, 8.6));
+      else if (S.isInside === 'hopital') hopitalLeg(SHELL_HOPITAL_POS.x, 6.4);
+      else if (S.mode === 'car' && sedan) aleg(startX, startZ, AIRE_JEUX_ANCHOR.x, AIRE_JEUX_ANCHOR.z, guideProjectToRoad(AIRE_JEUX_ANCHOR.x, AIRE_JEUX_ANCHOR.z, AIRE_JEUX_ANCHOR.h));
+      else aleg(startX, startZ, AIRE_JEUX_ANCHOR.x, AIRE_JEUX_ANCHOR.z);
     } else {
       if (S.isInside === 'studio') { /* ?v=53 suite : déjà arrivé devant/dans la tour, le trait ne suit pas à l'intérieur */ }
       else if (S.isInside === 'maison') maisonLeg(HX(0), HZ(-6.9));       // sortir de la maison d'abord
       else if (S.isInside === 'madridaz') madridazLeg(mX(0, 8.6), mZ(0, 8.6));   // ?v=36 : sortir du showroom d'abord
+      else if (S.isInside === 'hopital') hopitalLeg(SHELL_HOPITAL_POS.x, 6.4);   // ?v=57 : sortir du hall d'abord
       else doorLeg(studioE);                                             // en ville : rues -> entrée de la tour
     }
     guidePath = pts; guideRoute = pts.slice();
@@ -12357,14 +12824,16 @@ function updateGuide(dt) {
        Arrivée mesurée à l'EntryAnchor de chaque lieu (rayon voiture
        plus large : on s'arrête devant, on descend). */
     var nAnchor = S.navTarget === 'maison' ? HOUSE_ANCHOR
-      : S.navTarget === 'madridaz' ? MADRIDAZ_ANCHOR : { x: 54.25, z: 60 };
+      : S.navTarget === 'madridaz' ? MADRIDAZ_ANCHOR
+      : S.navTarget === 'hopital' ? HOPITAL_ANCHOR
+      : S.navTarget === 'aire-jeux' ? AIRE_JEUX_ANCHOR : { x: 54.25, z: 60 };
     var nRadius = S.mode === 'car' ? 6.0 : 2.2;
     nDone = S.isInside === S.navTarget ||
       (!S.isInside && Math.hypot(nP.x - nAnchor.x, nP.z - nAnchor.z) < nRadius);
     if (nDone) {
       var nWas = S.navTarget;
       stopNavGuide();
-      toast(nWas === 'maison' ? 'Te voilà à la maison.' : (nWas === 'madridaz' ? 'Te voilà au Local MadRidaz.' : 'Te voilà au studio.'), 3200);
+      toast(nWas === 'maison' ? 'Te voilà à la maison.' : (nWas === 'madridaz' ? 'Te voilà au Local MadRidaz.' : (nWas === 'hopital' ? 'Te voilà à l\'hôpital.' : (nWas === 'aire-jeux' ? 'Te voilà à l\'aire de jeux.' : 'Te voilà au studio.'))), 3200);
       if (S.guideOn && S.guideStep <= 3) buildGuidePath();   // le guide du débutant reprend la main s'il était actif
       return;
     }
@@ -12480,9 +12949,10 @@ var MAP_PLACES = [
   { id: 'maison',   label: 'Maison',            x: HOUSE_ANCHOR.x, z: HOUSE_ANCHOR.z, color: '#f4c542' },
   { id: 'studio',   label: 'Studio Shade Radio', x: 54.25,      z: 60,                color: '#22d3ee' },
   { id: 'madridaz', label: 'Local MadRidaz',     x: MADRIDAZ_ANCHOR.x, z: MADRIDAZ_ANCHOR.z, color: '#ff5a5a' },   // ?v=52 : nord-est industriel
+  { id: 'hopital',  label: 'Hôpital',              x: HOPITAL_ANCHOR.x, z: HOPITAL_ANCHOR.z, color: '#ff3b30' },   // ?v=57 : vrai lieu guidable
+  { id: 'aire-jeux', label: 'Aire de jeux',        x: AIRE_JEUX_ANCHOR.x, z: AIRE_JEUX_ANCHOR.z, color: '#7ee787' }, // ?v=57
   { id: 'cafe',     label: 'Café — à venir',       x: 20,   z: -85,  color: '#9aa7c7', future: true },
-  { id: 'restaurant', label: 'Restaurant — à venir', x: -20, z: -123, color: '#9aa7c7', future: true },
-  { id: 'hopital',  label: 'Hôpital — à venir',    x: 150,  z: 20,   color: '#9aa7c7', future: true }
+  { id: 'restaurant', label: 'Restaurant — à venir', x: -20, z: -123, color: '#9aa7c7', future: true }
 ];
 var MAP_BOUNDS = { x0: -240, x1: 240, z0: -300, z1: 300 };
 function mapProject(x, z, w, h) {
@@ -12495,6 +12965,7 @@ function playerMapPos() {
   if (S.isInside === 'maison') return { x: HOUSE_ANCHOR.x, z: HOUSE_ANCHOR.z };
   if (S.isInside === 'studio' || S.inStudioCell) return { x: 54.25, z: 60 };
   if (S.isInside === 'madridaz') return { x: MADRIDAZ_ANCHOR.x, z: MADRIDAZ_ANCHOR.z };
+  if (S.isInside === 'hopital') return { x: HOPITAL_ANCHOR.x, z: HOPITAL_ANCHOR.z };   // ?v=57
   if (player) return { x: player.position.x, z: player.position.z };
   return { x: PLAYER_START.x, z: PLAYER_START.z };
 }
@@ -12594,7 +13065,7 @@ function startNavGuide(target) {
   buildGuidePath();
   cyanPerf.lastClickMs = Math.round((performance.now() - clickT0) * 10) / 10;
   console.log('[trait cyan] clic « ' + target + ' » -> ligne prête en ' + cyanPerf.lastClickMs + ' ms');
-  toast(target === 'maison' ? 'Suis la ligne cyan jusqu\'à la maison.' : (target === 'madridaz' ? 'Suis la ligne cyan jusqu\'au Local MadRidaz.' : 'Suis la ligne cyan jusqu\'au studio.'), 3200);
+  toast(target === 'maison' ? 'Suis la ligne cyan jusqu\'à la maison.' : (target === 'madridaz' ? 'Suis la ligne cyan jusqu\'au Local MadRidaz.' : (target === 'hopital' ? 'Suis la ligne cyan jusqu\'à l\'hôpital.' : (target === 'aire-jeux' ? 'Suis la ligne cyan jusqu\'à l\'aire de jeux.' : 'Suis la ligne cyan jusqu\'au studio.'))), 3200);
 }
 /* PASSE ?v=22 — PRÉCALCUL DES DEUX DESTINATIONS À L'ENTRÉE DE ZONE :
    dès que le joueur entre dans une zone (ville au démarrage, maison,
@@ -13011,6 +13482,7 @@ function animate() {
     safeStep('gauges', function () { updateGauges(dt); });
     safeStep('vegetation', function () { updateVegetationLOD(dt); });   // ?v=36 : LOD0 < 60 m, throttlé
     safeStep('population', function () { updatePopulation(dt); });   // ?v=44 : PNJ ville
+    safeStep('hall-npc', function () { updateHallNpc57(dt); });      // ?v=57 : accueil tour vivant
     safeStep('traffic', function () { updateTraffic(dt); });         // ?v=47 : trafic boulevard + avenue
     safeStep('fountains', function () { updateFountains(dt); });     // ?v=54 : eau animée + culling distance
     if (bathWaterGroup && bathWaterGroup.visible) {   // ?v=55 : léger clapotis de l'eau du bain
@@ -13089,11 +13561,11 @@ function initScene() {
      1,0. Palette validée inchangée (murs bleus, lattes, parquet
      clair) — seule la qualité de rendu change. Caméra maison
      intouchée. */
-  shellLight(HX(-8.2), HOUSE_FLOOR_RDC + 3.15, HZ(0.5), 1.0, 21, 2);       // salon maison
-  shellLight(HX(0.75), HOUSE_FLOOR_RDC + 3.15, HZ(-5.25), 0.65, 13, 2);     // bureau maison
-  shellLight(HX(0.75), HOUSE_FLOOR_RDC + 3.15, HZ(3.25), 0.75, 14, 2);     // cuisine maison
-  shellLight(HX(9), HOUSE_FLOOR_RDC + 3.15, HZ(3.25), 0.85, 15, 2);         // chambre maison
-  shellLight(HX(9), HOUSE_FLOOR_RDC + 3.15, HZ(-5.25), 0.55, 11, 2);       // salle de bain maison
+  shellLight(HX(-8.2), HOUSE_FLOOR_RDC + 3.15, HZ(0.5), 1.45, 23, 2, 0xffd9a8);   // ?v=57 salon chaud doux (référence FE70E169)
+  shellLight(HX(0.75), HOUSE_FLOOR_RDC + 3.15, HZ(-5.25), 0.9, 15, 2, 0xffd9a8);
+  shellLight(HX(0.75), HOUSE_FLOOR_RDC + 3.15, HZ(3.25), 1.05, 16, 2, 0xffd9a8);
+  shellLight(HX(9), HOUSE_FLOOR_RDC + 3.15, HZ(3.25), 1.1, 16, 2, 0xffd9a8);
+  shellLight(HX(9), HOUSE_FLOOR_RDC + 3.15, HZ(-5.25), 0.75, 12, 2, 0xffe6c4);
   /* ?v=27 : lumières du rez-de-chaussée seul — bar d'accueil, salon
      gauche, nord du hall, et cellule studio quinconce. */
   shellLight(SX(8.6), STUDIO_FLOOR_RDC + 3.1, SZ(0), 0.62, 20);       // bar d'accueil
@@ -13492,6 +13964,7 @@ function initUI() {
   initScene();
   buildMadRidazShowroom();     // ?v=36 : cellule quinconce décorée (procédurale, toujours là)
   buildMadRidazExterior();     // ?v=36 : dalle/parvis + ENTRÉE (façade GLB par-dessus)
+  buildHopital57();            // ?v=57 : hôpital (parking/enseigne/hall) + aire de jeux
   buildCollidersAndSurfaces();
   defineInteractables();
   makeLoader();
