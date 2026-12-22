@@ -255,7 +255,7 @@
            fond bleu nuit. L'écran titre n'apparaît qu'après la fin de la
            vidéo ou son passage manuel (bouton, clic, Échap/Entrée). -->
       <div id="screen-intro">
-        <video id="intro-video" src="intro.mp4?v=36" autoplay muted playsinline preload="auto"></video>
+        <video id="intro-video" src="intro.mp4?v=37" autoplay muted playsinline preload="auto"></video>
         <button class="intro-btn" id="btn-intro-sound">🔊 Son</button>
         <button class="intro-btn" id="btn-intro-skip">Passer l'intro ▸</button>
       </div>
@@ -736,7 +736,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '36';
+var ASSET_VERSION = '37';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -4917,7 +4917,19 @@ function ensureTourMats() {
     map: wallDiff, normalMap: wallNor, aoMap: wallArm, roughnessMap: wallArm,
     color: 0x43464e, roughness: 1.0, metalness: 0.0, envMap: env, envMapIntensity: 0.35
   });
-  tourMats = { parquet: parquet, wallCream: wallCream, wallAnth: wallAnth };
+  /* PASSE ?v=37 — papier peint briques sombres aux reflets dorés de
+     Naya, murs intérieurs du HALL uniquement (accueil RDC). Tuile
+     recadrée 2 briques x 5 rangées ; repeat (2,8 ; 4) avec tuile
+     planaire 1,4 m = tuile physique 0,50 x 0,35 m, brique 25 x 7 cm.
+     Cellule studio (rouge/anthracite) et MadRidaz inchangés. */
+  var brickDiff = houseTex('tour-hall-briques-naya-diff.jpg', true, 2.8, 4, solidFallback('#3a3a42'));
+  var brickNor = houseTex('tour-hall-briques-naya-nor.jpg', false, 2.8, 4, flatNorImg);
+  var brickArm = houseTex('tour-hall-briques-naya-arm.jpg', false, 2.8, 4, midArmImg);
+  var hallBrick = new THREE.MeshStandardMaterial({
+    map: brickDiff, normalMap: brickNor, aoMap: brickArm, roughnessMap: brickArm,
+    roughness: 1.0, metalness: 0.0, envMap: env, envMapIntensity: 0.45
+  });
+  tourMats = { parquet: parquet, wallCream: wallCream, wallAnth: wallAnth, hallBrick: hallBrick };
   return tourMats;
 }
 /* UV planaires à l'échelle réelle (tuile en mètres) depuis les
@@ -4980,9 +4992,9 @@ function applyStudioMaterials(sc) {
   var plafondHall = findNode(sc, 'Sol_Palier');
   if (plafondHall && plafondHall.isMesh) { planarUV(plafondHall, 3.0, 'box'); plafondHall.material = tm.wallCream; }
   var murEst = findNode(sc, 'Mur_Est');
-  if (murEst && murEst.isMesh) { planarUV(murEst, 3.0, 'box'); murEst.material = tm.wallCream; }
+  if (murEst && murEst.isMesh) { planarUV(murEst, 1.4, 'box'); murEst.material = tm.hallBrick; }   // ?v=37 papier peint briques de Naya
   var cloison = findNode(sc, 'Cloison_Hall');
-  if (cloison && cloison.isMesh) { planarUV(cloison, 3.0, 'box'); cloison.material = tm.wallAnth; }
+  if (cloison && cloison.isMesh) { planarUV(cloison, 1.4, 'box'); cloison.material = tm.hallBrick; }   // ?v=37 papier peint briques de Naya
 }
 
 function buildStudioDeco() {
@@ -5096,15 +5108,15 @@ function buildTowerGroundFloor() {
     geo.setAttribute('uv2', geo.attributes.uv);
     return geo;
   }
-  function bx(mat, w, h, d, x, y, z, fadeKind) {
-    var m = new THREE.Mesh(uvScale(new THREE.BoxGeometry(w, h, d), w, h, d, 3.0), mat);
+  function bx(mat, w, h, d, x, y, z, fadeKind, tile) {
+    var m = new THREE.Mesh(uvScale(new THREE.BoxGeometry(w, h, d), w, h, d, tile || 3.0), mat);
     m.position.set(x, y, z);
     m.castShadow = false; m.receiveShadow = true;
     G.add(m);
     if (fadeKind) registerFadeWall(m, x - w / 2, z - d / 2, x + w / 2, z + d / 2, 'studio', y - h / 2, y + h / 2, fadeKind);
     return m;
   }
-  function hallBox(mat, w, h, d, lx, yRel, lz, fadeKind) { return bx(mat, w, h, d, SX(lx), FR + yRel, SZ(lz), fadeKind); }
+  function hallBox(mat, w, h, d, lx, yRel, lz, fadeKind, tile) { return bx(mat, w, h, d, SX(lx), FR + yRel, SZ(lz), fadeKind, tile); }
   function cellBox(mat, w, h, d, lx, yRel, lz, fadeKind) { return bx(mat, w, h, d, cellX(lx), FR + yRel, cellZ(lz), fadeKind); }
   function plant(x, z) {
     var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.20, 0.42, 12), pot);
@@ -5123,8 +5135,8 @@ function buildTowerGroundFloor() {
   }
 
   /* Murs nord/sud du hall (largeur du hall seulement) + plinthes */
-  hallBox(tm.wallCream, 10.2, 3.90, 0.30, 8.75, 1.95, -18.0, 'wall');
-  hallBox(tm.wallCream, 10.2, 3.90, 0.30, 8.75, 1.95, 18.0, 'wall');
+  hallBox(tm.hallBrick, 10.2, 3.90, 0.30, 8.75, 1.95, -18.0, 'wall', 1.4);   // ?v=37 briques de Naya
+  hallBox(tm.hallBrick, 10.2, 3.90, 0.30, 8.75, 1.95, 18.0, 'wall', 1.4);
   hallBox(anth, 10.2, 0.14, 0.06, 8.75, 0.07, -17.82);
   hallBox(anth, 10.2, 0.14, 0.06, 8.75, 0.07, 17.82);
   hallBox(anth, 0.06, 0.14, 35.7, 3.68, 0.07, 0);
@@ -5132,8 +5144,8 @@ function buildTowerGroundFloor() {
   hallBox(anth, 0.06, 0.14, 33.4, 13.82, 0.07, 8.45);
   /* Anciennes ouvertures de la Cloison_Hall scellées proprement
      (régie z -14,6 et réserve sud z 16,72 : aucune fausse entrée) */
-  hallBox(tm.wallAnth, 0.10, 2.68, 1.24, 3.70, 1.36, -14.60, 'wall');
-  hallBox(tm.wallAnth, 0.10, 2.68, 1.24, 3.70, 1.36, 16.72, 'wall');
+  hallBox(tm.hallBrick, 0.10, 2.68, 1.24, 3.70, 1.36, -14.60, 'wall', 1.4);   // ?v=37 briques de Naya
+  hallBox(tm.hallBrick, 0.10, 2.68, 1.24, 3.70, 1.36, 16.72, 'wall', 1.4);
   /* Porte STUDIO fermée (fondu quinconce au contact) : panneau rouge,
      cadre doré, poignée — rien devant, des deux côtés. */
   hallBox(gold, 0.10, 2.72, 1.34, 3.70, 1.38, STUDIO_DOOR.z, 'wall');
@@ -8317,7 +8329,7 @@ function updateGauges(dt) {
    aucune licence). Le ciel ne s'affiche qu'en extérieur ; le son
    démarre à la première interaction (contrainte navigateur).
    ===================================================================== */
-var skyGroup = null, skyClouds = [], skySun = null, skyPlanes = [], skyPlaneTimer = 6, skyPlaneModels = [];   // ?v=34 : premier avion dès ~6 s ; ?v=35 : gabarits avions 3D réels
+var skyGroup = null, skyClouds = [], skySun = null, skyPlanes = [], skyPlaneTimer = 6, skyPlaneModels = [], skyDome = null;   // ?v=37 : dôme photo de ciel de Naya   // ?v=34 : premier avion dès ~6 s ; ?v=35 : gabarits avions 3D réels
 function puffTexture(inner, outer) {
   var cv = document.createElement('canvas'); cv.width = cv.height = 256;
   var ctx = cv.getContext('2d');
@@ -8334,6 +8346,32 @@ function buildSky() {
   if (!scene || skyGroup) return;
   skyGroup = new THREE.Group();
   scene.add(skyGroup);
+  /* ?v=37 (test demandé par Naya) : sa photo de ciel en fond de
+     ciel — dôme sphérique tout autour de la ville, dégradé bleu
+     profond au zénith -> clair à l'horizon, raccord horizontal
+     rendu invisible à la préparation. Les 240 nuages dérivants,
+     les avions et le soleil restent DEVANT (renderOrder 10/20/30,
+     dôme -10, rayon 1200 m derrière nuages ±750 m, avions
+     ±800 m, soleil 850 m). Centré sur la caméra à chaque frame
+     (updateSky), masqué en intérieur avec tout le ciel
+     (skyGroup.visible). Étirement latéral assumé du test : la
+     photo carrée est enroulée sur 360°, ses fins cirrus
+     s'allongent horizontalement — à juger par Naya sur son PC. */
+  var skyFallback = function () {
+    var cv = document.createElement('canvas'); cv.width = 4; cv.height = 256;
+    var ctx = cv.getContext('2d');
+    var g = ctx.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, '#0a4fd6'); g.addColorStop(0.55, '#3d9be9'); g.addColorStop(1, '#dceef8');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 4, 256);
+    return cv;
+  };
+  skyDome = new THREE.Mesh(
+    new THREE.SphereGeometry(1200, 40, 24),
+    new THREE.MeshBasicMaterial({ map: houseTex('ciel-naya.jpg', true, 1, 1, skyFallback), side: THREE.BackSide, depthWrite: false, fog: false })
+  );
+  skyDome.renderOrder = -10;
+  skyDome.frustumCulled = false;
+  skyGroup.add(skyDome);
   var cloudTex = puffTexture('rgba(255,255,255,0.85)', 'rgba(255,255,255,0)');
   /* ?v=35 (demande de Naya : « ENCORE PLUS DE NUAGES, de tailles
      différentes, parfois blanc parfois gris, soleil visible ») :
@@ -8456,6 +8494,7 @@ function updateSky(dt) {
     if (c.position.z - pz > 750) c.position.z -= 1500;
     if (c.position.z - pz < -750) c.position.z += 1500;
   }
+  if (skyDome && camera) skyDome.position.copy(camera.position);   // ?v=37 : dôme centré caméra
   if (skySun && camera) {
     var sd = new THREE.Vector3(45, 70, 28).normalize();   // même direction que la lumière directionnelle
     skySun.position.copy(camera.position).addScaledVector(sd, 850);
