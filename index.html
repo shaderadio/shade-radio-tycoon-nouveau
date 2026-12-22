@@ -753,7 +753,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '43';
+var ASSET_VERSION = '44';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -776,7 +776,8 @@ var FILES = [
   { key: 'car2',      label: 'Voiture 2',          path: 'vehicules/car2.glb',        size: 378056 },
   { key: 'sportcar2', label: 'Sportive',           path: 'vehicules/sportcar2.glb',   size: 270948 },
   { key: 'jeep2',     label: 'Jeep',               path: 'vehicules/jeep2.glb',       size: 323056 },
-  { key: 'microbus4', label: 'Microbus',           path: 'vehicules/microbus4.glb',   size: 281152 }
+  { key: 'microbus4', label: 'Microbus',           path: 'vehicules/microbus4.glb',   size: 281152 },
+  { key: 'population', label: 'Population de la ville', path: 'population-v44b.glb', size: 2795596 } // ?v=44b : PNJ réalistes Grab3D CC0 + bancs
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
 var loaded = {};   // key -> { status, gltf, loadedBytes }
@@ -2493,6 +2494,26 @@ function applyAsset(key, gltf) {
         mZ(-8.5) - SHELL_STUDIO_POS.z);
       md.rotation.y = 0;                              // face sud (vers l'intérieur du showroom)
     }
+    /* ?v=44b — textures de Naya sur les panneaux acoustiques du
+       studio : velours rouge sur les panneaux rouges (matériau
+       accent), noir sur les panneaux anthracite (matériau fabric),
+       uniquement sur les nœuds acoustic-wall-panel du GLB. */
+    var panRougeSolid = function () { var cv = document.createElement('canvas'); cv.width = cv.height = 64; var c = cv.getContext('2d'); c.fillStyle = '#7d1220'; c.fillRect(0, 0, 64, 64); return cv; };
+    var panNoirSolid = function () { var cv = document.createElement('canvas'); cv.width = cv.height = 64; var c = cv.getContext('2d'); c.fillStyle = '#1c1c1e'; c.fillRect(0, 0, 64, 64); return cv; };
+    sc.traverse(function (o) {
+      if (!o.isMesh || !o.material || o.name.indexOf('acoustic-wall-panel') < 0) return;
+      (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
+        var base = mt.name.indexOf('accent') === 0 ? 'studio-panneau-rouge-naya'
+                 : mt.name.indexOf('fabric') === 0 ? 'studio-panneau-noir-naya' : null;
+        if (!base) return;
+        mt.map = houseTex(base + '-diff.jpg', true, 1, 1, base.indexOf('rouge') >= 0 ? panRougeSolid : panNoirSolid);
+        mt.normalMap = houseTex(base + '-nor.jpg', false, 1, 1, flatNorImg);
+        mt.roughnessMap = houseTex(base + '-arm.jpg', false, 1, 1, midArmImg);
+        mt.color.setHex(0xffffff);
+        mt.roughness = 1.0; mt.metalness = 0.0;
+        mt.needsUpdate = true;
+      });
+    });
     scene.add(sc);
     registerShellFurniture(sc, function (o, names) {
       return names.indexOf('MadRidaz_DistributeurBoissons') >= 0 ? 'madridaz' : 'studio';
@@ -2573,6 +2594,8 @@ function applyAsset(key, gltf) {
       }
     });
     registerShellFurniture(sc, function () { return 'madridaz'; }, null);
+  } else if (key === 'population') {
+    buildPopulation(gltf);   // ?v=44 : 90 PNJ (piétons, téléphone, assis, discussion)
   } else if (key === 'vegetation') {
     /* ?v=36 — instancing des 7 essences (LOD0/LOD1 par distance) puis
        masquage de la végétation du pack ville. Si la ville n'est pas
@@ -4986,7 +5009,19 @@ function ensureTourMats() {
     map: brickDiff, normalMap: brickNor, aoMap: brickArm, roughnessMap: brickArm,
     roughness: 1.0, metalness: 0.0, envMap: env, envMapIntensity: 0.45
   });
-  tourMats = { parquet: parquet, wallCream: wallCream, wallAnth: wallAnth, hallBrick: hallBrick };
+  /* ?v=44b — murs de la cellule studio : texture de Naya, lattes de
+     bois clair verticales au centre sur fond béton sombre. Motif
+     appliqué en tuile de 3,20 m (= hauteur du mur) : un panneau
+     lattes centré par motif, côtés béton sombres entre motifs,
+     panneaux acoustiques rouge/noir par-dessus inchangés. */
+  var studioWood = new THREE.MeshStandardMaterial({
+    map: houseTex('studio-murs-lattes-naya-diff.jpg', true, 1, 1, solidFallback('#4a4238')),
+    normalMap: houseTex('studio-murs-lattes-naya-nor.jpg', false, 1, 1, flatNorImg),
+    aoMap: houseTex('studio-murs-lattes-naya-arm.jpg', false, 1, 1, midArmImg),
+    roughnessMap: houseTex('studio-murs-lattes-naya-arm.jpg', false, 1, 1, midArmImg),
+    roughness: 1.0, metalness: 0.0, envMap: env, envMapIntensity: 0.4
+  });
+  tourMats = { parquet: parquet, wallCream: wallCream, wallAnth: wallAnth, hallBrick: hallBrick, studioWood: studioWood };
   return tourMats;
 }
 /* UV planaires à l'échelle réelle (tuile en mètres) depuis les
@@ -5174,7 +5209,7 @@ function buildTowerGroundFloor() {
     return m;
   }
   function hallBox(mat, w, h, d, lx, yRel, lz, fadeKind, tile) { return bx(mat, w, h, d, SX(lx), FR + yRel, SZ(lz), fadeKind, tile); }
-  function cellBox(mat, w, h, d, lx, yRel, lz, fadeKind) { return bx(mat, w, h, d, cellX(lx), FR + yRel, cellZ(lz), fadeKind); }
+  function cellBox(mat, w, h, d, lx, yRel, lz, fadeKind, tile) { return bx(mat, w, h, d, cellX(lx), FR + yRel, cellZ(lz), fadeKind, tile); }
   function plant(x, z) {
     var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.20, 0.42, 12), pot);
     trunk.position.set(x, FR + 0.21, z); trunk.receiveShadow = true; G.add(trunk);
@@ -5250,10 +5285,10 @@ function buildTowerGroundFloor() {
   cellFloor.position.set(cellX(0), FR - 0.06, cellZ(0));
   cellFloor.receiveShadow = true;
   G.add(cellFloor);
-  cellBox(tm.wallAnth, 0.30, 3.20, 5.30, -5.0, 1.60, 0, 'wall');       // mur du fond (canapé + disque d'or)
-  cellBox(tm.wallAnth, 0.30, 3.20, 5.30, 5.0, 1.60, 0, 'wall');        // mur est (bureau + porte)
-  cellBox(tm.wallAnth, 10.30, 3.20, 0.30, 0, 1.60, -2.5, 'wall');      // mur nord
-  cellBox(tm.wallAnth, 10.30, 3.20, 0.30, 0, 1.60, 2.5, 'wall');       // mur sud
+  cellBox(tm.studioWood, 0.30, 3.20, 5.30, -5.0, 1.60, 0, 'wall', 3.2); // mur du fond, lattes de Naya (?v=44b)
+  cellBox(tm.studioWood, 0.30, 3.20, 5.30, 5.0, 1.60, 0, 'wall', 3.2);  // mur est, lattes de Naya (?v=44b)
+  cellBox(tm.studioWood, 10.30, 3.20, 0.30, 0, 1.60, -2.5, 'wall', 3.2); // mur nord, lattes de Naya (?v=44b)
+  cellBox(tm.studioWood, 10.30, 3.20, 0.30, 0, 1.60, 2.5, 'wall', 3.2);  // mur sud, lattes de Naya (?v=44b)
   var ceil = cellBox(tm.wallCream, 10.30, 0.16, 5.30, 0, 3.28, 0, 'ceil-mid'); // plafond présent (fondu caméra)
   cellBox(anth, 0.06, 0.14, 5.0, -4.82, 0.07, 0);
   cellBox(anth, 10.0, 0.14, 0.06, 0, 0.07, -2.32);
@@ -5372,7 +5407,7 @@ function placeVehicle(key, sc) {
 /* Remplaçants si un GLB échoue : le jeu continue (jamais d'écran noir). */
 function applyFallback(key) {
   if (!scene) return;
-  if (key === 'streamer' || key === 'avions') return;
+  if (key === 'streamer' || key === 'avions' || key === 'population') return;
   /* ?v=36 : échec silencieux — maison/tour/showroom restent jouables
      (coques procédurales), la végétation du pack reste en place tant
      que le remplacement n'est pas chargé (jamais d'arbres retirés
@@ -6061,6 +6096,304 @@ window.addEventListener('keydown', function (e) {
   if ((e.code === 'KeyE' || e.code === 'Space') && S.started) triggerCurrentAction();
 });
 window.addEventListener('keyup', function (e) { keys[e.code] = false; });
+/* =====================================================================
+   PASSE ?v=44b — POPULATION DE LA VILLE, personnages réalistes.
+   Demande de Naya : « énormément de personnages dans la map, des qui
+   marchent, des qui téléphonent, des qui sont assis ». La première
+   version (Kenney Mini Characters cartoon) a été rejetée par Naya
+   (« ils sont pas beaux enlèves !!! ») et entièrement retirée.
+   Aucun pack de personnages envoyé par Naya n'a été retrouvé (Drive
+   et workspace vérifiés : seulement ses personnages et Versil ; le
+   modèle « crowd » Relebook ggach882830 choisi le 2026-12-20 n'a
+   jamais été téléchargé). Modèles retenus : 6 personnages réalistes
+   riggés Grab3D (business woman, woman in knit sweater, hiker,
+   hoodie teen, mechanic, elderly man), CC0 1.0, prix 0 $ vérifié
+   sur chaque page, décimés pour le web dans population-v44b.glb,
+   hauteurs réelles 1,65-1,80 m (plus petits que Naya, 2,10 m).
+   Comportements : piétons sur les trottoirs, téléphone, assis sur
+   bancs, groupes de discussion. Performances : animation seulement
+   à < 65 m, ombres < 45 m, masqués > 170 m et en intérieur.
+   Aucun collider PNJ, jamais devant une porte, trajets validés.
+   ===================================================================== */
+var POP_VARIANTS = [
+  ['businesswoman', 1.70], ['womaninsweater', 1.65], ['hiker', 1.80],
+  ['hoodieteen', 1.70], ['mechanic', 1.80], ['elderlyman', 1.75]
+];
+var popGroup = null, popNPCs = [], popClips = {}, popTemplates = {};
+var popBenchTemplate = null, popPhoneLocal = null, popBuilt = false;
+var popRngState = 20261222;
+function popRand() {
+  popRngState |= 0; popRngState = popRngState + 0x6D2B79F5 | 0;
+  var t = Math.imul(popRngState ^ popRngState >>> 15, 1 | popRngState);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+}
+function popPick(arr) { return arr[Math.floor(popRand() * arr.length) % arr.length]; }
+
+/* Clone d'un personnage skinné : three r147 sans SkeletonUtils, on
+   relie les SkinnedMesh clonés aux os clonés (mêmes noms, même ordre). */
+function popClone(template) {
+  var clone = template.clone(true);
+  var origBones = {}, cloneBones = {};
+  template.traverse(function (o) { if (o.isBone) origBones[o.name] = o; });
+  clone.traverse(function (o) { if (o.isBone) cloneBones[o.name] = o; });
+  var origMeshes = [], cloneMeshes = [];
+  template.traverse(function (o) { if (o.isSkinnedMesh) origMeshes.push(o); });
+  clone.traverse(function (o) { if (o.isSkinnedMesh) cloneMeshes.push(o); });
+  for (var i = 0; i < cloneMeshes.length; i++) {
+    var om = origMeshes[i], cm = cloneMeshes[i];
+    var bones = om.skeleton.bones.map(function (b) { return cloneBones[b.name]; });
+    cm.bind(new THREE.Skeleton(bones, om.skeleton.boneInverses), om.bindMatrix);
+    cm.frustumCulled = false;
+  }
+  return clone;
+}
+function popMakeNPC(behavior) {
+  var v = popPick([POP_VARIANTS[0], POP_VARIANTS[0], POP_VARIANTS[1],
+                   POP_VARIANTS[2], POP_VARIANTS[2], POP_VARIANTS[3],
+                   POP_VARIANTS[3], POP_VARIANTS[4], POP_VARIANTS[4],
+                   POP_VARIANTS[5]]);
+  var tpl = popTemplates[v[0]];
+  if (!tpl) return null;
+  var inner = popClone(tpl);
+  var scale = 0.96 + popRand() * 0.08;   // variation de taille +-4 %
+  inner.scale.setScalar(scale);
+  inner.traverse(function (o) {
+    if (o.isMesh) {
+      o.castShadow = true; o.receiveShadow = false;
+    }
+  });
+  var group = new THREE.Group();
+  group.add(inner);
+  var mixer = new THREE.AnimationMixer(inner);
+  var actions = {};
+  Object.keys(popClips).forEach(function (name) {
+    var suffix = '_' + v[0];
+    if (name.slice(-suffix.length) === suffix) {
+      actions[name.slice(0, -suffix.length)] = mixer.clipAction(popClips[name]);
+    }
+  });
+  var npc = { group: group, inner: inner, mixer: mixer, actions: actions,
+              behavior: behavior, heading: 0, speed: 0, route: null,
+              seg: 0, segT: 0, dir: 1, phase: popRand() * 10,
+              talkTimer: 2 + popRand() * 4, talkClip: null, scale: scale, slug: v[0] };
+  popGroup.add(group);
+  popNPCs.push(npc);
+  return npc;
+}
+function popPlay(npc, clip, timeScale) {
+  var a = npc.actions[clip];
+  if (!a) return;
+  Object.keys(npc.actions).forEach(function (k) {
+    if (k !== clip) npc.actions[k].stop();
+  });
+  a.reset(); a.setLoop(THREE.LoopRepeat, Infinity);
+  a.timeScale = timeScale || 1;
+  a.time = popRand() * (a.getClip().duration || 1);
+  a.play();
+  npc.currentClip = clip;
+}
+/* Téléphone en main droite (os RightHand), écran allumé vers le visage. */
+function popAddPhone(npc) {
+  var hand = findNode(npc.inner, 'RightHand');
+  if (!hand) return;
+  var phone = new THREE.Group();
+  var body = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.15, 0.012),
+    new THREE.MeshStandardMaterial({ color: 0x14161c, roughness: 0.4, metalness: 0.3 }));
+  var screen = new THREE.Mesh(new THREE.PlaneGeometry(0.065, 0.135),
+    new THREE.MeshBasicMaterial({ color: 0xbfe3ff }));
+  screen.position.z = 0.007;
+  phone.add(body); phone.add(screen);
+  phone.position.set(0, 0.09, 0.03);
+  phone.rotation.x = -0.6;
+  hand.add(phone);
+}
+/* Banc réaliste à échelle réelle (NPC_bench du GLB population). */
+function popAddBench(x, z, heading) {
+  if (!popBenchTemplate) return;
+  var bench = popBenchTemplate.clone(true);
+  bench.traverse(function (o) {
+    if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+  });
+  bench.position.set(x, 0, z);
+  bench.rotation.y = heading;
+  popGroup.add(bench);
+  var hw = Math.abs(Math.sin(heading)) > 0.5 ? 0.30 : 0.95;
+  var hd = Math.abs(Math.sin(heading)) > 0.5 ? 0.95 : 0.30;
+  addRect(x - hw, z - hd, x + hw, z + hd, 0, 1.0, 'both');
+}
+function buildPopulation(gltf) {
+  if (!scene || popBuilt) return;
+  popBuilt = true;
+  popGroup = new THREE.Group();
+  popGroup.name = 'PopulationVille';
+  scene.add(popGroup);
+  gltf.animations.forEach(function (clip) { popClips[clip.name] = clip; });
+  POP_VARIANTS.forEach(function (v) {
+    var tpl = findNode(gltf.scene, 'NPC_' + v[0]);
+    if (tpl) popTemplates[v[0]] = tpl;
+  });
+  popBenchTemplate = findNode(gltf.scene, 'NPC_bench');
+
+  /* --- Piétons : segments de trottoir (aller-retour) --- */
+  /* Trajets validés sur la grille de collision réelle : boulevard et
+     avenue entièrement libres, rues secondaires limitées aux
+     intervalles mesurés sans bâtiment (marges incluses), boucle de
+     la place de la tour. Simulation : tycoon-v44-preuves. */
+  var routes = [[[78.0, -240], [78.0, -155]], [[92.1, -225], [92.1, -145]], [[78.0, -140], [78.0, -55]], [[92.1, -125], [92.1, -45]], [[78.0, -40], [78.0, 45]], [[92.1, -25], [92.1, 55]], [[78.0, 60], [78.0, 145]], [[92.1, 75], [92.1, 155]], [[78.0, 150], [78.0, 235]], [[92.1, 165], [92.1, 245]], [[-195, -97.2], [-115, -97.2]], [[-180, -110.7], [-105, -110.7]], [[-100, -97.2], [-20, -97.2]], [[-85, -110.7], [-10, -110.7]], [[-5, -97.2], [75, -97.2]], [[10, -110.7], [85, -110.7]], [[90, -97.2], [170, -97.2]], [[105, -110.7], [180, -110.7]], [[-205.45, 13], [-205.45, 122]], [[-191.45, -166], [-191.45, -27]], [[-148.75, 93], [-148.75, 237]], [[-134.75, -262], [-134.75, -70]], [[-73.15, 13], [-73.15, 131]], [[-59.15, 52], [-59.15, 156]], [[-16.45, -217], [-16.45, -122]], [[-2.45, 83], [-2.45, 128]], [[59.15, -18], [59.15, 117]], [[73.15, 38], [73.15, 156]], [[96.95, -195], [96.95, -39]], [[110.95, 42], [110.95, 144]], [[172.55, 71], [172.55, 203]], [[186.55, 83], [186.55, 237]], [[229.25, 60], [229.25, 127]], [[-202, -129.85], [107, -129.85]], [[50, -115.85], [169, -115.85]], [[42, -92.05], [162, -92.05]], [[-202, -78.05], [115, -78.05]], [[22, 42], [58, 42], [58, 80], [22, 80], [22, 42]], [[58, 80], [58, 42], [22, 42], [22, 80], [58, 80]]];
+  /* Densité : boulevard/avenue/tour plus peuplés (routes répétées) */
+  var weighted = routes.concat(routes.slice(0, 20), routes.slice(0, 10));
+  for (var i = 0; i < 44; i++) {
+    var npc = popMakeNPC('walk');
+    if (!npc) continue;
+    npc.route = popPick(weighted);
+    npc.seg = Math.floor(popRand() * (npc.route.length - 1));
+    npc.segT = popRand();
+    npc.dir = popRand() < 0.5 ? 1 : -1;
+    npc.speed = 1.05 + popRand() * 0.55;
+    popPlay(npc, 'walk', npc.speed / 1.3);
+    popPlaceWalker(npc, 0);
+  }
+  /* --- Au téléphone, debout --- */
+  var phoneSpots = [
+    [56, 50, -1.2], [56, 70, 1.4], [94, -62, -1.57], [94, -82, -1.57],
+    [78, -90, 1.57], [92.1, -118, -1.57], [30, -97.2, 3.14], [-40, -110.7, 0],
+    [-73.2, 168, 1.57], [-59.1, 206, -1.57], [78, 122, 1.57], [92.1, 32, -1.57],
+    [150, -97.2, 3.14], [73.2, 18, -1.57]
+  ];
+  phoneSpots.forEach(function (s) {
+    var npc = popMakeNPC('phone');
+    if (!npc) return;
+    npc.group.position.set(s[0], 0, s[1]);
+    npc.heading = s[2];
+    npc.group.rotation.y = s[2];
+    popPlay(npc, npc.actions.talk ? 'talk' : 'idle', 0.7);
+    if (npc.actions.idle) { npc.actions.idle.setEffectiveWeight(0.3); npc.actions.idle.play(); }
+    popAddPhone(npc);
+    var head = findNode(npc.inner, 'Head');
+    if (head) { npc.headBone = head; npc.headBaseQ = head.quaternion.clone(); }
+  });
+  /* --- Assis sur bancs (2 par banc) --- */
+  var benches = [
+    [24, 44, Math.PI / 2], [56, 80, -Math.PI / 2], [76.8, -58, Math.PI / 2],
+    [93.3, 12, -Math.PI / 2], [10, -95.6, Math.PI], [-71.8, 192, Math.PI / 2]
+  ];
+  benches.forEach(function (b) {
+    popAddBench(b[0], b[1], b[2]);
+    [-0.34, 0.34].forEach(function (off) {
+      var npc = popMakeNPC('sit');
+      if (!npc) return;
+      var px = b[0] + Math.cos(b[2]) * off + Math.sin(b[2]) * 0.02;
+      var pz = b[1] - Math.sin(b[2]) * off + Math.cos(b[2]) * 0.02;
+      npc.group.position.set(px, 0, pz);
+      npc.heading = b[2];
+      npc.group.rotation.y = b[2];
+      popPlay(npc, 'sit', 1);
+      if (npc.actions.idle) { npc.actions.idle.setEffectiveWeight(0.25); npc.actions.idle.play(); }
+    });
+  });
+  /* --- Groupes de discussion (2 par groupe, face à face) --- */
+  var talkSpots = [
+    [48, 44], [93.8, -55], [78.6, -132], [-20, -97.8], [-72, 190], [91.5, 92]
+  ];
+  talkSpots.forEach(function (s) {
+    var baseH = popRand() * Math.PI * 2;
+    [-0.45, 0.45].forEach(function (off, k) {
+      var npc = popMakeNPC('talk');
+      if (!npc) return;
+      npc.group.position.set(s[0] + Math.sin(baseH) * off, 0,
+                             s[1] + Math.cos(baseH) * off);
+      npc.heading = baseH + (k ? 0 : Math.PI);
+      npc.group.rotation.y = npc.heading;
+      npc.talkClip = 'talk';
+      popPlay(npc, npc.talkClip, 0.9);
+    });
+  });
+}
+function popPlaceWalker(npc, dt) {
+  var pts = npc.route;
+  var a = pts[npc.seg], b = pts[npc.seg + 1];
+  var dx = b[0] - a[0], dz = b[1] - a[1];
+  var len = Math.hypot(dx, dz) || 1;
+  if (dt > 0) {
+    npc.segT += npc.dir * npc.speed * dt / len;
+    if (npc.segT >= 1 || npc.segT <= 0) {
+      if (pts.length > 2) {           /* boucle : segment suivant */
+        npc.seg = (npc.seg + 1) % (pts.length - 1);
+        npc.segT = 0;
+      } else {                        /* aller-retour : demi-tour */
+        npc.dir = -npc.dir;
+        npc.segT = clamp(npc.segT, 0, 1);
+      }
+      a = pts[npc.seg]; b = pts[npc.seg + 1];
+      dx = b[0] - a[0]; dz = b[1] - a[1]; len = Math.hypot(dx, dz) || 1;
+    }
+  }
+  var x = a[0] + dx * npc.segT, z = a[1] + dz * npc.segT;
+  /* Sécurité grille : si la cellule suivante est bloquée (bâtiment),
+     demi-tour immédiat — les trajets validés ne devraient jamais
+     déclencher ceci, c'est un filet. */
+  if (dt > 0 && gridBlocked(x + dx / len * npc.dir * 0.8,
+                            z + dz / len * npc.dir * 0.8)) {
+    npc.dir = -npc.dir;
+  }
+  npc.group.position.set(x, 0, z);
+  var targetH = Math.atan2(dx * npc.dir, dz * npc.dir);
+  npc.heading = angleLerp(npc.heading, targetH, dt > 0 ? Math.min(1, dt * 4) : 1);
+  npc.group.rotation.y = npc.heading;
+}
+var popCullTimer = 0;
+function updatePopulation(dt) {
+  if (!popGroup || !player) return;
+  var inside = !!S.isInside;
+  popGroup.visible = !inside;
+  if (inside) return;
+  var px = player.position.x, pz = player.position.z;
+  popCullTimer += dt;
+  var doCull = popCullTimer > 0.4;
+  if (doCull) popCullTimer = 0;
+  for (var i = 0; i < popNPCs.length; i++) {
+    var npc = popNPCs[i];
+    var gp = npc.group.position;
+    var dist = Math.hypot(gp.x - px, gp.z - pz);
+    if (doCull) {
+      npc.group.visible = dist < 140;
+      var shadow = dist < 35;
+      npc.inner.traverse(function (o) { if (o.isMesh) o.castShadow = shadow; });
+    }
+    if (!npc.group.visible) {
+      if (npc.behavior === 'walk') popPlaceWalker(npc, dt);
+      continue;
+    }
+    if (npc.behavior === 'walk') {
+      /* Ralentit si le joueur est juste devant (séparation douce,
+         jamais de blocage du joueur : le PNJ s'arrête, pas l'inverse) */
+      var fx = Math.sin(npc.heading), fz = Math.cos(npc.heading);
+      var ahead = (px - gp.x) * fx + (pz - gp.z) * fz;
+      var side = Math.abs((px - gp.x) * fz - (pz - gp.z) * fx);
+      var savedSpeed = npc.speed;
+      if (ahead > 0 && ahead < 1.6 && side < 0.7) npc.speed = 0;
+      popPlaceWalker(npc, dt);
+      npc.speed = savedSpeed;
+      if (npc.actions.walk) npc.actions.walk.timeScale =
+        (ahead > 0 && ahead < 1.6 && side < 0.7) ? 0.15 : npc.speed / 1.3;
+    } else if (npc.behavior === 'talk') {
+      npc.talkTimer -= dt;
+      if (npc.talkTimer <= 0 && dist < 55) {
+        npc.talkTimer = 2.5 + popRand() * 4;
+        npc.talkClip = popPick(['talk', 'talk', 'idle']);
+        popPlay(npc, npc.talkClip, 0.9);
+      }
+    } else if (npc.behavior === 'phone' && npc.headBone && npc.headBaseQ) {
+      /* Tête penchée sur le téléphone, léger balancement */
+      var tilt = new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(0.42 + Math.sin(performance.now() * 0.0011 + npc.phase) * 0.05, 0, 0));
+      npc.headBone.quaternion.copy(npc.headBaseQ).multiply(tilt);
+    }
+    if (dist < 55) npc.mixer.update(dt);
+  }
+}
+
 function initJoystick() {
   var zone = $('joystick'), knob = $('joy-knob');
   function setKnob(dx, dy) { knob.style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))'; }
@@ -9115,6 +9448,7 @@ function animate() {
     safeStep('versil-scene', function () { updateVersilScene(dt); });   // ?v=43 : accueil de Versil
     safeStep('gauges', function () { updateGauges(dt); });
     safeStep('vegetation', function () { updateVegetationLOD(dt); });   // ?v=36 : LOD0 < 60 m, throttlé
+    safeStep('population', function () { updatePopulation(dt); });   // ?v=44 : PNJ ville
     saveTimer += dt;
     if (saveTimer > 6) { saveTimer = 0; saveGame(); }
   }
