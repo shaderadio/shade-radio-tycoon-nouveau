@@ -84,122 +84,6 @@
       #btn-start{margin-top:.9rem;width:100%;}
       #btn-start:disabled{opacity:.45;cursor:wait;transform:none;}
 
-      /* =====================================================================
-   ?v=48 — CARTE REPÈRE DE LA VILLE (demande de Naya : retrouver les
-   lieux, clic = trait cyan). Lieux existants guidables : maison,
-   studio/tour, Local MadRidaz. Café / restaurant / hôpital :
-   emplacements FUTURS marqués « à venir », aucun bâtiment inventé,
-   aucun guidage vers eux. Routes dessinées depuis les chaussées
-   réelles ?v=48 quand la ville est chargée.
-   ===================================================================== */
-var MAP_PLACES = [
-  { id: 'maison',   label: 'Maison',            x: HOUSE_POS.x, z: HOUSE_POS.z + 5.4, color: '#f4c542' },
-  { id: 'studio',   label: 'Studio Shade Radio', x: 54.25,      z: 60,                color: '#22d3ee' },
-  { id: 'madridaz', label: 'Local MadRidaz',     x: 94.5,       z: -72,               color: '#ff5a5a' },
-  { id: 'cafe',     label: 'Café — à venir',       x: 20,   z: -85,  color: '#9aa7c7', future: true },
-  { id: 'restaurant', label: 'Restaurant — à venir', x: -20, z: -123, color: '#9aa7c7', future: true },
-  { id: 'hopital',  label: 'Hôpital — à venir',    x: 150,  z: 20,   color: '#9aa7c7', future: true }
-];
-var MAP_BOUNDS = { x0: -240, x1: 240, z0: -300, z1: 300 };
-function mapProject(x, z, w, h) {
-  return {
-    x: (x - MAP_BOUNDS.x0) / (MAP_BOUNDS.x1 - MAP_BOUNDS.x0) * w,
-    y: (z - MAP_BOUNDS.z0) / (MAP_BOUNDS.z1 - MAP_BOUNDS.z0) * h
-  };
-}
-function playerMapPos() {
-  if (S.isInside === 'maison') return { x: HOUSE_POS.x, z: HOUSE_POS.z + 5.4 };
-  if (S.isInside === 'studio' || S.inStudioCell) return { x: 54.25, z: 60 };
-  if (S.isInside === 'madridaz') return { x: 94.5, z: -72 };
-  if (player) return { x: player.position.x, z: player.position.z };
-  return { x: PLAYER_START.x, z: PLAYER_START.z };
-}
-function drawCityMap() {
-  var cv = $('map-canvas');
-  if (!cv || !cv.getContext) return;
-  var ctx = cv.getContext('2d'), w = cv.width, h = cv.height;
-  ctx.fillStyle = '#0e1a3d'; ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = '#12234f';
-  for (var gx = 0; gx < w; gx += 45) ctx.fillRect(gx, 0, 1, h);
-  for (var gz = 0; gz < h; gz += 45) ctx.fillRect(0, gz, w, 1);
-  /* Chaussées réelles */
-  ctx.fillStyle = 'rgba(148,178,255,0.55)';
-  if (roadPiecesV48 && roadPiecesV48.length) {
-    roadPiecesV48.forEach(function (pc) {
-      var a = mapProject(pc.x0, pc.z0, w, h), b = mapProject(pc.x1, pc.z1, w, h);
-      ctx.fillRect(a.x, a.y, Math.max(1.5, b.x - a.x), Math.max(1.5, b.y - a.y));
-    });
-  } else {
-    var b1 = mapProject(80.32, -300, w, h), b2 = mapProject(89.77, 300, w, h);
-    ctx.fillRect(b1.x, 0, b2.x - b1.x, h);
-    var a1 = mapProject(-240, -108.66, w, h), a2 = mapProject(240, -99.21, w, h);
-    ctx.fillRect(0, a1.y, w, a2.y - a1.y);
-  }
-  ctx.font = '700 17px Archivo, Arial, sans-serif';
-  ctx.textBaseline = 'middle';
-  MAP_PLACES.forEach(function (pl) {
-    var p = mapProject(pl.x, pl.z, w, h);
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, pl.future ? 8 : 11, 0, Math.PI * 2);
-    ctx.fillStyle = pl.color; ctx.fill();
-    ctx.lineWidth = 3; ctx.strokeStyle = '#ffffff'; ctx.stroke();
-    ctx.fillStyle = pl.future ? '#aeb9d8' : '#ffffff';
-    var tx = Math.min(w - 8, p.x + 16);
-    ctx.textAlign = tx > w - 190 ? 'right' : 'left';
-    if (ctx.textAlign === 'right') tx = p.x - 16;
-    ctx.fillText(pl.label, tx, p.y);
-  });
-  var pp = playerMapPos(), pm = mapProject(pp.x, pp.z, w, h);
-  ctx.beginPath(); ctx.arc(pm.x, pm.y, 9, 0, Math.PI * 2);
-  ctx.fillStyle = '#ffffff'; ctx.fill();
-  ctx.lineWidth = 4; ctx.strokeStyle = '#22d3ee'; ctx.stroke();
-  ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left';
-  ctx.fillText('Toi', pm.x + 14, pm.y - 14);
-  ctx.fillStyle = '#aeb9d8'; ctx.font = '700 14px Archivo, Arial, sans-serif';
-  ctx.fillText('Nord ↑', 12, 18);
-}
-var mapButtonsBuilt = false;
-function buildMapPlaceButtons() {
-  if (mapButtonsBuilt) return;
-  mapButtonsBuilt = true;
-  var box = $('map-places');
-  if (!box) return;
-  MAP_PLACES.forEach(function (pl) {
-    var b = document.createElement('button');
-    b.className = 'map-place' + (pl.future ? ' future' : '');
-    b.textContent = pl.label;
-    b.addEventListener('click', function () {
-      if (pl.future) { toast(pl.label.replace(' — à venir', '') + ' : pas encore construit, ça arrive plus tard.'); return; }
-      closeCityMap();
-      startNavGuide(pl.id);
-    });
-    box.appendChild(b);
-  });
-}
-function openCityMap() {
-  buildMapPlaceButtons();
-  $('modal-menu').classList.add('hidden');
-  $('modal-map').classList.remove('hidden');
-  drawCityMap();
-}
-function closeCityMap() { $('modal-map').classList.add('hidden'); }
-function mapCanvasClick(e) {
-  var cv = $('map-canvas');
-  var r = cv.getBoundingClientRect();
-  var mx = (e.clientX - r.left) / r.width * cv.width;
-  var my = (e.clientY - r.top) / r.height * cv.height;
-  var best = null, bestD = 42;
-  MAP_PLACES.forEach(function (pl) {
-    var p = mapProject(pl.x, pl.z, cv.width, cv.height);
-    var d = Math.hypot(mx - p.x, my - p.y);
-    if (d < bestD) { bestD = d; best = pl; }
-  });
-  if (!best) return;
-  if (best.future) { toast(best.label.replace(' — à venir', '') + ' : pas encore construit, ça arrive plus tard.'); return; }
-  closeCityMap();
-  startNavGuide(best.id);
-}
-
 /* ---------- HUD ---------- */
       #hud{position:absolute;inset:0;pointer-events:none;z-index:20;}
       #hud .pe{pointer-events:auto;}
@@ -898,7 +782,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '48';
+var ASSET_VERSION = '49';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -10359,6 +10243,122 @@ function refreshNavBtns() {
   if (bs) bs.classList.toggle('active', S.navTarget === 'studio');
   if (bd) bd.classList.toggle('active', S.navTarget === 'madridaz');
 }
+      /* =====================================================================
+   ?v=48 — CARTE REPÈRE DE LA VILLE (demande de Naya : retrouver les
+   lieux, clic = trait cyan). Lieux existants guidables : maison,
+   studio/tour, Local MadRidaz. Café / restaurant / hôpital :
+   emplacements FUTURS marqués « à venir », aucun bâtiment inventé,
+   aucun guidage vers eux. Routes dessinées depuis les chaussées
+   réelles ?v=48 quand la ville est chargée.
+   ===================================================================== */
+var MAP_PLACES = [
+  { id: 'maison',   label: 'Maison',            x: HOUSE_POS.x, z: HOUSE_POS.z + 5.4, color: '#f4c542' },
+  { id: 'studio',   label: 'Studio Shade Radio', x: 54.25,      z: 60,                color: '#22d3ee' },
+  { id: 'madridaz', label: 'Local MadRidaz',     x: 94.5,       z: -72,               color: '#ff5a5a' },
+  { id: 'cafe',     label: 'Café — à venir',       x: 20,   z: -85,  color: '#9aa7c7', future: true },
+  { id: 'restaurant', label: 'Restaurant — à venir', x: -20, z: -123, color: '#9aa7c7', future: true },
+  { id: 'hopital',  label: 'Hôpital — à venir',    x: 150,  z: 20,   color: '#9aa7c7', future: true }
+];
+var MAP_BOUNDS = { x0: -240, x1: 240, z0: -300, z1: 300 };
+function mapProject(x, z, w, h) {
+  return {
+    x: (x - MAP_BOUNDS.x0) / (MAP_BOUNDS.x1 - MAP_BOUNDS.x0) * w,
+    y: (z - MAP_BOUNDS.z0) / (MAP_BOUNDS.z1 - MAP_BOUNDS.z0) * h
+  };
+}
+function playerMapPos() {
+  if (S.isInside === 'maison') return { x: HOUSE_POS.x, z: HOUSE_POS.z + 5.4 };
+  if (S.isInside === 'studio' || S.inStudioCell) return { x: 54.25, z: 60 };
+  if (S.isInside === 'madridaz') return { x: 94.5, z: -72 };
+  if (player) return { x: player.position.x, z: player.position.z };
+  return { x: PLAYER_START.x, z: PLAYER_START.z };
+}
+function drawCityMap() {
+  var cv = $('map-canvas');
+  if (!cv || !cv.getContext) return;
+  var ctx = cv.getContext('2d'), w = cv.width, h = cv.height;
+  ctx.fillStyle = '#0e1a3d'; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#12234f';
+  for (var gx = 0; gx < w; gx += 45) ctx.fillRect(gx, 0, 1, h);
+  for (var gz = 0; gz < h; gz += 45) ctx.fillRect(0, gz, w, 1);
+  /* Chaussées réelles */
+  ctx.fillStyle = 'rgba(148,178,255,0.55)';
+  if (roadPiecesV48 && roadPiecesV48.length) {
+    roadPiecesV48.forEach(function (pc) {
+      var a = mapProject(pc.x0, pc.z0, w, h), b = mapProject(pc.x1, pc.z1, w, h);
+      ctx.fillRect(a.x, a.y, Math.max(1.5, b.x - a.x), Math.max(1.5, b.y - a.y));
+    });
+  } else {
+    var b1 = mapProject(80.32, -300, w, h), b2 = mapProject(89.77, 300, w, h);
+    ctx.fillRect(b1.x, 0, b2.x - b1.x, h);
+    var a1 = mapProject(-240, -108.66, w, h), a2 = mapProject(240, -99.21, w, h);
+    ctx.fillRect(0, a1.y, w, a2.y - a1.y);
+  }
+  ctx.font = '700 17px Archivo, Arial, sans-serif';
+  ctx.textBaseline = 'middle';
+  MAP_PLACES.forEach(function (pl) {
+    var p = mapProject(pl.x, pl.z, w, h);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, pl.future ? 8 : 11, 0, Math.PI * 2);
+    ctx.fillStyle = pl.color; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+    ctx.fillStyle = pl.future ? '#aeb9d8' : '#ffffff';
+    var tx = Math.min(w - 8, p.x + 16);
+    ctx.textAlign = tx > w - 190 ? 'right' : 'left';
+    if (ctx.textAlign === 'right') tx = p.x - 16;
+    ctx.fillText(pl.label, tx, p.y);
+  });
+  var pp = playerMapPos(), pm = mapProject(pp.x, pp.z, w, h);
+  ctx.beginPath(); ctx.arc(pm.x, pm.y, 9, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff'; ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = '#22d3ee'; ctx.stroke();
+  ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left';
+  ctx.fillText('Toi', pm.x + 14, pm.y - 14);
+  ctx.fillStyle = '#aeb9d8'; ctx.font = '700 14px Archivo, Arial, sans-serif';
+  ctx.fillText('Nord ↑', 12, 18);
+}
+var mapButtonsBuilt = false;
+function buildMapPlaceButtons() {
+  if (mapButtonsBuilt) return;
+  mapButtonsBuilt = true;
+  var box = $('map-places');
+  if (!box) return;
+  MAP_PLACES.forEach(function (pl) {
+    var b = document.createElement('button');
+    b.className = 'map-place' + (pl.future ? ' future' : '');
+    b.textContent = pl.label;
+    b.addEventListener('click', function () {
+      if (pl.future) { toast(pl.label.replace(' — à venir', '') + ' : pas encore construit, ça arrive plus tard.'); return; }
+      closeCityMap();
+      startNavGuide(pl.id);
+    });
+    box.appendChild(b);
+  });
+}
+function openCityMap() {
+  buildMapPlaceButtons();
+  $('modal-menu').classList.add('hidden');
+  $('modal-map').classList.remove('hidden');
+  drawCityMap();
+}
+function closeCityMap() { $('modal-map').classList.add('hidden'); }
+function mapCanvasClick(e) {
+  var cv = $('map-canvas');
+  var r = cv.getBoundingClientRect();
+  var mx = (e.clientX - r.left) / r.width * cv.width;
+  var my = (e.clientY - r.top) / r.height * cv.height;
+  var best = null, bestD = 42;
+  MAP_PLACES.forEach(function (pl) {
+    var p = mapProject(pl.x, pl.z, cv.width, cv.height);
+    var d = Math.hypot(mx - p.x, my - p.y);
+    if (d < bestD) { bestD = d; best = pl; }
+  });
+  if (!best) return;
+  if (best.future) { toast(best.label.replace(' — à venir', '') + ' : pas encore construit, ça arrive plus tard.'); return; }
+  closeCityMap();
+  startNavGuide(best.id);
+}
+
 function startNavGuide(target) {
   if (!S.started || !player) return;
   if (S.navTarget === target) { stopNavGuide(); toast('Guidage arrêté.'); return; }   // second clic sur le même bouton : on arrête
