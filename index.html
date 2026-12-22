@@ -673,7 +673,12 @@ function saveGame() {
       v: 1, money: S.money, listeners: S.listeners, gauges: S.gauges,
       firstEmit: S.firstEmit, isInside: S.isInside, inStudioCell: S.inStudioCell,
       guideStep: S.guideStep, guideOn: S.guideOn, guideAsked: S.guideAsked,
-      player: player ? { x: player.position.x, y: player.position.y, z: player.position.z, h: playerHeading } : null,
+      /* ?v=47 : sauvegarde en conduite = joueur reposé à la portière
+         au rechargement (sinon il renaîtrait dans la carrosserie,
+         coincé par la collision véhicule). */
+      player: player ? (S.mode === 'car' && sedan && typeof carDoorWorld === 'function'
+        ? (function () { var dp = carDoorWorld(); return { x: dp.x, y: 0, z: dp.z, h: sedan.heading }; })()
+        : { x: player.position.x, y: player.position.y, z: player.position.z, h: playerHeading }) : null,
       car: sedan ? { x: sedan.group.position.x, z: sedan.group.position.z, h: sedan.heading } : null
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
@@ -753,7 +758,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '46';
+var ASSET_VERSION = '47';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1710,8 +1715,8 @@ function buildCollidersAndSurfaces() {
      bouge — son v.hit dynamique continue de la suivre seule. */
   addRect(68.00, 40.97, 70.80, 47.03, 0, 1.5);   // car2 — trottoir est, rue de la tour (emprise mesurée 2,74 x 6,00)
   addRect(67.86, 49.46, 70.94, 55.54, 0, 1.5);   // sportcar2 — la sportive ORANGE de la photo (emprise mesurée 3,02 x 6,02)
-  addRect(-33.05, -102.25, -26.95, -98.95, 0, 1.5);   // jeep2 — avenue (longueur le long de X après rotation π/2 : 6,04 x 3,24)
-  addRect(26.50, -108.62, 33.50, -105.48, 0, 1.5);    // microbus4 — avenue (6,94 x 3,08 après rotation)
+  addRect(105.7, -31.2, 108.9, -24.8, 0, 1.5);   // jeep2 — ?v=47 : rue est, trottoir est (quitte l'avenue, voies de trafic libérées)
+  addRect(105.8, 48.5, 108.8, 55.5, 0, 1.5);    // microbus4 — ?v=47 : rue est, trottoir est (quitte l'avenue)
   /* PASSE ?v=23 (point 9, suite) — VOITURES DU PACK VILLE : le GLB
      ville-grande contient ~80 voitures décoratives FIGÉES dans le
      maillage (détectées par analyse voxel du GLB déployé : îlots de
@@ -2157,8 +2162,8 @@ var VEHICLE_SPOTS = {
   sedan1:    { x: -101.48, z: 184.81, ry: Math.PI },        // allée de la maison, nez vers le portail
   car2:      { x: 69.4, z: 44, ry: 0 },                      // garée le long du trottoir est de la rue de la tour
   sportcar2: { x: 69.4, z: 52.5, ry: Math.PI },              // même trottoir, 8,5 m derrière car2
-  jeep2:     { x: -30, z: -100.6, ry: Math.PI / 2 },        // avenue, à fleur du trottoir nord (vérifié)
-  microbus4: { x: 30, z: -107.05, ry: -Math.PI / 2 }        // avenue, à fleur du trottoir sud
+  jeep2:     { x: 107.3, z: -28, ry: Math.PI },             // ?v=47 : garée rue est (avenue libérée pour le trafic)
+  microbus4: { x: 107.3, z: 52, ry: 0 }                     // ?v=47 : garé rue est
 };
 /* ?v=36 — enregistre un GLB de mobilier de coque : ombres, matrices
    figées, fondu d'occlusion (Wall Fade) dans l'espace donné. spaceFn /
@@ -2727,6 +2732,11 @@ function applyAsset(key, gltf) {
     if (key === 'madridaz-mobilier') {
       var gen = sc.getObjectByName('MadRidazMobilier_Distributeur');
       if (gen) gen.visible = false;
+      /* ?v=47 : les 5 affiches blanches d'origine sont remplacées par
+         les posters de Naya en cadre doré (buildMadRidazShowroom). */
+      sc.traverse(function (o) {
+        if (/^MadRidazMobilier_Poster/.test(o.name || '')) o.visible = false;
+      });
       /* ?v=40 — tapis d'attente : velours rouge de Naya sur les
          matériaux carpet / carpetDarker du GLB (teinte plus sombre
          conservée pour le panneau central, effet bordure). */
@@ -2755,8 +2765,17 @@ function applyAsset(key, gltf) {
     registerShellFurniture(sc, function () { return 'madridaz'; }, null);
   } else if (key === 'portes-bois') {
     buildWoodDoors(gltf);   // ?v=46 : toutes les portes en bois sauf l'entrée maison
+  } else if (VEHICLE_KEYS.indexOf(key) >= 0) {
+    /* ?v=47 : les 5 véhicules sont enfin placés (avant, ils tombaient
+       dans le else scene.add à l'origine et la berline n'existait que
+       par le repli). Le modèle placé sert aussi de gabarit aux clones
+       trafic/garés. */
+    vehicleTemplates[key] = sc;
+    placeVehicle(key, sc);
+    vehicleKeySettled(key);
   } else if (key === 'population') {
     buildPopulation(gltf);   // ?v=44 : 90 PNJ (piétons, téléphone, assis, discussion)
+    attachTrafficDrivers();  // ?v=47 : conducteurs PNJ si le trafic est déjà construit
   } else if (key === 'vegetation') {
     /* ?v=36 — instancing des 7 essences (LOD0/LOD1 par distance) puis
        masquage de la végétation du pack ville. Si la ville n'est pas
@@ -5564,6 +5583,20 @@ function placeVehicle(key, sc) {
   });
   v.door = findNode(sc, 'Porte_AvantGauche');
   if (v.door) v.doorClosedY = v.door.rotation.y;
+  v.key = key;
+  v.volant = findNode(sc, 'Volant');   // ?v=47 : volant qui tourne avec la direction
+  var wf = v.wheels['Roue_AvantGauche'];
+  if (wf) v.wheelRadius = Math.max(0.3, wf.position.y);
+  /* ?v=47 : vitres plus transparentes (0,545 -> 0,32) pour voir le
+     chauffeur assis au volant, comme demandé par Naya. */
+  sc.traverse(function (o) {
+    if (!o.isMesh || !o.material) return;
+    (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
+      if (mt && /^Glass/.test(mt.name || '')) {
+        mt.transparent = true; mt.opacity = 0.32; mt.depthWrite = false; mt.needsUpdate = true;
+      }
+    });
+  });
   /* PASSE N°3 — COLLISION JOUEUR–VOITURE : emprise au sol du véhicule,
      mesurée sur son GLB (boîte englobante ramenée dans le repère local
      du groupe : centre + demi-largeurs). Les véhicules stationnés
@@ -5671,6 +5704,9 @@ function applyFallback(key) {
       w.name = wd[0]; w.position.set(wd[1], 0.44, wd[2]); grp.add(w);
     });
     placeVehicle('sedan1', grp);
+    vehicleKeySettled('sedan1');   // ?v=47 : trafic construit avec les modèles disponibles
+  } else if (VEHICLE_KEYS.indexOf(key) >= 0) {
+    vehicleKeySettled(key);        // modèle décor en échec : les autres suffisent au trafic
   }
 }
 /* ---------- Personnage ---------- */
@@ -5922,6 +5958,54 @@ function buildMadRidazShowroom() {
   /* SORTIE au-dessus de la porte, face à l'intérieur ; rien devant. */
   var sortie = signMesh('SORTIE', 1.30, 0.32, '#1c1e22', true);
   sortie.position.set(0, 3.55, 8.96); sortie.rotation.y = Math.PI; G.add(sortie);
+  /* ?v=47 — 5 POSTERS DE NAYA EN CADRE DORÉ (images telles quelles,
+     préparation technique seule : redimensionnement 900 px) :
+     1 Mad Ridaz Club Music Cars & Bbq (mur nord-ouest),
+     2 Wallifornia Grill B-Day (mur ouest nord),
+     3 Shade Radio guest Versil Silver (mur est, près du bureau),
+     4 Mad Ridaz Stay Low Stay Ride (mur nord-est),
+     5 Original Mad Ridaz Clothing (mur ouest sud).
+     Grand format ~0,90 x 1,35 m, cadre doré en relief, répartis
+     sans cacher l'enseigne nord (x -3,5..3,5), la porte sud ni la
+     scène de Versil ; remplacent les affiches blanches du GLB. */
+  var goldMat = new THREE.MeshStandardMaterial({
+    color: 0xc9a227, metalness: 0.85, roughness: 0.32, envMap: env, envMapIntensity: 1.0
+  });
+  var posterBackMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9, metalness: 0.0 });
+  var POSTERS = [
+    [1, 1.01, -9, -8.93, 0], [4, 0.90, 9, -8.93, 0],
+    [2, 0.90, -14.93, -4.5, Math.PI / 2], [5, 0.89, -14.93, 4.5, Math.PI / 2],
+    [3, 0.94, 14.93, 4.5, -Math.PI / 2]
+  ];
+  POSTERS.forEach(function (po) {
+    var imgW = po[1], imgH = 1.35, bar = 0.06, depth = 0.07;
+    var outW = imgW + bar * 2, outH = imgH + bar * 2;
+    var grp = new THREE.Group();
+    grp.name = 'PosterMadRidazNaya' + po[0];
+    var back = new THREE.Mesh(new THREE.BoxGeometry(imgW, imgH, 0.02), posterBackMat);
+    back.position.z = -0.02; grp.add(back);
+    var imgMat = new THREE.MeshStandardMaterial({
+      map: houseTex('madridaz-poster-' + po[0] + '-naya.jpg', true, 1, 1, solid('#222222')),
+      roughness: 0.35, metalness: 0.0, envMap: env, envMapIntensity: 0.35
+    });
+    var img = new THREE.Mesh(new THREE.PlaneGeometry(imgW, imgH), imgMat);
+    img.position.z = 0.012; grp.add(img);
+    [[0, outH / 2 - bar / 2, outW, bar], [0, -outH / 2 + bar / 2, outW, bar],
+     [outW / 2 - bar / 2, 0, bar, outH], [-outW / 2 + bar / 2, 0, bar, outH]].forEach(function (b) {
+      var m = new THREE.Mesh(new THREE.BoxGeometry(b[2], b[3], depth), goldMat);
+      m.position.set(b[0], b[1], 0); m.castShadow = true; grp.add(m);
+    });
+    grp.position.set(po[2], 2.15, po[3]);
+    grp.rotation.y = po[4];
+    G.add(grp);
+    grp.updateMatrixWorld(true);
+    grp.traverse(function (o) {
+      if (!o.isMesh) return;
+      var bb = new THREE.Box3().setFromObject(o);
+      registerFadeWall(o, bb.min.x, bb.min.z, bb.max.x, bb.max.z,
+        'madridaz', bb.min.y, bb.max.y, 'furn');
+    });
+  });
   G.updateMatrixWorld(true);
   G.traverse(function (o) { o.matrixAutoUpdate = false; });
 }
@@ -6579,6 +6663,395 @@ function updatePopulation(dt) {
     }
     if (dist < 55) npc.mixer.update(dt);
   }
+}
+
+/* =====================================================================
+   PASSE ?v=47 — TRAFIC + VOITURES GARÉES + CHAUFFEUR VISIBLE
+   Demande de Naya : « certaines voitures roulent et d'autres sont
+   garées sans bouger ; quand mon personnage monte en voiture, on doit
+   le voir assis conduire, car là il n'y a pas de chauffeur ».
+   Constat de départ (vérifié dans le code ?v=46) : les 5 GLB
+   véhicules n'étaient JAMAIS placés — applyAsset n'avait pas de
+   branche véhicules, ils tombaient dans le else scene.add(sc) à
+   l'origine, et la berline conduisible n'existait que par le repli
+   procédural si le GLB échouait. Corrigé ici : branche véhicules
+   dans applyAsset + placeVehicle pour les 5 modèles.
+   Trafic sur les deux axes principaux mesurés dans le GLB ville
+   (routes-geometrie.json ?v=32) : boulevard x = 85,05 (chaussée
+   80,32..89,77) et avenue z = -103,95 (chaussée -108,66..-99,21),
+   les deux seuls corridors sans voiture du pack garée dessus.
+   Chaque axe = boucle fermée allongée : voie de droite à l'aller,
+   demi-tour en arc au bout, voie de droite au retour (conduite à
+   droite). 11 voitures par axe, vitesse urbaine 7..11 m/s
+   (25..40 km/h), roues qui tournent, volant qui tourne, conducteur
+   PNJ assis visible à travers les vitres (opacité verre 0,38).
+   Sécurité : distance au véhicule précédent, arrêt si le joueur
+   (à pied ou en berline) ou un piéton est devant, feu tricolore au
+   carrefour boulevard x avenue, jamais de traversée
+   de bâtiment (trajets sur chaussée mesurée uniquement).
+   Garées : les 4 modèles décor d'origine + 8 clones le long des
+   trottoirs des rues sans trafic (rue de la tour, rue est x=103,95,
+   rues z=-85 et z=-123), collisions joueur + guide cyan.
+   jeep2/microbus4 quittent l'avenue (elles bloquaient les voies de
+   circulation) pour la rue est, toujours garées.
+   Performances : masquées > 170 m, ombres < 60 m, animation des
+   conducteurs < 55 m, comme la population ?v=44.
+   ===================================================================== */
+var VEHICLE_KEYS = ['sedan1', 'car2', 'sportcar2', 'jeep2', 'microbus4'];
+var vehicleTemplates = {};    // key -> scène GLB placée (source de clones)
+var vehicleSettled = {};      // key -> true (chargé ou échec)
+var trafficCars = [];         // voitures qui roulent
+var parkedCars = [];          // clones garés
+var trafficBuilt = false;
+var DRIVER_SEATS = {
+  // origine du personnage assis (clip type/sit) dans le repère voiture,
+  // mesurée : volant + vitres de chaque GLB, hanches/tête/mains des clips
+  sedan1:    { x: 0.60, y: 0.30, z: 0.07, npcY: 0.32 },
+  car2:      { x: 0.59, y: 0.42, z: -0.20, npcY: 0.49 },
+  sportcar2: { x: 0.63, y: 0.20, z: 0.12, npcY: 0.27 },
+  jeep2:     { x: 0.59, y: 0.72, z: -0.05, npcY: 0.79 },
+  microbus4: { x: 0.73, y: 0.92, z: 1.75, npcY: 0.99 }
+};
+function vehicleKeySettled(key) {
+  vehicleSettled[key] = true;
+  maybeBuildTraffic();
+}
+function trafficRoute(points) {
+  // points [[x,z],...] boucle fermée ; longueurs cumulées
+  var cum = [0], total = 0;
+  for (var i = 0; i < points.length; i++) {
+    var a = points[i], b = points[(i + 1) % points.length];
+    total += Math.hypot(b[0] - a[0], b[1] - a[1]);
+    cum.push(total);
+  }
+  return { points: points, cum: cum, total: total };
+}
+function trafficSample(route, s) {
+  var pts = route.points, cum = route.cum;
+  s = ((s % route.total) + route.total) % route.total;
+  var lo = 0, hi = pts.length - 1;
+  while (lo < hi) {
+    var mid = (lo + hi + 1) >> 1;
+    if (cum[mid] <= s) lo = mid; else hi = mid - 1;
+  }
+  var a = pts[lo], b = pts[(lo + 1) % pts.length];
+  var segLen = cum[lo + 1] - cum[lo] || 1;
+  var f = (s - cum[lo]) / segLen;
+  var dx = b[0] - a[0], dz = b[1] - a[1];
+  return { x: a[0] + dx * f, z: a[1] + dz * f, heading: Math.atan2(dx, dz) };
+}
+/* Boucle allongée : aller sur une voie, demi-tour en arc (rayon =
+   demi-écart des voies), retour sur l'autre voie. Axe vertical
+   (boulevard) ou horizontal (avenue), conduite à droite. */
+function shuttleRoute(vertical, center, lo, hi, laneOff) {
+  var pts = [], i, a;
+  function P(along, across) { return vertical ? [center + across, along] : [along, center + across]; }
+  // aller : vertical +Z voie ouest (across -laneOff) ; horizontal +X voie sud (+laneOff)
+  var goAcross = vertical ? -laneOff : laneOff;
+  var backAcross = -goAcross;
+  for (i = 0; i <= 10; i++) pts.push(P(lo + (hi - lo) * i / 10, goAcross));
+  for (i = 1; i < 8; i++) {           // demi-tour au bout hi
+    a = Math.PI * i / 8;
+    pts.push(P(hi + Math.sin(a) * laneOff, goAcross * Math.cos(a)));
+  }
+  for (i = 0; i <= 10; i++) pts.push(P(hi - (hi - lo) * i / 10, backAcross));
+  for (i = 1; i < 8; i++) {           // demi-tour au bout lo
+    a = Math.PI * i / 8;
+    pts.push(P(lo - Math.sin(a) * laneOff, backAcross * Math.cos(a)));
+  }
+  return trafficRoute(pts);
+}
+var TRAFFIC_ROUTES = null;
+var trafficRngState = 470047;
+function trafficRand() {
+  trafficRngState |= 0; trafficRngState = trafficRngState + 0x6D2B79F5 | 0;
+  var t = Math.imul(trafficRngState ^ trafficRngState >>> 15, 1 | trafficRngState);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+}
+function cloneVehicle(key) {
+  var tpl = vehicleTemplates[key];
+  if (!tpl) return null;
+  var grp = tpl.clone(true);
+  grp.position.set(0, 0, 0);
+  grp.rotation.set(0, 0, 0);
+  grp.visible = true;
+  var v = { key: key, group: grp, heading: 0, speed: 0, steer: 0,
+            wheels: {}, door: null, volant: null, wheelRadius: 0.44,
+            wheelSpin: 0, traffic: false, driver: null };
+  ['Roue_AvantGauche', 'Roue_AvantDroite', 'Roue_ArriereGauche', 'Roue_ArriereDroite'].forEach(function (n) {
+    var w = findNode(grp, n);
+    if (w) { w.rotation.order = 'YXZ'; w.rotation.set(0, 0, 0); v.wheels[n] = w; v.wheelRadius = Math.max(0.3, w.position.y); }
+  });
+  v.door = findNode(grp, 'Porte_AvantGauche');
+  if (v.door) { v.door.rotation.y = 0; v.doorClosedY = 0; }
+  v.volant = findNode(grp, 'Volant');
+  if (v.volant) v.volant.rotation.set(0, 0, 0);
+  // emprise = celle du modèle d'origine (même géométrie)
+  var orig = vehicles[key];
+  v.hit = orig && orig.hit ? { cx: orig.hit.cx, cz: orig.hit.cz, hx: orig.hit.hx, hz: orig.hit.hz } : null;
+  v.len = v.hit ? v.hit.hz * 2 : 6.0;
+  setShadow(grp, true, true);
+  scene.add(grp);
+  return v;
+}
+function maybeBuildTraffic() {
+  if (trafficBuilt || !scene) return;
+  for (var i = 0; i < VEHICLE_KEYS.length; i++) {
+    if (!vehicleSettled[VEHICLE_KEYS[i]]) return;   // attendre les 5 modèles (ou leurs échecs)
+  }
+  var avail = VEHICLE_KEYS.filter(function (k) { return !!vehicleTemplates[k]; });
+  if (!avail.length) { trafficBuilt = true; return; }  // aucun GLB : pas de trafic fabriqué, repli berline seul
+  trafficBuilt = true;
+  TRAFFIC_ROUTES = [
+    shuttleRoute(true, 85.05, -235, 215, 2.10),    // boulevard nord-sud (voies à 2,10 m : empreinte sur chaussée même en demi-tour, prouvé en simulation)
+    shuttleRoute(false, -103.95, -185, 205, 2.10)  // avenue est-ouest
+  ];
+  var models = ['car2', 'sedan1', 'jeep2', 'sportcar2', 'microbus4', 'car2', 'sportcar2', 'sedan1'];
+  function pickModel(n) {
+    var k = models[n % models.length];
+    return vehicleTemplates[k] ? k : avail[n % avail.length];
+  }
+  // --- Voitures qui roulent : 14 par axe, espacées sur la boucle ---
+  TRAFFIC_ROUTES.forEach(function (route, ri) {
+    for (var i = 0; i < 11; i++) {
+      var v = cloneVehicle(pickModel(i + ri * 3));
+      if (!v) continue;
+      v.traffic = true;
+      v.route = route;
+      v.routeIndex = ri;
+      v.s = route.total * (i + 0.15 + trafficRand() * 0.7) / 11;
+      v.cruise = 7.5 + trafficRand() * 3.5;         // 27..40 km/h
+      v.speed = v.cruise;
+      v.name = 'traffic' + trafficCars.length;
+      vehicles[v.name] = v;                          // collision joueur à pied
+      trafficCars.push(v);
+      trafficPlace(v);
+    }
+  });
+  // --- Voitures garées : clones le long des trottoirs sans trafic ---
+  var parkedSpots = [
+    // rue de la tour, trottoir est (x 69,4) — car2/sportcar2 d'origine à z 44/52,5
+    ['car2', 69.4, 20, 0], ['jeep2', 69.4, 84, Math.PI], ['microbus4', 69.4, 102, 0],
+    // rue est x 103,95, trottoir est — jeep2/microbus4 d'origine à z -28/52
+    ['sedan1', 107.3, 2, Math.PI], ['sportcar2', 107.3, 84, 0],
+    // rue z -85, trottoir sud
+    ['sedan1', 24, -81.65, Math.PI / 2], ['sportcar2', 44, -81.65, Math.PI / 2],
+    // rue z -123, trottoir nord
+    ['car2', -20, -126.2, -Math.PI / 2]
+  ];
+  parkedSpots.forEach(function (sp, i) {
+    var key = vehicleTemplates[sp[0]] ? sp[0] : avail[i % avail.length];
+    var v = cloneVehicle(key);
+    if (!v) return;
+    v.group.position.set(sp[1], 0, sp[2]);
+    v.heading = sp[3];
+    v.group.rotation.y = sp[3];
+    v.name = 'parked' + i;
+    vehicles[v.name] = v;                            // collision + guide cyan
+    parkedCars.push(v);
+  });
+  buildTrafficLights();
+  attachTrafficDrivers();
+}
+/* Feux tricolores visibles aux 4 coins du carrefour boulevard x
+   avenue, synchronisés sur le cycle de updateTraffic. */
+var trafficLightMats = null;
+function buildTrafficLights() {
+  if (trafficLightMats || !scene) return;
+  trafficLightMats = { 0: {}, 1: {} };
+  var poleMat = new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.6, metalness: 0.4 });
+  var boxMat = new THREE.MeshStandardMaterial({ color: 0x1c1e22, roughness: 0.7 });
+  // [x, z, axe desservi (0 boulevard, 1 avenue), cap face aux voitures]
+  var spots = [[79.6, -98.6, 0, Math.PI], [90.5, -109.3, 0, 0],
+               [90.5, -98.6, 1, -Math.PI / 2], [79.6, -109.3, 1, Math.PI / 2]];
+  spots.forEach(function (sp) {
+    var g = new THREE.Group();
+    var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 4.2, 10), poleMat);
+    pole.position.y = 2.1; pole.castShadow = true; g.add(pole);
+    var head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.15, 0.30), boxMat);
+    head.position.y = 4.35; head.castShadow = true; g.add(head);
+    [['r', 0xff2a1a, 4.72], ['y', 0xffb300, 4.35], ['g', 0x2aff5a, 3.98]].forEach(function (L) {
+      var mt = new THREE.MeshStandardMaterial({ color: 0x222222, emissive: L[1], emissiveIntensity: 0.05, roughness: 0.4 });
+      var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), mt);
+      bulb.position.set(0, L[2], 0.16);
+      g.add(bulb);
+      (trafficLightMats[sp[2]][L[0]] = trafficLightMats[sp[2]][L[0]] || []).push(mt);
+    });
+    g.position.set(sp[0], 0, sp[1]);
+    g.rotation.y = sp[3];
+    scene.add(g);
+  });
+}
+function updateTrafficLights() {
+  if (!trafficLightMats) return;
+  var phase = trafficTime % 42;
+  var state = {
+    0: phase < 15 ? 'g' : (phase < 18 ? 'y' : 'r'),
+    1: (phase >= 21 && phase < 36) ? 'g' : ((phase >= 36 && phase < 39) ? 'y' : 'r')
+  };
+  [0, 1].forEach(function (axis) {
+    ['r', 'y', 'g'].forEach(function (c) {
+      (trafficLightMats[axis][c] || []).forEach(function (mt) {
+        mt.emissiveIntensity = state[axis] === c ? 2.2 : 0.05;
+      });
+    });
+  });
+}
+/* Conducteurs PNJ assis dans les voitures de trafic (population
+   ?v=44) : attachés dès que les deux systèmes sont prêts, quel que
+   soit l'ordre de chargement des GLB. */
+function attachTrafficDrivers() {
+  if (!trafficCars.length || !popTemplates || !Object.keys(popTemplates).length) return;
+  trafficCars.forEach(function (v, i) {
+    if (v.driver) return;
+    var variant = POP_VARIANTS[i % POP_VARIANTS.length];
+    var tpl = popTemplates[variant[0]];
+    if (!tpl) return;
+    var inner = popClone(tpl);
+    inner.traverse(function (o) { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+    var seat = DRIVER_SEATS[v.key] || DRIVER_SEATS.sedan1;
+    var holder = new THREE.Group();                  // gabarit PNJ intact, posé au poste de conduite
+    holder.position.set(seat.x, seat.npcY, seat.z);
+    holder.add(inner);
+    v.group.add(holder);
+    var mixer = new THREE.AnimationMixer(inner);
+    var clip = popClips['sit_' + variant[0]];
+    if (clip) {
+      var act = mixer.clipAction(clip);
+      act.setLoop(THREE.LoopRepeat, Infinity);
+      act.time = trafficRand() * (clip.duration || 1);
+      act.play();
+    }
+    v.driver = { inner: inner, mixer: mixer };
+  });
+}
+function trafficPlace(v) {
+  var p = trafficSample(v.route, v.s);
+  v.group.position.set(p.x, 0, p.z);
+  v.heading = p.heading;
+  v.group.rotation.y = p.heading;
+}
+/* Carrefour boulevard x avenue : réservation par la première voiture
+   qui s'en approche, les autres s'arrêtent avant la zone. */
+var trafficJunction = { x: 85.05, z: -103.95 };
+var trafficTime = 0;
+var trafficCullTimer = 0;
+function updateTraffic(dt) {
+  if (!trafficCars.length || !player) return;
+  var inside = !!S.isInside;
+  var px = (S.mode === 'car' && sedan) ? sedan.group.position.x : player.position.x;
+  var pz = (S.mode === 'car' && sedan) ? sedan.group.position.z : player.position.z;
+  trafficCullTimer += dt;
+  var doCull = trafficCullTimer > 0.4;
+  if (doCull) trafficCullTimer = 0;
+  trafficTime += dt;   // horloge du feu du carrefour boulevard x avenue
+  updateTrafficLights();
+  for (var i = 0; i < trafficCars.length; i++) {
+    var v = trafficCars[i];
+    var gp = v.group.position;
+    var distPlayer = Math.hypot(gp.x - px, gp.z - pz);
+    if (doCull) {
+      v.group.visible = !inside && distPlayer < 170;
+      var shadow = distPlayer < 60;
+      v.group.traverse(function (o) { if (o.isMesh) o.castShadow = shadow; });
+    }
+    var desired = v.cruise;   // le trafic continue de rouler même si le joueur est en intérieur (masqué)
+    var fx = Math.sin(v.heading), fz = Math.cos(v.heading);
+    // véhicule précédent sur la même boucle : distance de sécurité
+    var leaderAhead = false;
+    for (var j = 0; j < trafficCars.length; j++) {
+      if (j === i) continue;
+      var o = trafficCars[j];
+      if (o.route !== v.route) continue;
+      var ds = (o.s - v.s) % v.route.total;
+      if (ds < 0) ds += v.route.total;
+      var gap = ds - (v.len + o.len) / 2;
+      if (ds < 45) leaderAhead = true;
+      if (gap < 18) {
+        /* Suivi avec reprise d'écart : à l'arrêt en file, la voiture
+           rampe doucement quand l'écart se rouvre — sans cela, un
+           anneau de voitures à écart minimal se figeait pour toujours
+           (prouvé en simulation). */
+        desired = Math.min(desired, Math.max(0, (gap - 4.5) * 0.55) + o.speed * 0.65);
+      }
+    }
+    // obstacle devant : joueur à pied, berline du joueur, piétons PNJ
+    function obstacleAhead(ox, oz, radius) {
+      var rx = ox - gp.x, rz = oz - gp.z;
+      var ahead = rx * fx + rz * fz;
+      var side = Math.abs(rx * fz - rz * fx);
+      if (ahead > 0 && ahead < 18 && side < 2.1 + radius) {
+        var stopAt = 5.5 + radius;
+        desired = Math.min(desired, ahead < stopAt ? 0 : v.cruise * (ahead - stopAt) / 10);
+      }
+    }
+    if (!inside) obstacleAhead(px, pz, S.mode === 'car' ? 2.2 : 0.5);
+    for (var n = 0; n < popNPCs.length; n++) {
+      var npc = popNPCs[n];
+      if (npc.behavior !== 'walk') continue;
+      var np = npc.group.position;
+      if (Math.abs(np.x - gp.x) < 20 && Math.abs(np.z - gp.z) < 20) obstacleAhead(np.x, np.z, 0.5);
+    }
+    // carrefour boulevard x avenue : feu tricolore (cycle 42 s :
+    // boulevard vert 18 s, tout rouge 3 s, avenue vert 18 s, tout
+    // rouge 3 s). Une voiture déjà dans la zone la dégage toujours ;
+    // garde supplémentaire si l'autre axe dégage encore la zone.
+    // (Réservation voiture par voiture essayée puis abandonnée :
+    // interblocages et saturation prouvés en simulation.)
+    var jd = Math.hypot(gp.x - trafficJunction.x, gp.z - trafficJunction.z);
+    if (jd < 20 && jd >= 10.5) {
+      var phase = trafficTime % 42;
+      var green = (v.routeIndex === 0 && phase < 18) ||
+                  (v.routeIndex === 1 && phase >= 21 && phase < 39);
+      if (!green) {
+        desired = Math.min(desired, Math.max(0, (jd - 12.5) * 0.9));
+      } else {
+        for (var q = 0; q < trafficCars.length; q++) {
+          var qc = trafficCars[q];
+          if (qc !== v && qc.route !== v.route &&
+              Math.hypot(qc.group.position.x - trafficJunction.x,
+                         qc.group.position.z - trafficJunction.z) < 9) {
+            desired = Math.min(desired, Math.max(0, (jd - 12.5) * 0.9));
+            break;
+          }
+        }
+      }
+    }
+    // accélération / freinage progressifs
+    if (v.speed < desired) v.speed = Math.min(desired, v.speed + 2.4 * dt);
+    else v.speed = Math.max(desired, v.speed - 6.0 * dt);
+    var prevHeading = v.heading;
+    v.s += v.speed * dt;
+    trafficPlace(v);
+    // roues + volant
+    v.wheelSpin += v.speed * dt / (v.wheelRadius || 0.44);
+    var spin = v.wheelSpin % (Math.PI * 2);
+    var steerVis = clamp((v.heading - prevHeading) / Math.max(dt, 0.001) * 0.35, -0.5, 0.5);
+    v.steer = lerp(v.steer, steerVis, 1 - Math.exp(-8 * dt));
+    ['Roue_AvantGauche', 'Roue_AvantDroite', 'Roue_ArriereGauche', 'Roue_ArriereDroite'].forEach(function (n) {
+      var w = v.wheels[n];
+      if (w) w.rotation.x = spin;
+    });
+    if (v.wheels['Roue_AvantGauche']) v.wheels['Roue_AvantGauche'].rotation.y = v.steer;
+    if (v.wheels['Roue_AvantDroite']) v.wheels['Roue_AvantDroite'].rotation.y = v.steer;
+    if (v.volant) v.volant.rotation.z = -v.steer * 2.4;
+    if (v.driver && distPlayer < 55 && v.group.visible) v.driver.mixer.update(dt);
+  }
+}
+/* Chauffeur visible : le personnage assis au volant de la berline,
+   mains sur le volant (clip « type », mains mesurées y 0,87 / z 0,45
+   au-dessus de l'origine = bord du volant), visible à travers les
+   vitres semi-transparentes. Position monde recalculée chaque frame
+   (pas d'attache au groupe : sauvegarde et culling restent justes). */
+function placeDriverInCar() {
+  if (!sedan || !player) return;
+  var seat = DRIVER_SEATS.sedan1;
+  var p = sedan.group.localToWorld(new THREE.Vector3(seat.x, seat.y, seat.z));
+  player.position.set(p.x, p.y, p.z);
+  playerHeading = sedan.heading;
+  player.rotation.y = sedan.heading;
+  player.visible = true;
 }
 
 function initJoystick() {
@@ -8331,7 +8804,10 @@ function enterCar() {
   walkTo(doorP.x, doorP.z, WALK_SPEED)
     .then(function () { return animateCarDoor(true); })
     .then(function () {
-      player.visible = false;
+      /* ?v=47 : chauffeur VISIBLE assis au volant (avant, le
+         personnage était masqué : « il n'y a pas de chauffeur »). */
+      playClip('type');
+      placeDriverInCar();
       return animateCarDoor(false);
     })
     .then(function () {
@@ -8349,7 +8825,9 @@ function exitCar() {
       var p = carDoorWorld();
       player.position.set(p.x, groundHeightAt(p.x, p.z, 0), p.z);
       playerHeading = sedan.heading;
+      player.rotation.y = sedan.heading;
       player.visible = true;
+      playClip('idle');
       return animateCarDoor(false);
     })
     .then(function () {
@@ -8379,7 +8857,29 @@ function updateCar(dt) {
   v.heading += (v.speed / wheelbase) * Math.tan(v.steer) * dt;
   var dx = Math.sin(v.heading) * v.speed * dt;
   var dz = Math.cos(v.heading) * v.speed * dt;
+  var prevX = v.group.position.x, prevZ = v.group.position.z;
   var res = collideMove(v.group.position.x, v.group.position.z, dx, dz, 1.7, 0, 'car');
+  /* ?v=47 : collision berline contre voitures garées et trafic
+     (emprises orientées v.hit, test du centre + nez de la berline). */
+  (function () {
+    var probes = [[res.x, res.z],
+                  [res.x + Math.sin(v.heading) * 2.6, res.z + Math.cos(v.heading) * 2.6],
+                  [res.x - Math.sin(v.heading) * 2.6, res.z - Math.cos(v.heading) * 2.6]];
+    for (var key in vehicles) {
+      var o = vehicles[key];
+      if (!o || o === v || !o.hit || !o.group) continue;
+      var th = o.group.rotation.y, ct = Math.cos(th), st = Math.sin(th);
+      for (var pi = 0; pi < probes.length; pi++) {
+        var ddx = probes[pi][0] - o.group.position.x, ddz = probes[pi][1] - o.group.position.z;
+        var lx = ddx * ct - ddz * st, lz = ddx * st + ddz * ct;
+        if (Math.abs(lx - o.hit.cx) < o.hit.hx + 0.9 && Math.abs(lz - o.hit.cz) < o.hit.hz + 0.9) {
+          res = { x: prevX, z: prevZ };
+          v.speed = 0;
+          return;
+        }
+      }
+    }
+  })();
   if (Math.abs(res.x - v.group.position.x) < Math.abs(dx) * 0.4 && Math.abs(res.z - v.group.position.z) < Math.abs(dz) * 0.4 && (dx || dz)) {
     v.speed *= 0.3; // obstacle : on s'arrête en douceur
   }
@@ -8394,6 +8894,8 @@ function updateCar(dt) {
   });
   if (v.wheels['Roue_AvantGauche']) v.wheels['Roue_AvantGauche'].rotation.y = v.steer;
   if (v.wheels['Roue_AvantDroite']) v.wheels['Roue_AvantDroite'].rotation.y = v.steer;
+  if (v.volant) v.volant.rotation.z = -v.steer * 2.4;   // ?v=47 : volant qui tourne
+  placeDriverInCar();                                    // ?v=47 : chauffeur assis visible, suit la voiture
 }
 
 /* ---------- Bouton d'action contextuel ---------- */
@@ -8527,7 +9029,7 @@ function guideRectBlocked(x, z) {
 function guideVehicleBlocked(x, z) {
   for (var key in vehicles) {
     var v = vehicles[key];
-    if (!v || !v.hit || !v.group) continue;
+    if (!v || !v.hit || !v.group || v.traffic) continue;   // ?v=47 : le trafic bouge, jamais figé dans le bitmap du guide
     var dx = x - v.group.position.x, dz = z - v.group.position.z;
     var th = v.group.rotation.y, ct = Math.cos(th), st = Math.sin(th);
     var lx = dx * ct - dz * st, lz = dx * st + dz * ct;
@@ -9636,6 +10138,7 @@ function animate() {
     safeStep('gauges', function () { updateGauges(dt); });
     safeStep('vegetation', function () { updateVegetationLOD(dt); });   // ?v=36 : LOD0 < 60 m, throttlé
     safeStep('population', function () { updatePopulation(dt); });   // ?v=44 : PNJ ville
+    safeStep('traffic', function () { updateTraffic(dt); });         // ?v=47 : trafic boulevard + avenue
     saveTimer += dt;
     if (saveTimer > 6) { saveTimer = 0; saveGame(); }
   }
