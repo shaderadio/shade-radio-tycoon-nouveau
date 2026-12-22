@@ -637,9 +637,27 @@ function decodeGrid() {
        grille ville (haies/clôtures du pack sur le terrain vague) —
        bâtiment, parvis/parking et desserte ouest praticables ; les
        murs du bâtiment restent bloqués par leurs RECTS dédiés. */
-    [[115, -237, 149, -206], [108, -217, 116, -206]].forEach(function (rc) {
-      for (var gz = rc[1]; gz < rc[3]; gz++) for (var gx = rc[0]; gx < rc[2]; gx++) {
-        var cx = Math.floor((gx - GRID.ox) / GRID.cell), cz = Math.floor((gz - GRID.oz) / GRID.cell);
+    /* ?v=56 — COLLISIONS INVISIBLES (retour Naya : à pied comme en
+       voiture, blocage invisible là où étaient les voitures du pack
+       supprimées de la chaussée). CAUSE : la grille ville b64 a été
+       rasterisée depuis la géométrie d'origine, voitures du pack
+       incluses ; ?v=53/?v=55 ont retiré les maillages, pas les
+       cellules. On dégage ici les cellules des 78 emprises
+       PACK_CARS_ON_ROAD, dilatées de 0,6 m (la rasterisation avait
+       dilaté les obstacles) : plus aucun collider sans visuel sur
+       les chaussées, ni pour le joueur à pied (circleHitsGrid) ni
+       pour la berline (collideMove who='car'), et le bitmap du
+       trait cyan (construit après) hérite du dégagement. Les 2
+       voitures du pack hors chaussée gardent visuel + collider. */
+    var packRects56 = (typeof PACK_CARS_ON_ROAD !== 'undefined' ? PACK_CARS_ON_ROAD : [])
+      .map(function (r) { return [r[0] - 0.6, r[1] - 0.6, r[2] + 0.6, r[3] + 0.6]; });
+    [[115, -237, 149, -206], [108, -217, 116, -206]].concat(packRects56).forEach(function (rc) {
+      /* ?v=56 : itération par INDICES de cellules (bornes incluses) —
+         l'ancien pas de 1 m depuis une borne fractionnaire ratait
+         les cellules de bord des emprises voitures. */
+      var cx0 = Math.floor((rc[0] - GRID.ox) / GRID.cell), cx1 = Math.floor((rc[2] - GRID.ox) / GRID.cell);
+      var cz0 = Math.floor((rc[1] - GRID.oz) / GRID.cell), cz1 = Math.floor((rc[3] - GRID.oz) / GRID.cell);
+      for (var cz = cz0; cz <= cz1; cz++) for (var cx = cx0; cx <= cx1; cx++) {
         if (cx < 0 || cz < 0 || cx >= GRID.nx || cz >= GRID.nz) continue;
         var gi = cz * GRID.nx + cx;
         gridData[gi >> 3] &= ~(1 << (7 - (gi & 7)));
@@ -830,7 +848,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '55';
+var ASSET_VERSION = '56';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -2057,7 +2075,7 @@ function buildCollidersAndSurfaces() {
   addRect(122.4, -241.3, 123.0, -227.8, 0, 8);        // façade ouest, nord de la porte
   addRect(122.4, -224.2, 123.0, -210.7, 0, 8);        // façade ouest, sud de la porte
   addRect(122.55, -227.8, 122.85, -224.2, 0, 8);      // fond de porte (seuil en fondu)
-  addRect(117.2, -209.8, 117.8, -209.2, 0, 6);        // totem enseigne (parvis ouest)
+  addRect(110.65, -212.95, 111.75, -211.85, 0, 6);    // ?v=56 : totem enseigne avancé en bord de route (111,2 ; -212,4), collider aligné sur le visuel (l'ancien rect à -209,5 était orphelin, sans visuel)
   addSurface(108, -243, 123, -209, 0.03);             // parvis/parking ouest face route
   /* Showroom quinconce 30 x 18 m, plafond 4,4 m, porte sud 3,6 m. */
   var MY = SHELL_MADRIDAZ_POS.y;
@@ -3602,6 +3620,19 @@ function applyAsset(key, gltf) {
         }
       });
       if (/^MadRidazFacade_(Vitrine|Enseigne|Parvis|TapisRouge)/.test(o.name || '')) o.castShadow = false;
+    });
+    /* ?v=56 — ENSEIGNE TOTEM EN BORD DE ROUTE (retour Naya, photo :
+       enseigne sur la façade, poteau devant, peu visible en
+       approche). Le totem du GLB (mât + socle + 2 faces enseigne
+       dos à dos) était à local (13,6 ; z 5,2) soit monde
+       (117,5 ; -212,4), au milieu du parvis. On l'avance vers
+       l'ouest, côté route : local z 5,2 -> 11,5 soit monde
+       (111,2 ; -212,4), en bord du trottoir/parvis (dalle
+       x[108 ; 122,7]), visible dès l'approche par la desserte,
+       hors du chemin de la porte (z=-226) et de la circulation.
+       Collider aligné dans buildCollidersAndSurfaces. */
+    sc.traverse(function (o) {
+      if (/^MadRidazFacade_Totem(Mat|Socle|EnseigneA|EnseigneB)$/.test(o.name || '')) o.position.z = 11.5;
     });
     scene.add(sc);
     if (portesBoisReady) hideOldDoors();   // ?v=46 : portes vitrées façade -> bois
@@ -7027,6 +7058,32 @@ function buildTowerGroundFloor() {
       });
     });
   })();
+  /* ?v=56 — PETIT LOGO SHADE RADIO DANS LE HALL (demande de Naya :
+     au-dessus des cadres, derrière le bar, entre les albums NTM,
+     petit format). Vrai logo détouré bleu et doré
+     (logo-shade-radio-alpha.png, jamais regénéré), 1,00 x 0,52 m,
+     mur ouest x local 3,72, centré sur l'album NTM du milieu
+     (z local 0,70), centre à +2,78 m (haut des cadres +2,32 m,
+     plafond du hall au-dessus) : aucun cadre, écriteau ni passage
+     masqué. Affiché seulement quand la texture est chargée. */
+  (function () {
+    var logoMat56 = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.05, side: THREE.DoubleSide });
+    var logo56 = new THREE.Mesh(new THREE.PlaneGeometry(1.00, 0.52), logoMat56);
+    logo56.name = 'LogoShadeRadioHall';
+    logo56.position.set(SX(3.74), FR + 2.78, SZ(0.70));
+    logo56.rotation.y = Math.PI / 2;
+    logo56.visible = false;
+    G.add(logo56);
+    var tl56 = new THREE.TextureLoader();
+    function onLogo56(t) { t.encoding = THREE.sRGBEncoding; logoMat56.map = t; logoMat56.needsUpdate = true; logo56.visible = true; }
+    tl56.load('logo-shade-radio-alpha.png?v=' + ASSET_VERSION, onLogo56, undefined, function () {
+      tl56.load('assets/logo-shade-radio-alpha.png?v=' + ASSET_VERSION, onLogo56, undefined, function () {});
+    });
+    logo56.updateMatrixWorld(true);
+    var bb56 = new THREE.Box3().setFromObject(logo56);
+    registerFadeWall(logo56, bb56.min.x, bb56.min.z, bb56.max.x, bb56.max.z,
+      'studio', bb56.min.y, bb56.max.y, 'furn');
+  })();
   G.updateMatrixWorld(true);
   G.traverse(function (o) { o.matrixAutoUpdate = false; });
 }
@@ -7229,12 +7286,61 @@ function applyFallback(key) {
   }
 }
 /* ---------- Personnage ---------- */
+/* ?v=56 — TENUE DE BAIN (demande de Naya : plus de T-shirt ni de
+   jean dans la baignoire, en caleçon simplement). Le personnage
+   validé est UN mesh / UNE texture atlas : on ne touche ni au
+   modèle ni à la texture. Shader temporaire piloté par
+   uBathOutfit (0 = tenue normale, restauration exacte ; 1 = bain),
+   recoloration par hauteur en pose de référence (position.y de
+   0 aux pieds à 1 au sommet de la tête, mesuré sur le GLB) :
+   - torse/épaules/manches (y 0,585..0,865, noir du maillot) ->
+     peau (la chaîne dorée, claire et saturée, est conservée) ;
+   - bassin/haut des cuisses (y 0,40..0,585, jean bleu) ->
+     caleçon bleu nuit ;
+   - jambes et pieds (y < 0,40, jean + baskets blanches) -> peau.
+   Tête, cou tatoué, bras (peau/tatouages, non noirs) inchangés. */
+var bathOutfitUniform = { value: 0 };
+function installBathOutfit(inner) {
+  inner.traverse(function (o) {
+    if (!o.isMesh || !o.material || o.material.userData.bathOutfit) return;
+    var mt = o.material;
+    mt.userData.bathOutfit = true;
+    mt.onBeforeCompile = function (shader) {
+      shader.uniforms.uBathOutfit = bathOutfitUniform;
+      shader.vertexShader = 'varying float vBathY;\n' + shader.vertexShader
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n vBathY = position.y;');
+      shader.fragmentShader = ('varying float vBathY;\nuniform float uBathOutfit;\n') + shader.fragmentShader
+        .replace('#include <map_fragment>', `#include <map_fragment>
+        if (uBathOutfit > 0.5) {
+          vec3 bathSkin = vec3(0.85, 0.62, 0.45);
+          float bathLum = dot(diffuseColor.rgb, vec3(0.3333));
+          float bathMax = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+          float bathMin = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+          if (vBathY > 0.585 && vBathY < 0.865) {
+            /* maillot noir (sombre, peu saturé) -> peau ; chaîne dorée conservée */
+            if (bathLum < 0.16) diffuseColor.rgb = bathSkin * (0.82 + bathLum * 1.2);
+          } else if (vBathY >= 0.40 && vBathY <= 0.585) {
+            /* jean (bleu dominant) -> caleçon bleu nuit */
+            if (diffuseColor.b > diffuseColor.r + 0.03) diffuseColor.rgb = vec3(0.07, 0.09, 0.20) * (0.75 + bathLum);
+          } else if (vBathY < 0.40) {
+            /* jambes/pieds : jean bleu et baskets blanches -> peau */
+            if (diffuseColor.b > diffuseColor.r + 0.03 || bathMin > 0.55)
+              diffuseColor.rgb = bathSkin * (0.80 + bathLum * 0.35);
+          }
+        }`);
+    };
+    mt.customProgramCacheKey = function () { return 'bath-outfit-v56'; };
+    mt.needsUpdate = true;
+  });
+}
+function setBathOutfit(on) { bathOutfitUniform.value = on ? 1 : 0; }
 function buildPlayer(gltf) {
   if (player) { scene.remove(player); }
   player = new THREE.Group();
   if (gltf) {
     var inner = gltf.scene;
     playerInner = inner;   // ?v=50 : échelle réduite en conduite (tête sous le toit)
+    installBathOutfit(inner);   // ?v=56 : caleçon dans le bain (shader réversible, modèle validé intact)
     inner.scale.setScalar(CHAR_SCALE);
     setShadow(inner, true, false);
     player.add(inner);
@@ -7633,7 +7739,7 @@ var VERSIL_SEAT_Y = MADRIDAZ_FLOOR + 0.13;             // origine clip assis (as
 var VERSIL_GREET_TEXT = 'Hey salut fripouilles! Ici tu peux acheter les meilleurs LowRider du coin, alors n\'hésite pas!';
 var VERSIL_WALK_SPEED = 2.2;                          // m/s (clip recalé : 1,9 / 1,59)
 var VERSIL_TALK_DIST = 1.7;                           // distance de conversation (m)
-var VERSIL_GREET_ZONE = { lx: 3.6, lz: 2.6 };         // ?v=55 : zone centrale du showroom (|lx|<=3,6 et |lz|<=2,6, locales) — spawn porte (0 ; 7,2) loin dehors
+var VERSIL_GREET_ZONE = { lx: 6.0, lz: 5.6 };         // ?v=56 : accueil PLUS TÔT (retour Naya : « on fait deux pas et Versil arrive ») — spawn porte local (0 ; 7,2), déclenchement dès lz<=5,6 (~1,6 m à l'intérieur), |lx|<=6 pour couvrir une entrée décalée
 var VERSIL_BUBBLE_MS = 5000;                          // ?v=55 : TOUTE bulle disparaît ~5 s après apparition
 var versilClips = {};                                 // actions du mixer de Versil
 var versilCurrentClip = null;
@@ -8109,7 +8215,7 @@ function versilLocalPos(x, z) {
 }
 function versilInGreetingZone(x, z) {
   var lp = versilLocalPos(x, z);
-  return Math.abs(lp.lx) <= VERSIL_GREET_ZONE.lx + 1e-6 && Math.abs(lp.lz) <= VERSIL_GREET_ZONE.lz + 1e-6;
+  return Math.abs(lp.lx) <= VERSIL_GREET_ZONE.lx + 1e-6 && lp.lz <= VERSIL_GREET_ZONE.lz + 1e-6;   // ?v=56 : lz décroît vers le fond ; tout point à >=1,6 m de la porte déclenche, spawn (lz=7,2) non
 }
 /* ?v=55 — déclencheur accueil : seulement joueur au milieu du
    local, à pied, libre, Versil chargé, une fois par entrée
@@ -10735,6 +10841,7 @@ function defineInteractables() {
     action: function () {
       if (S.bathing) {
         S.bathing = false;
+        setBathOutfit(false);   // ?v=56 : tenue normale restaurée exactement
         if (bathWaterGroup) bathWaterGroup.visible = false;   // ?v=55 : on vide la cuve en sortant
         player.position.set(HX(7.05), HOUSE_FLOOR_RDC, HZ(-6.55));
         playerHeading = 0;   // face à la pièce (sud)
@@ -10751,6 +10858,7 @@ function defineInteractables() {
         player.rotation.y = playerHeading;
         snapInteriorCamera();
         S.bathing = true;
+        setBathOutfit(true);   // ?v=56 : en caleçon dans le bain
         if (bathWaterGroup) bathWaterGroup.visible = true;   // ?v=55 : eau + mousse pendant le bain
         playClip('sit', false);   // ?v=55 : pose assise figée (plus lie_down allongé)
         S.inputLocked = false;
