@@ -255,7 +255,7 @@
            fond bleu nuit. L'écran titre n'apparaît qu'après la fin de la
            vidéo ou son passage manuel (bouton, clic, Échap/Entrée). -->
       <div id="screen-intro">
-        <video id="intro-video" src="intro.mp4?v=37" autoplay muted playsinline preload="auto"></video>
+        <video id="intro-video" src="intro.mp4?v=38" autoplay muted playsinline preload="auto"></video>
         <button class="intro-btn" id="btn-intro-sound">🔊 Son</button>
         <button class="intro-btn" id="btn-intro-skip">Passer l'intro ▸</button>
       </div>
@@ -736,7 +736,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '37';
+var ASSET_VERSION = '38';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -5460,7 +5460,8 @@ function playClipOnce(name, thenName) {
 /* =====================================================================
    PASSE ?v=36 — LOCAL MADRIDAZ (concession lowrider de Versil)
    Façade GLB en ville à (96,4 ; -72) face au boulevard ; intérieur
-   quinconce 30 x 18 m sous la ville (z = 600) : sol sombre texturé,
+   quinconce 30 x 18 m sous la ville (z = 600) : sol marbre blanc
+   veiné de Naya (?v=38, dalles 1,20 m, fini brillant),
    murs anthracite texturés, accent rouge au fond nord, vitrine sud,
    néons au plafond, enseigne alpha de Naya au fond, SORTIE au-dessus
    de la porte, fond opaque anti-map (?v=33), plafond en fondu
@@ -5479,12 +5480,15 @@ function buildMadRidazShowroom() {
   var tm = ensureTourMats();
   var env = ensureHouseEnv();
   function solid(hex) { return function () { var cv = document.createElement('canvas'); cv.width = cv.height = 64; var c = cv.getContext('2d'); c.fillStyle = hex; c.fillRect(0, 0, 64, 64); return cv; }; }
+  /* ?v=38 — sol marbre blanc veiné de Naya, fini brillant showroom :
+     repeat (25, 15) sur 30 x 18 m -> dalles de 1,20 x 1,20 m,
+     rugosité basse portée par la carte ARM (0,12-0,22). */
   var floorMat = new THREE.MeshStandardMaterial({
-    map: houseTex('tour-mur-diff.jpg', true, 10, 6, solid('#23262c')),
-    normalMap: houseTex('tour-mur-nor.jpg', false, 10, 6, flatNorImg),
-    aoMap: houseTex('tour-mur-arm.jpg', false, 10, 6, midArmImg),
-    roughnessMap: houseTex('tour-mur-arm.jpg', false, 10, 6, midArmImg),
-    color: 0x4a4d55, roughness: 0.42, metalness: 0.08, envMap: env, envMapIntensity: 0.7
+    map: houseTex('madridaz-sol-marbre-naya-diff.jpg', true, 25, 15, solid('#e8e9ea')),
+    normalMap: houseTex('madridaz-sol-marbre-naya-nor.jpg', false, 25, 15, flatNorImg),
+    aoMap: houseTex('madridaz-sol-marbre-naya-arm.jpg', false, 25, 15, midArmImg),
+    roughnessMap: houseTex('madridaz-sol-marbre-naya-arm.jpg', false, 25, 15, midArmImg),
+    color: 0xffffff, roughness: 1.0, metalness: 0.0, envMap: env, envMapIntensity: 1.0
   });
   var floorGeo = new THREE.BoxGeometry(30, 0.12, 18);
   floorGeo.setAttribute('uv2', floorGeo.attributes.uv);
