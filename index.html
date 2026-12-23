@@ -1009,7 +1009,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '72';
+var ASSET_VERSION = '73';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -9637,26 +9637,22 @@ function buildSalleCinema72() {
   var sort72 = signMesh('SORTIE', 1.6, 0.45, '#137333', true);
   sort72.name = 'SalleCinemaSortie72';
   sort72.position.set(4.88, 2.62, 4.0); sort72.rotation.y = -Math.PI / 2; G72.add(sort72);
-  /* Toile de projection prête pour un futur film : dégradé bleu nuit
-     / fuchsia + identité Shade Radio, posée devant l'écran du GLB. */
-  var cv72 = document.createElement('canvas'); cv72.width = 1024; cv72.height = 444;
-  var c72 = cv72.getContext('2d');
-  var gr72 = c72.createLinearGradient(0, 0, 1024, 444);
-  gr72.addColorStop(0, '#0a1e4a'); gr72.addColorStop(0.55, '#123a7a'); gr72.addColorStop(1, '#4a0a3a');
-  c72.fillStyle = gr72; c72.fillRect(0, 0, 1024, 444);
-  c72.fillStyle = 'rgba(255,63,212,0.85)'; c72.fillRect(0, 404, 1024, 6);
-  c72.fillStyle = 'rgba(47,232,200,0.85)'; c72.fillRect(0, 34, 1024, 6);
-  c72.textAlign = 'center'; c72.fillStyle = '#ffffff';
-  c72.font = '900 104px Arial, sans-serif'; c72.fillText('SHADE RADIO', 512, 225);
-  c72.font = '700 44px Arial, sans-serif'; c72.fillStyle = '#bfe3ff';
-  c72.fillText('100% HIP-HOP CLASSIC', 512, 295);
-  var tex72 = new THREE.CanvasTexture(cv72);
-  tex72.encoding = THREE.sRGBEncoding;
-  var screen72 = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 2.25),
-    new THREE.MeshBasicMaterial({ map: tex72 }));
+  /* ?v=73 (demande Naya) : image How High fournie par Naya projetée
+     sur la toile, pleine image au ratio d'origine 1206x678 (16:9),
+     centrée sur fond noir plein cadre 5,2 x 2,25 m, lumineuse
+     comme une projection (MeshBasicMaterial, aucune lumière ajoutée).
+     Faisceau du projecteur conservé ci-dessous. */
+  var screenBack73 = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 2.25),
+    new THREE.MeshBasicMaterial({ color: 0x050505 }));
+  screenBack73.name = 'EcranProjectionFond73';
+  screenBack73.position.set(-4.06, 1.68, 0); screenBack73.rotation.y = Math.PI / 2;
+  G72.add(screenBack73);
+  var screen72 = new THREE.Mesh(new THREE.PlaneGeometry(2.25 * 1206 / 678, 2.25),
+    new THREE.MeshBasicMaterial({ map: houseTex('cinema-ecran-how-high.jpg', true, 1, 1, solid72('#111111')) }));
   screen72.name = 'EcranProjection72';
   screen72.userData.futureProjection72 = true;
-  screen72.position.set(-4.06, 1.68, 0); screen72.rotation.y = Math.PI / 2;
+  screen72.userData.image73 = 'cinema-ecran-how-high.jpg';
+  screen72.position.set(-4.04, 1.68, 0); screen72.rotation.y = Math.PI / 2;
   G72.add(screen72);
   cinemaScreen72 = screen72;
   /* Faisceau du projecteur : du hublot vers l'écran, translucide. */
