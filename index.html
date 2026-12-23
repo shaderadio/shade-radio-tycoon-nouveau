@@ -526,6 +526,16 @@ var SHELL_CINEMA_POS = { x: 1300, y: -60, z: 0 };
 var CINEMA_FLOOR = SHELL_CINEMA_POS.y + 0.10;
 var CINEMA_POS = { x: 134.5, z: -39 };
 var CINEMA_ANCHOR = { x: 115.6, z: -39, h: -Math.PI / 2 };   // ?v=64 : devant le portail sous les affiches  // sortie face route (ouest)
+/* ?v=72 — SALLE DE PROJECTION : cellule quinconce dédiée derrière le
+   hall (x=1600, 300 m à l'est du hall x=1300), comme la cellule
+   studio derrière le hall de la tour. Porte SALLE 1 du hall (fond
+   est, z=-5,5) -> fondu -> salle ; sortie par la porte éclairée de
+   la salle -> retour dans le hall devant SALLE 1, face au hall. */
+var SHELL_SALLE_CINEMA_POS = { x: 1600, y: -60, z: 0 };
+var SALLE_CINEMA_FLOOR = SHELL_SALLE_CINEMA_POS.y + 0.10;
+var SALLE_CINEMA_SPAWN = { x: 4.15, z: 4.0, h: -Math.PI / 2 };   // dans la salle, devant la porte de sortie, face à l'écran (ouest)
+var SALLE_CINEMA_EXIT_HALL = { x: 11.55, z: -5.5, h: -Math.PI / 2 }; // retour hall devant SALLE 1, face au hall (ouest)
+var cinemaScreen72 = null;   // écran de la salle, prêt pour une future projection
 var HOUSE_FLOOR_RDC = SHELL_HOUSE_POS.y + 0.10;    // sol RDC maison (monde)
 var HOUSE_FLOOR_ETAGE = SHELL_HOUSE_POS.y + 3.29;  // sol étage maison (monde)
 var SAVE_KEY = 'srt2.save.v1';                 // NOUVELLES clés, préfixe srt2. (ancien jeu intouché)
@@ -829,7 +839,8 @@ var IGRIDS = [
   { ox: 116.75, oz: -235.25, cell: 0.25, nx: 128, nz: 76, floorY: 0, b64: "AAAA" }, // ?v=52 showroom MadRidaz au nouvel emplacement (remplacée par buildMadRidazGrid)
   { ox: 688, oz: -7.5, cell: 0.25, nx: 96, nz: 60, floorY: -59.9, b64: "AAAA" }, // ?v=57 hall hôpital quinconce (remplacée par buildHopitalGrid)
   { ox: 987, oz: -8.5, cell: 0.25, nx: 104, nz: 68, floorY: -59.9, b64: "AAAA" }, // ?v=58 hall mairie quinconce (remplacée par buildMairieGrid)
-  { ox: 1287, oz: -8.5, cell: 0.25, nx: 104, nz: 68, floorY: -59.9, b64: "AAAA" } // ?v=60 hall cinéma quinconce (remplacée par buildCinemaGrid)
+  { ox: 1287, oz: -8.5, cell: 0.25, nx: 104, nz: 68, floorY: -59.9, b64: "AAAA" }, // ?v=60 hall cinéma quinconce (remplacée par buildCinemaGrid)
+  { ox: 1594.25, oz: -5.25, cell: 0.25, nx: 50, nz: 42, floorY: -59.9, b64: "AAAA" } // ?v=72 salle de projection quinconce (remplacée par buildSalleCinemaGrid)
 ];
 var igridData = [];
 function decodeIGrids() {
@@ -888,6 +899,8 @@ var S = {
   poseAction: null,        // ?v=23 : id de l'action d'assise en cours hors maison ('poste-emission') — exemption de fondu du meuble utilisé (point 3b)
   inStudioCell: false,     // ?v=27 : le joueur est dans la cellule du petit studio (quinconce), pas dans le hall
   studioDoorCooldownUntil: 0, // ?v=27 : anti-rebond de la porte STUDIO (fondu quinconce)
+  inCinemaSalle: false,    // ?v=72 : le joueur est dans la salle de projection (quinconce), pas dans le hall cinéma
+  cinemaSalleCooldownUntil: 0, // ?v=72 : anti-rebond de la porte SALLE 1 (fondu quinconce)
   lying: false,
   bathing: false,   // ?v=53 suite : dans la baignoire (pose persistante comme le lit)
   busyAction: false,       // une action minutée est en cours
@@ -909,7 +922,7 @@ function saveGame() {
   try {
     var data = {
       v: 1, money: S.money, listeners: S.listeners, gauges: S.gauges,
-      firstEmit: S.firstEmit, isInside: S.isInside, inStudioCell: S.inStudioCell,
+      firstEmit: S.firstEmit, isInside: S.isInside, inStudioCell: S.inStudioCell, inCinemaSalle: S.inCinemaSalle,
       guideStep: S.guideStep, guideOn: S.guideOn, guideAsked: S.guideAsked,
       /* ?v=47 : sauvegarde en conduite = joueur reposé à la portière
          au rechargement (sinon il renaîtrait dans la carrosserie,
@@ -996,7 +1009,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '71';
+var ASSET_VERSION = '72';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1031,7 +1044,8 @@ var FILES = [
   { key: 'mairie', label: 'Mairie', path: 'mairie.glb', size: 1348164 }, // ?v=58 : fichier Drive de Naya « Mairie.zip » (FBX Relebook ggajh618080), 21 913 tris, textures 1024, Draco, échelle réelle 38 x 29,4 x 26,2 m
   { key: 'cinema', label: 'Cinéma', path: 'cinema.glb', size: 5123564 }, // ?v=65
   { key: 'tours', label: 'Tours résidentielles', path: 'tours-residentielles.glb', size: 1009612 },
-  { key: 'chien', label: 'Chien du Local MadRidaz', path: 'chien-madridaz.glb', size: 386540 } // ?v=69 : pitbull Mint.gg CC0 1.0 0 $ vérifié page détail, bringé gris-brun + poitrail blanc + collier chaîne argent, rig + marche/idle maison, garrot ~0,54 m // ?v=67 : pack Drive de Naya « new batiment », 10 variantes FBX, matériau opaque forcé, textures 1024/512, Draco // ?v=65 : modèle COMPLET réintégré (FBX Relebook ggajh293307 de Naya), 109 371 tris, 40 maillages, textures 768, Draco, matériaux corrigés (métallique 1.0->0, cause du rendu noir), échelle 40 x 25 x 17,6 m
+  { key: 'chien', label: 'Chien du Local MadRidaz', path: 'chien-madridaz.glb', size: 386540 }, // ?v=69 : pitbull Mint.gg CC0 1.0 0 $ vérifié page détail, bringé gris-brun + poitrail blanc + collier chaîne argent, rig + marche/idle maison, garrot ~0,54 m // ?v=67 : pack Drive de Naya « new batiment », 10 variantes FBX, matériau opaque forcé, textures 1024/512, Draco // ?v=65 : modèle COMPLET réintégré (FBX Relebook ggajh293307 de Naya), 109 371 tris, 40 maillages, textures 768, Draco, matériaux corrigés (métallique 1.0->0, cause du rendu noir), échelle 40 x 25 x 17,6 m
+  { key: 'salle-cinema', label: 'Salle de projection du cinéma', path: 'salle-cinema.glb', size: 911468 } // ?v=72 : 3DAssets.dev Cinema Multiplex and Foyer CC0 1.0 0 $ vérifié, salle seule extraite (gradins/sièges/écran/cabine), Draco
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
 var loaded = {};   // key -> { status, gltf, loadedBytes }
@@ -1148,7 +1162,7 @@ function loadOneFile(f) {
   }, 75000);
 }
 /* ---------- Scène three.js ---------- */
-var scene, camera, renderer, sunLight;
+var scene, camera, renderer, sunLight, hemiLight72;   // ?v=72 : hemi existante, baissée dans la salle sombre
 var player = null, playerInner = null, playerHeading = PLAYER_START.h, mixer = null, clipActions = {}, currentClip = null;
 var versil = null, versilMixer = null;   // EXTENSION ?v=22 : PNJ Versil dans le hall de la tour (présence seule, aucun collider, aucune interaction)
 var sedan = null;
@@ -2191,6 +2205,24 @@ function buildCollidersAndSurfaces() {
   });
   addSurface(CX60 - 13, -8, CX60 + 13, 8, CINEMA_FLOOR);
   buildCinemaGrid();
+  /* ?v=72 — SALLE DE PROJECTION quinconce (x=1600) : murs, bloc de
+     sièges/gradins, écran et cabine solides ; allée sud en marches
+     (surfaces par rangée), couloirs avant/arrière/nord praticables.
+     Rien devant la porte de sortie (sud-est) ni devant l'écran. */
+  var SX72 = SHELL_SALLE_CINEMA_POS.x, SY72 = SHELL_SALLE_CINEMA_POS.y;
+  addRect(SX72 - 5.35, -5.2, SX72 - 5.0, 5.2, SY72, SY72 + 3.9);      // mur ouest (écran)
+  addRect(SX72 + 5.0, -5.2, SX72 + 5.35, 5.2, SY72, SY72 + 3.9);      // mur est (sortie + hublot)
+  addRect(SX72 - 5.35, -5.35, SX72 + 5.35, -5.0, SY72, SY72 + 3.9);   // mur nord
+  addRect(SX72 - 5.35, 5.0, SX72 + 5.35, 5.35, SY72, SY72 + 3.9);     // mur sud
+  addRect(SX72 - 3.05, -3.04, SX72 + 3.55, 3.04, SY72, SY72 + 2.6);   // gradins + sièges
+  addRect(SX72 - 5.1, -3.35, SX72 - 4.15, 3.35, SY72, SY72 + 3.4);    // écran + estrade
+  addRect(SX72 + 5.0, -1.8, SX72 + 6.7, 1.8, SY72, SY72 + 3.9);       // cabine de projection (non accessible)
+  addSurface(SX72 - 5.0, -5.0, SX72 + 5.0, 5.0, SALLE_CINEMA_FLOOR);
+  [[-3.05, -1.95, 0], [-1.95, -0.85, 0.3], [-0.85, 0.25, 0.6], [0.25, 1.35, 0.9], [1.35, 2.45, 1.2], [2.45, 3.55, 1.5]].forEach(function (r72) {
+    addSurface(SX72 + r72[0], 3.0, SX72 + r72[1], 4.2, SALLE_CINEMA_FLOOR + r72[2]);   // marche d'allée sud
+    addSurface(SX72 + r72[0], -3.04, SX72 + r72[1], 3.04, SALLE_CINEMA_FLOOR + r72[2]); // gradin sous les sièges
+  });
+  buildSalleCinemaGrid();
   /* ?v=69 : colliders des 20 tours aux emprises VISUELLES réelles :
      ville pivotée 23,1 (x) x 12,6 (z) m, banlieue native
      12,6 (x) x 23,1 (z) m (balcons face avenue), entrées libres. */
@@ -2460,6 +2492,33 @@ function buildCinemaGrid() {
   IGRIDS[7].ox = ox; IGRIDS[7].oz = oz; IGRIDS[7].cell = 0.25;
   IGRIDS[7].nx = nx; IGRIDS[7].nz = nz; IGRIDS[7].floorY = CINEMA_FLOOR;
   igridData[7] = data;
+}
+/* ?v=72 — grille de la salle de projection (IGRIDS[8]) : intérieur
+   10 x 10 m libre, bloc sièges/gradins et écran dilatés 0,20 m,
+   cabine bloquée, palier de la porte de sortie recreusé (rien
+   devant la porte). Allée sud, couloirs avant/arrière/nord libres. */
+function buildSalleCinemaGrid() {
+  var ox = SHELL_SALLE_CINEMA_POS.x - 5.75, oz = -5.25, nx = 50, nz = 42;
+  var data = new Uint8Array(Math.ceil(nx * nz / 8));
+  for (var i = 0; i < data.length; i++) data[i] = 0xFF;
+  function setB(cx, cz, blocked) {
+    if (cx < 0 || cz < 0 || cx >= nx || cz >= nz) return;
+    var k = cz * nx + cx;
+    if (blocked) data[k >> 3] |= (1 << (7 - (k & 7))); else data[k >> 3] &= ~(1 << (7 - (k & 7)));
+  }
+  function fill(lx0, lz0, lx1, lz1, blocked, dil) {
+    dil = dil || 0;
+    var cx0 = Math.floor((SHELL_SALLE_CINEMA_POS.x + lx0 - dil - ox) / 0.25), cx1 = Math.floor((SHELL_SALLE_CINEMA_POS.x + lx1 + dil - ox) / 0.25);
+    var cz0 = Math.floor((lz0 - dil - oz) / 0.25), cz1 = Math.floor((lz1 + dil - oz) / 0.25);
+    for (var cz = cz0; cz <= cz1; cz++) for (var cx = cx0; cx <= cx1; cx++) setB(cx, cz, blocked);
+  }
+  fill(-4.85, -4.85, 4.85, 4.85, false);
+  fill(-3.05, -3.04, 3.55, 3.04, true, 0.2);    // gradins + sièges rabattables
+  fill(-5.2, -3.35, -4.15, 3.35, true, 0.2);    // écran + estrade
+  fill(3.7, 3.1, 5.1, 4.9, false);              // palier porte de sortie : rien devant la porte
+  IGRIDS[8].ox = ox; IGRIDS[8].oz = oz; IGRIDS[8].cell = 0.25;
+  IGRIDS[8].nx = nx; IGRIDS[8].nz = nz; IGRIDS[8].floorY = SALLE_CINEMA_FLOOR;
+  igridData[8] = data;
 }
 function buildMadRidazGrid() {
   var ox = mX(0, 9.25), oz = mZ(-15.25, 0), nx = 74, nz = 122;   // ?v=53 : grille pivotée
@@ -3395,6 +3454,12 @@ function lightPresets60(zone) {
     [SHELL_MAIRIE_POS.x - 9, MAIRIE_FLOOR + 4.2, 4, 0.8, 20, 1.6, 0xfff2dc],
     [SHELL_MAIRIE_POS.x + 9, MAIRIE_FLOOR + 4.2, 4, 0.8, 20, 1.6, 0xfff2dc]
   ];
+  if (zone === 'salle-cinema') return [   // ?v=72 : ambiance sombre, écran bleuté + néons fuchsia/bleuté du cinéma, pool constant
+    [SHELL_SALLE_CINEMA_POS.x - 3.4, SALLE_CINEMA_FLOOR + 2.2, 0, 0.85, 15, 1.6, 0x7fb7ff],
+    [SHELL_SALLE_CINEMA_POS.x + 0.5, SALLE_CINEMA_FLOOR + 3.3, 4.2, 0.45, 13, 1.6, 0xff3fd4],
+    [SHELL_SALLE_CINEMA_POS.x + 0.5, SALLE_CINEMA_FLOOR + 3.3, -4.2, 0.45, 13, 1.6, 0x2fe8c8],
+    [SHELL_SALLE_CINEMA_POS.x + 4.4, SALLE_CINEMA_FLOOR + 3.0, 0, 0.30, 11, 1.6, 0xffd9a0]
+  ];
   if (zone === 'cinema') return [
     [SHELL_CINEMA_POS.x - 9, CINEMA_FLOOR + 4.2, -4, 0.7, 20, 1.6, 0xffe8c8],
     [SHELL_CINEMA_POS.x + 9, CINEMA_FLOOR + 4.2, -4, 0.7, 20, 1.6, 0xffe8c8],
@@ -3425,6 +3490,7 @@ function rootZones60(child) {
   var pos = child.position;
   if (pos && pos.y < -40) {
     if (pos.x < -200) return 'maison';
+    if (pos.x > 1450) return 'salle-cinema';   // ?v=72
     if (pos.x > 1150) return 'cinema';
     if (pos.x > 850) return 'mairie';
     if (pos.x > 550) return 'hopital';
@@ -3435,7 +3501,7 @@ function rootZones60(child) {
 }
 function updateZoneVisibility59(force60) {
   if (!scene) return;
-  var zone = S.isInside || 'out';
+  var zone = S.inCinemaSalle ? 'salle-cinema' : (S.isInside || 'out');   // ?v=72
   if (!force60 && zone === zoneCur59 && (zoneTick59++ % 90) !== 0) return;
   zoneCur59 = zone;
   for (var i = 0; i < scene.children.length; i++) {
@@ -3491,7 +3557,7 @@ var ASSET_ZONE60 = {
   'population': 'outonly', 'portes-bois': 'always', 'billard-maison': 'maison',
   'livres-maison': 'maison', 'fontaine-pierre': 'out', 'hopital': 'out',
   'mobilier-hopital': 'hopital', 'aire-jeux': 'out', 'mairie': 'out',
-  'cinema': 'out', 'tours': 'out', 'chien': 'madridaz,out'
+  'cinema': 'out', 'tours': 'out', 'chien': 'madridaz,out', 'salle-cinema': 'salle-cinema'
 };
 
 /* ===== ?v=69 — CHIEN PITBULL DU LOCAL MADRIDAZ =====
@@ -4351,6 +4417,48 @@ function applyAsset(key, gltf) {
           mt.emissive.setHex(0xffffff);
           mt.emissiveIntensity = 0.55;   // suite ?v=65 : couleurs d'origine bien éclairées, plus sombre
           if (mt.color) mt.color.setHex(0xffffff);
+        }
+        mt.needsUpdate = true;
+      });
+    });
+    scene.add(sc);
+  } else if (key === 'salle-cinema') {
+    /* ?v=72 — SALLE DE PROJECTION (3DAssets.dev Cinema Multiplex
+       and Foyer, CC0 1.0, 0 $ vérifié) : salle seule extraite du
+       kit (gradins, sièges rabattables, écran 5,2 x 2,25 m,
+       panneaux acoustiques, bandes lumineuses, enceintes surround,
+       porte de sortie éclairée, hublot + cabine + projecteur),
+       recentrée, mur sud complété, Draco. Colorimétrie assortie au
+       cinéma existant (demande Naya) : néons fuchsia #ff3fd4 /
+       bleuté #2fe8c8 de la devanture, fond violet nuit #2a0a3a des
+       enseignes. Ambiance sombre, aucune lumière ajoutée (pool). */
+    sc.name = 'SalleCinema72';
+    sc.position.set(SHELL_SALLE_CINEMA_POS.x, SALLE_CINEMA_FLOOR, SHELL_SALLE_CINEMA_POS.z);
+    var palette72 = {
+      dark:   [0x17102b, 0.92, 0x000000, 0],        // murs / panneaux acoustiques : violet nuit
+      frame:  [0x2b1b4d, 0.75, 0x000000, 0],        // cadres / estrade : bleu-violet
+      accent: [0x8e1458, 0.88, 0x2a0518, 0.35],     // sièges : fuchsia profond
+      amber:  [0x0f766e, 0.50, 0x2fe8c8, 0.18],     // accents : bleuté du portail
+      cream:  [0xcbb8e8, 0.80, 0x000000, 0],        // panneaux de rangée : lavande pâle
+      teal:   [0x123a5c, 0.95, 0x000000, 0],        // dalles / tapis : indigo profond
+      metal:  [0x8b93a7, 0.35, 0x000000, 0],
+      glow:   [0xff3fd4, 0.30, 0xff3fd4, 1.6],      // bandes lumineuses : néon fuchsia
+      screen: [0x7fb7ff, 0.22, 0x2f7fe8, 0.85],     // écran : bleu lumineux
+      glass:  [0xbfefff, 0.10, 0x2fe8c8, 0.15]      // hublot de projection
+    };
+    sc.traverse(function (o) {
+      if (o.name === 'EcranSalle72') cinemaScreen72 = o;
+      if (!o.isMesh) return;
+      o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false;
+      (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
+        if (!mt) return;
+        var base72 = (mt.name || '').replace(/\.\d+$/, '');
+        var pal72 = palette72[base72];
+        if (pal72) {
+          if (mt.color) mt.color.setHex(pal72[0]);
+          mt.roughness = pal72[1]; mt.metalness = base72 === 'metal' ? 0.65 : 0;
+          if (mt.emissive) { mt.emissive.setHex(pal72[2]); mt.emissiveIntensity = pal72[3]; }
+          if (base72 === 'glass') { mt.transparent = true; mt.opacity = 0.35; }
         }
         mt.needsUpdate = true;
       });
@@ -8630,7 +8738,7 @@ function placeVehicle(key, sc) {
 /* Remplaçants si un GLB échoue : le jeu continue (jamais d'écran noir). */
 function applyFallback(key) {
   if (!scene) return;
-  if (key === 'streamer' || key === 'avions' || key === 'population' || key === 'fontaine-pierre' || key === 'hopital' || key === 'mobilier-hopital' || key === 'aire-jeux' || key === 'mairie' || key === 'cinema' || key === 'tours' || key === 'chien') return; // ?v=57 : échec = lieu absent mais jeu jouable, jamais d'écran noir   // ?v=54 : échec fontaine = anciennes conservées
+  if (key === 'streamer' || key === 'avions' || key === 'population' || key === 'fontaine-pierre' || key === 'hopital' || key === 'mobilier-hopital' || key === 'aire-jeux' || key === 'mairie' || key === 'cinema' || key === 'tours' || key === 'chien' || key === 'salle-cinema') return; // ?v=57 : échec = lieu absent mais jeu jouable, jamais d'écran noir   // ?v=54 : échec fontaine = anciennes conservées
   /* ?v=36 : échec silencieux — maison/tour/showroom restent jouables
      (coques procédurales), la végétation du pack reste en place tant
      que le remplacement n'est pas chargé (jamais d'arbres retirés
@@ -9441,13 +9549,124 @@ function buildCinema60() {
   sort60.position.set(-12.93, 3.55, 0); sort60.rotation.y = Math.PI / 2; G60.add(sort60);
   var salles60 = signMesh('SALLES', 3.4, 0.75, '#2a0a3a', true);
   salles60.position.set(12.90, 4.05, 0); salles60.rotation.y = -Math.PI / 2; G60.add(salles60);   // ?v=71 : plus de chevauchement coplanaire avec ACCUEIL (z-fighting)
-  /* Portes des salles (décor, futures salles de projection) */
+  /* Portes des salles : SALLE 1 = entrée fonctionnelle de la salle
+     de projection (?v=72, fondu quinconce, écriteau ENTRÉE) ;
+     SALLE 2 reste décorative pour l'instant. Rien devant les portes. */
   var doorMat60 = new THREE.MeshStandardMaterial({ color: 0x3a2a4a, roughness: 0.8, envMap: env60, envMapIntensity: 0.3 });
   [-5.5, 5.5].forEach(function (dz, di) {
     var dm = box60(0.09, 2.6, 1.7, doorMat60, 12.95, 1.3, dz, G60); dm.castShadow = false;
     var lab = signMesh('SALLE ' + (di + 1), 1.5, 0.42, '#2a0a3a', true);
     lab.position.set(12.88, 2.95, dz); lab.rotation.y = -Math.PI / 2; G60.add(lab);
+    if (di === 0) {
+      var ent72 = signMesh('ENTRÉE', 1.5, 0.42, '#137333', true);
+      ent72.name = 'CinemaSalle1Entree72';
+      ent72.position.set(12.88, 3.45, dz); ent72.rotation.y = -Math.PI / 2; G60.add(ent72);
+    }
   });
+  scene.updateMatrixWorld(true);
+}
+
+/* =====================================================================
+   ?v=72 — COQUE DE LA SALLE DE PROJECTION (cellule quinconce
+   x=1600) : plafond, fond opaque, cabine de projection (plateforme
+   + murs derrière le hublot), néons fuchsia/bleuté assortis à la
+   devanture, écriteaux SALLE 1 / SORTIE, écran prêt pour une future
+   projection (toile nommée EcranProjection72) et faisceau du
+   projecteur. Le mobilier/les gradins viennent du GLB salle-cinema.
+   Aucune lumière ponctuelle ajoutée : pool constant par zone.
+   ===================================================================== */
+var salleCinema72Built = false;
+function buildSalleCinema72() {
+  if (!scene || salleCinema72Built) return;
+  salleCinema72Built = true;
+  function solid72(hex) { return function () { var cv = document.createElement('canvas'); cv.width = cv.height = 64; var c = cv.getContext('2d'); c.fillStyle = hex; c.fillRect(0, 0, 64, 64); return cv; }; }
+  var env72 = ensureHouseEnv();
+  function pbr72(base, rx, ry, tint, rough) {
+    return new THREE.MeshStandardMaterial({
+      map: houseTex(base + '-diff.jpg', true, rx, ry, solid72('#241536')),
+      normalMap: houseTex(base + '-nor.jpg', false, rx, ry, flatNorImg),
+      aoMap: houseTex(base + '-arm.jpg', false, rx, ry, midArmImg), aoMapIntensity: 0.7,
+      roughnessMap: houseTex(base + '-arm.jpg', false, rx, ry, midArmImg),
+      color: tint || 0xffffff, roughness: rough === undefined ? 1.0 : rough, metalness: 0.0,
+      envMap: env72, envMapIntensity: 0.25
+    });
+  }
+  var G72 = new THREE.Group();
+  G72.name = 'SalleCinemaCoque72';
+  G72.userData.srtZone60 = 'salle-cinema';
+  G72.position.set(SHELL_SALLE_CINEMA_POS.x, SALLE_CINEMA_FLOOR, SHELL_SALLE_CINEMA_POS.z);
+  scene.add(G72);
+  function box72(w, h, d, mat, x, y, z) {
+    var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z); m.castShadow = false; m.receiveShadow = true;
+    G72.add(m); return m;
+  }
+  var back72 = new THREE.Mesh(new THREE.BoxGeometry(15, 7, 12.5),
+    new THREE.MeshBasicMaterial({ color: 0x0d0716, side: THREE.BackSide }));
+  back72.position.set(0.55, 2.6, 0); G72.add(back72);
+  var floor72 = box72(12.3, 0.10, 10.4, pbr72('madridaz-tapis-velours-naya', 10, 9, 0x6b3a8a, 0.95), 0.55, -0.05, 0);
+  floor72.castShadow = false;
+  var ceil72 = box72(12.3, 0.16, 10.4, pbr72('tour-mur', 5, 4, 0x3a2a55, 1.0), 0.55, 3.93, 0);
+  registerFadeWall(ceil72, SHELL_SALLE_CINEMA_POS.x - 5.6, -5.2, SHELL_SALLE_CINEMA_POS.x + 6.7, 5.2,
+    'salle-cinema', SALLE_CINEMA_FLOOR + 3.85, SALLE_CINEMA_FLOOR + 4.01, 'ceil-mid');
+  var bandMat72 = pbr72('studio-panneau-noir-naya', 4, 0.2, 0x4a3a6e, 0.9);
+  box72(0.3, 0.35, 10.4, bandMat72, -5.15, 3.72, 0);   // bandeau ouest au-dessus de l'écran
+  box72(0.3, 0.35, 10.4, bandMat72, 5.15, 3.72, 0);    // bandeau est (sortie + hublot)
+  box72(10.6, 0.35, 0.3, bandMat72, 0, 3.72, -5.15);   // bandeau nord
+  box72(10.6, 0.35, 0.3, bandMat72, 0, 3.72, 5.15);    // bandeau sud
+  /* Cabine de projection derrière le hublot (mur est) : plateforme
+     surélevée où reposent projecteur et rack du GLB, murs fermés. */
+  var boothMat72 = pbr72('studio-panneau-noir-naya', 2, 2, 0x554a70, 0.9);
+  box72(1.7, 0.9, 3.6, boothMat72, 5.85, 0.45, 0);     // plateforme cabine (dessus y=0,9)
+  box72(0.25, 3.9, 3.85, boothMat72, 6.72, 1.95, 0);   // fond de cabine
+  box72(1.85, 3.9, 0.25, boothMat72, 5.85, 1.95, -1.85);
+  box72(1.85, 3.9, 0.25, boothMat72, 5.85, 1.95, 1.85);
+  /* Néons assortis à la devanture : fuchsia au sud, bleuté au nord,
+     cadre d'écran bleuté. Émissif visuel seul, aucune lumière. */
+  var neonF72 = new THREE.MeshBasicMaterial({ color: 0xff3fd4 });
+  var neonT72 = new THREE.MeshBasicMaterial({ color: 0x2fe8c8 });
+  box72(9.6, 0.07, 0.07, neonF72, 0, 3.35, 4.96);
+  box72(9.6, 0.07, 0.07, neonT72, 0, 3.35, -4.96);
+  box72(0.07, 0.07, 6.6, neonT72, -4.02, 3.02, 0);
+  box72(0.07, 0.07, 6.6, neonF72, -4.02, 0.30, 0);
+  box72(0.07, 2.5, 0.07, neonF72, 4.96, 1.35, 2.85);   // montant néon près de la porte de sortie
+  /* Écriteaux : SALLE 1 au-dessus du hublot, SORTIE au-dessus de la
+     porte éclairée (rien devant la porte). */
+  var lab72 = signMesh('SALLE 1', 1.9, 0.5, '#2a0a3a', true);
+  lab72.position.set(4.88, 3.30, 0); lab72.rotation.y = -Math.PI / 2; G72.add(lab72);
+  var sort72 = signMesh('SORTIE', 1.6, 0.45, '#137333', true);
+  sort72.name = 'SalleCinemaSortie72';
+  sort72.position.set(4.88, 2.62, 4.0); sort72.rotation.y = -Math.PI / 2; G72.add(sort72);
+  /* Toile de projection prête pour un futur film : dégradé bleu nuit
+     / fuchsia + identité Shade Radio, posée devant l'écran du GLB. */
+  var cv72 = document.createElement('canvas'); cv72.width = 1024; cv72.height = 444;
+  var c72 = cv72.getContext('2d');
+  var gr72 = c72.createLinearGradient(0, 0, 1024, 444);
+  gr72.addColorStop(0, '#0a1e4a'); gr72.addColorStop(0.55, '#123a7a'); gr72.addColorStop(1, '#4a0a3a');
+  c72.fillStyle = gr72; c72.fillRect(0, 0, 1024, 444);
+  c72.fillStyle = 'rgba(255,63,212,0.85)'; c72.fillRect(0, 404, 1024, 6);
+  c72.fillStyle = 'rgba(47,232,200,0.85)'; c72.fillRect(0, 34, 1024, 6);
+  c72.textAlign = 'center'; c72.fillStyle = '#ffffff';
+  c72.font = '900 104px Arial, sans-serif'; c72.fillText('SHADE RADIO', 512, 225);
+  c72.font = '700 44px Arial, sans-serif'; c72.fillStyle = '#bfe3ff';
+  c72.fillText('100% HIP-HOP CLASSIC', 512, 295);
+  var tex72 = new THREE.CanvasTexture(cv72);
+  tex72.encoding = THREE.sRGBEncoding;
+  var screen72 = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 2.25),
+    new THREE.MeshBasicMaterial({ map: tex72 }));
+  screen72.name = 'EcranProjection72';
+  screen72.userData.futureProjection72 = true;
+  screen72.position.set(-4.06, 1.68, 0); screen72.rotation.y = Math.PI / 2;
+  G72.add(screen72);
+  cinemaScreen72 = screen72;
+  /* Faisceau du projecteur : du hublot vers l'écran, translucide. */
+  var beam72 = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 1.05, 9.1, 20, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xbfe3ff, transparent: true, opacity: 0.055,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  beam72.name = 'FaisceauProjecteur72';
+  beam72.position.set(0.45, 1.94, 0);
+  beam72.rotation.z = Math.PI / 2 - 0.057;
+  G72.add(beam72);
   scene.updateMatrixWorld(true);
 }
 
@@ -12139,6 +12358,7 @@ function playerZone() {
   if (S.isInside === 'madridaz') return 'madridaz';   // ?v=36 : showroom quinconce
   if (S.isInside === 'hopital') return 'hopital';     // ?v=57 : hall d'accueil quinconce
   if (S.isInside === 'mairie') return 'mairie';       // ?v=58 : hall mairie quinconce
+  if (S.isInside === 'cinema' && S.inCinemaSalle) return 'salle-cinema'; // ?v=72 : salle de projection quinconce
   if (S.isInside === 'cinema') return 'cinema';       // ?v=60 : hall cinéma quinconce
   if (S.isInside === 'studio') {
     /* ?v=27 : rez-de-chaussée seul — zone 'hall', ou zone 'studio'
@@ -12648,7 +12868,7 @@ function updateCamera(dt) {
      la position locale du joueur (mêmes repères que les
      collisions). ?v=27 : hall RDC ou cellule quinconce. */
   if (!inCar && playerZone() !== 'out') {
-    var shPos = S.isInside === 'maison' ? SHELL_HOUSE_POS : (S.isInside === 'madridaz' ? SHELL_MADRIDAZ_POS : (S.isInside === 'hopital' ? SHELL_HOPITAL_POS : (S.isInside === 'mairie' ? SHELL_MAIRIE_POS : (S.isInside === 'cinema' ? SHELL_CINEMA_POS : (S.inStudioCell ? STUDIO_CELL_POS : SHELL_STUDIO_POS)))));
+    var shPos = S.inCinemaSalle ? SHELL_SALLE_CINEMA_POS : (S.isInside === 'maison' ? SHELL_HOUSE_POS : (S.isInside === 'madridaz' ? SHELL_MADRIDAZ_POS : (S.isInside === 'hopital' ? SHELL_HOPITAL_POS : (S.isInside === 'mairie' ? SHELL_MAIRIE_POS : (S.isInside === 'cinema' ? SHELL_CINEMA_POS : (S.inStudioCell ? STUDIO_CELL_POS : SHELL_STUDIO_POS))))));
     var plx = player.position.x - shPos.x, plz = player.position.z - shPos.z;
     var room = null, floorY = 0, ceilH = 3.55;
     if (S.isInside === 'maison') {
@@ -12662,6 +12882,9 @@ function updateCamera(dt) {
     } else if (playerZone() === 'mairie') {   // ?v=58 : hall 26 x 16 m, paramètres 6,8/3,15 inchangés
       floorY = MAIRIE_FLOOR; ceilH = 4.60;
       room = { x0: -13.0, z0: -8.0, x1: 13.0, z1: 8.0 };
+    } else if (playerZone() === 'salle-cinema') {   // ?v=72 : salle 10 x 10 m, paramètres 6,8/3,15 inchangés
+      floorY = SALLE_CINEMA_FLOOR; ceilH = 3.85;
+      room = { x0: -5.0, z0: -5.0, x1: 5.0, z1: 5.0 };
     } else if (playerZone() === 'cinema') {   // ?v=60 : hall 26 x 16 m, paramètres 6,8/3,15 inchangés
       floorY = CINEMA_FLOOR; ceilH = 4.60;
       room = { x0: -13.0, z0: -8.0, x1: 13.0, z1: 8.0 };
@@ -12698,7 +12921,8 @@ function updateCamera(dt) {
        de fluidité en intérieur, là où le lag faisait « ne pas
        fonctionner » l'ascenseur). La bascule d'ombre tombe pendant
        le fondu de seuil, invisible. */
-    var sunWant = S.isInside ? 0.45 : 1.25;
+    var sunWant = S.inCinemaSalle ? 0.10 : (S.isInside ? 0.45 : 1.25);   // ?v=72 : salle sombre
+    if (hemiLight72) hemiLight72.intensity = dampTo(hemiLight72.intensity, S.inCinemaSalle ? 0.28 : 0.75, 4, dt || 0.016);
     sunLight.intensity = dampTo(sunLight.intensity, sunWant, 4, dt || 0.016);
     var sunShadowWant = !S.isInside;
     if (sunLight.castShadow !== sunShadowWant) sunLight.castShadow = sunShadowWant;
@@ -13221,6 +13445,38 @@ function defineInteractables() {
       });
     }
   });
+  /* ?v=72 — s'asseoir sur un siège de la salle, face à l'écran :
+     siège sud du rang 4 (assise mesurée sur le GLB : dessus
+     y=1,664, centre x=0,74 z=2,625 ; origine = dessus - dessous
+     des fesses du clip sit 0,372 = 1,292, cap -pi/2 face écran,
+     caméra derrière comme le canapé). Approche par l'allée sud,
+     lever = retour debout dans l'allée. */
+  SRT2.registerInteractable({
+    id: 'cinema-siege', radius: 1.7,
+    pos: function () { return { x: SHELL_SALLE_CINEMA_POS.x + 0.8, z: 3.6 }; },
+    available: function () { return S.mode === 'foot' && S.inCinemaSalle && !S.lying && (!S.sitting || S.sitting === 'cinema'); },
+    label: function () { return S.sitting === 'cinema' ? 'Se lever' : "S'asseoir face à l'écran"; },
+    sub: function () { return S.sitting === 'cinema' ? '' : 'Salle 1'; },
+    action: function () {
+      if (S.sitting === 'cinema') {
+        S.sitting = null;
+        S.actionCamYaw = null;
+        player.position.set(SHELL_SALLE_CINEMA_POS.x + 0.8, SALLE_CINEMA_FLOOR + 0.9, 3.6);
+        playerHeading = -Math.PI / 2;
+        player.rotation.y = playerHeading;
+        camYaw = playerHeading;
+        playClip('idle');
+        return;
+      }
+      player.position.set(SHELL_SALLE_CINEMA_POS.x + 0.74, SALLE_CINEMA_FLOOR + 1.292, 2.625);
+      playerHeading = -Math.PI / 2;
+      player.rotation.y = playerHeading;
+      S.sitting = 'cinema';
+      S.actionCamYaw = -Math.PI / 2;
+      camYaw = playerHeading;
+      playClip('sit');
+    }
+  });
   SRT2.registerInteractable({
     id: 'voiture', radius: 3.4,
     pos: function () {
@@ -13295,6 +13551,39 @@ function exitStudioCell() {
     S.studioDoorCooldownUntil = Date.now() + 900;
   }, 140).then(function () { buildGuidePath(); saveGame(); });
 }
+/* ?v=72 — PORTE SALLE 1 EN FONDU QUINCONCE (comme toute entrée de
+   pièce du jeu, précision Naya) : fondu au noir à la porte SALLE 1
+   du hall, apparition dans la salle devant la porte de sortie,
+   face à l'écran ; sortie par la porte éclairée de la salle,
+   retour dans le hall devant SALLE 1, face au hall. Écriteaux
+   ENTRÉE (hall) / SORTIE (salle), rien devant les portes,
+   anti-rebond après chaque passage. */
+function enterCinemaSalle() {
+  cancelWalk();
+  setGuideLineVisible(false);
+  fadeTransition(function () {
+    S.inCinemaSalle = true;
+    player.position.set(SHELL_SALLE_CINEMA_POS.x + SALLE_CINEMA_SPAWN.x, SALLE_CINEMA_FLOOR, SALLE_CINEMA_SPAWN.z);
+    playerHeading = SALLE_CINEMA_SPAWN.h;
+    player.rotation.y = playerHeading;
+    camYaw = playerHeading;
+    snapInteriorCamera();
+    S.cinemaSalleCooldownUntil = Date.now() + 900;
+  }, 140).then(function () { buildGuidePath(); saveGame(); });
+}
+function exitCinemaSalle() {
+  cancelWalk();
+  setGuideLineVisible(false);
+  fadeTransition(function () {
+    S.inCinemaSalle = false;
+    player.position.set(SHELL_CINEMA_POS.x + SALLE_CINEMA_EXIT_HALL.x, CINEMA_FLOOR, SALLE_CINEMA_EXIT_HALL.z);
+    playerHeading = SALLE_CINEMA_EXIT_HALL.h;
+    player.rotation.y = playerHeading;
+    camYaw = playerHeading;
+    snapInteriorCamera();
+    S.cinemaSalleCooldownUntil = Date.now() + 900;
+  }, 140).then(function () { buildGuidePath(); saveGame(); });
+}
 function enterBuilding(entry) {
   cancelWalk();
   /* ?v=63 (retour Naya : le trait le suivait dans le cinéma/la
@@ -13308,6 +13597,7 @@ function enterBuilding(entry) {
   fadeTransition(function () {
     S.isInside = entry.id;
     S.inStudioCell = false;
+    S.inCinemaSalle = false;   // ?v=72
     if (entry.id === 'madridaz') prepareVersilGreeting();   // ?v=55 : arme l'accueil pendant le fondu, aucune scène à la porte
     player.position.set(entry.shell.x + entry.spawn.lx, entry.spawn.y, entry.shell.z + entry.spawn.lz);
     playerHeading = entry.spawn.h;   // yaw aligné sur le sens d'entrée : aucune rotation surprise
@@ -13328,6 +13618,7 @@ function exitBuilding(entry) {
     if (entry.id === 'madridaz') versilOnExitMadRidaz();   // ?v=52 : sortie annule vie/interaction
     S.isInside = null;
     S.inStudioCell = false;
+    S.inCinemaSalle = false;   // ?v=72
     player.position.set(entry.anchor.x, 0, entry.anchor.z);
     playerHeading = entry.anchor.h;
     player.rotation.y = playerHeading;
@@ -13345,6 +13636,13 @@ function exitBuilding(entry) {
 }
 function updateTransitions() {
   if (!S.started || transitionBusy || S.inputLocked || S.busyAction || S.mode !== 'foot' || !player || S.lying || S.bathing || S.sitting) return;
+  /* Porte SALLE 1 (fondu quinconce ?v=72), avant les seuils de bâtiment. */
+  if (S.isInside === 'cinema' && Date.now() >= (S.cinemaSalleCooldownUntil || 0)) {
+    var px72 = player.position.x - SHELL_CINEMA_POS.x, pz72 = player.position.z;
+    var sx72 = player.position.x - SHELL_SALLE_CINEMA_POS.x;
+    if (!S.inCinemaSalle && px72 >= 12.35 && pz72 >= -6.35 && pz72 <= -4.65) { enterCinemaSalle(); return; }
+    if (S.inCinemaSalle && sx72 >= 4.45 && pz72 >= 3.2 && pz72 <= 4.8) { exitCinemaSalle(); return; }
+  }
   /* Porte STUDIO (fondu quinconce ?v=27), avant les seuils de bâtiment. */
   if (S.isInside === 'studio' && Date.now() >= (S.studioDoorCooldownUntil || 0)) {
     var px = player.position.x, pz = player.position.z;
@@ -14467,6 +14765,7 @@ function buildGuidePathCompute() {
   function hopitalLeg(tx, tz) { ileg(5, tx, tz); }    // ?v=57 : grille du hall hôpital
   function mairieLeg(tx, tz) { ileg(6, tx, tz); }     // ?v=58 : grille du hall mairie
   function cinemaLeg(tx, tz) { ileg(7, tx, tz); }     // ?v=60 : grille du hall cinéma
+  function salleCinemaLeg(tx, tz) { ileg(8, tx, tz); }   // ?v=72 : grille de la salle de projection
   function studioLeg(tx, tz, targetGi) {
     var giS = S.inStudioCell ? 3 : 2;
     if (targetGi < 0) targetGi = giS;
@@ -14493,7 +14792,8 @@ function buildGuidePathCompute() {
     guidePath = []; guideRoute = []; buildGuideLine(); guideSig = guideSignature(); return;
   }
   if (S.navTarget) {
-    if (S.navTarget === 'maison') {
+    if (S.inCinemaSalle) { salleCinemaLeg(SHELL_SALLE_CINEMA_POS.x + 4.4, 4.0); }   // ?v=72 : sortir de la salle d'abord, suite après le fondu
+    else if (S.navTarget === 'maison') {
       if (S.isInside === 'maison') { /* ?v=53 suite : déjà arrivé, aucun trait à l'intérieur */ }
       else if (S.isInside === 'studio') studioLeg(SX(13.0), SZ(0), 2);   // sortir de la tour d'abord ; la suite après le franchissement du seuil
       else if (S.isInside === 'madridaz') madridazLeg(mX(0, 8.6), mZ(0, 8.6));   // ?v=36 : sortir du showroom d'abord
@@ -14560,6 +14860,15 @@ function buildGuidePathCompute() {
       else if (S.isInside === 'cinema') cinemaLeg(SHELL_CINEMA_POS.x - 12.4, 0);   // ?v=60
       else doorLeg(studioE);                                             // en ville : rues -> entrée de la tour
     }
+    guidePath = pts; guideRoute = pts.slice();
+    guideBuildPos = { x: startX, z: startZ };
+    guideSig = guideSignature(); guideLastBuildMs = Date.now();
+    guideDevSince = 0; guideWrongSince = 0; guideMinRemaining = Infinity;
+    buildGuideLine();
+    return;
+  }
+  if (S.inCinemaSalle) {   // ?v=72 : guide débutant dans la salle = vers la sortie
+    salleCinemaLeg(SHELL_SALLE_CINEMA_POS.x + 4.4, 4.0);
     guidePath = pts; guideRoute = pts.slice();
     guideBuildPos = { x: startX, z: startZ };
     guideSig = guideSignature(); guideLastBuildMs = Date.now();
@@ -14915,7 +15224,7 @@ function endGuide(finished) {
 /* ---------- Guidage libre des boutons HUD « Maison » / « Studio » ----------
    (passe corrective : remplace les marqueurs flottants supprimés) */
 var guideSig = '';
-function guideSignature() { return S.guideStep + '|' + (S.navTarget || '') + '|' + (S.isInside || '') + '|' + (S.inStudioCell ? 'cell' : 'hall') + '|' + (S.guideOn ? 1 : 0) + '|' + S.mode; }   // ?v=52 : mode inclus
+function guideSignature() { return S.guideStep + '|' + (S.navTarget || '') + '|' + (S.isInside || '') + '|' + (S.inCinemaSalle ? 'salle' : (S.inStudioCell ? 'cell' : 'hall')) + '|' + (S.guideOn ? 1 : 0) + '|' + S.mode; }   // ?v=52 : mode inclus
 function refreshNavBtns() {
   var bm = $('btn-nav-maison'), bs = $('btn-nav-studio'), bd = $('btn-nav-madridaz');
   if (bm) bm.classList.toggle('active', S.navTarget === 'maison');
@@ -15538,7 +15847,7 @@ function initScene() {
   camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 1600);
   camera.position.set(PLAYER_START.x - 6, 4, PLAYER_START.z - 8);
 
-  var hemi = new THREE.HemisphereLight(0xcfe4ff, 0x71855c, 0.75);   // ?v=25 : 0,85 -> 0,75, ambiance moins criarde
+  var hemi = new THREE.HemisphereLight(0xcfe4ff, 0x71855c, 0.75); hemiLight72 = hemi;   // ?v=25 : 0,85 -> 0,75, ambiance moins criarde
   scene.add(hemi);
   sunLight = new THREE.DirectionalLight(0xfff1d6, 1.25);  // lumière chaude
   sunLight.castShadow = true;
@@ -15680,6 +15989,20 @@ function startGame() {
           }
         }
       }
+      if (save.isInside === 'cinema' && save.inCinemaSalle && player) {
+        /* ?v=72 : rechargement dans la salle — hors plan, mauvaise
+           hauteur ou sauvegarde prise assis = retour au palier de la
+           porte de sortie, face à l'écran. */
+        var slx = player.position.x - SHELL_SALLE_CINEMA_POS.x, slz = player.position.z;
+        if (Math.abs(slx) > 4.9 || Math.abs(slz) > 4.9 ||
+            player.position.y < SALLE_CINEMA_FLOOR - 0.3 || player.position.y > SALLE_CINEMA_FLOOR + 1.8 ||
+            (slx > -3.2 && slx < 3.7 && slz > -3.2 && slz < 3.2)) {
+          player.position.set(SHELL_SALLE_CINEMA_POS.x + SALLE_CINEMA_SPAWN.x, SALLE_CINEMA_FLOOR, SALLE_CINEMA_SPAWN.z);
+          playerHeading = SALLE_CINEMA_SPAWN.h; camYaw = playerHeading;
+        }
+        S.inCinemaSalle = true;
+        S.cinemaSalleCooldownUntil = Date.now() + 1000;
+      }
       S.doorCooldownUntil = Date.now() + 1000;
       snapInteriorCamera(); // rechargement en intérieur : snap d'arrivée, comme par une porte
     }
@@ -15698,13 +16021,16 @@ function startGame() {
       maison: { x: HX(0), y: HOUSE_FLOOR_RDC, z: HZ(6.6), h: Math.PI, inside: 'maison' },
       hall:   { x: SX(11.6), y: STUDIO_FLOOR_RDC, z: SZ(0), h: -Math.PI / 2, inside: 'studio' },   // ?v=27 : arrivée face au bar d'accueil
       studio: { x: cellX(STUDIO_CELL_SPAWN.x), y: STUDIO_FLOOR_RDC, z: cellZ(STUDIO_CELL_SPAWN.z), h: STUDIO_CELL_SPAWN.h, inside: 'studio', cell: true },   // ?v=27 : cellule quinconce 50 m²
-      madridaz: { x: mX(0, 7.2), y: MADRIDAZ_FLOOR, z: mZ(0, 7.2), h: Math.PI / 2, inside: 'madridaz' }   // ?v=53 : showroom pivoté, face aux lowriders
+      madridaz: { x: mX(0, 7.2), y: MADRIDAZ_FLOOR, z: mZ(0, 7.2), h: Math.PI / 2, inside: 'madridaz' },   // ?v=53 : showroom pivoté, face aux lowriders
+      'salle-cinema': { x: SHELL_SALLE_CINEMA_POS.x + SALLE_CINEMA_SPAWN.x, y: SALLE_CINEMA_FLOOR, z: SALLE_CINEMA_SPAWN.z, h: SALLE_CINEMA_SPAWN.h, inside: 'cinema', salle: true }   // ?v=72 : salle de projection
     }[gotoName];
     if (GP) {
       player.position.set(GP.x, GP.y, GP.z);
       playerHeading = GP.h; camYaw = GP.h;
       S.isInside = GP.inside;
       S.inStudioCell = !!GP.cell;
+      S.inCinemaSalle = !!GP.salle;   // ?v=72
+      S.cinemaSalleCooldownUntil = Date.now() + 1000;
       S.studioDoorCooldownUntil = Date.now() + 1000;
       S.doorCooldownUntil = Date.now() + 1000;
       S.guideAsked = true; S.guideOn = false;
@@ -15969,6 +16295,7 @@ function initUI() {
   safeBoot62('buildHopital57', buildHopital57);
   safeBoot62('buildMairie58', buildMairie58);
   safeBoot62('buildCinema60', buildCinema60);
+  safeBoot62('buildSalleCinema72', buildSalleCinema72);
   safeBoot62('buildBanlieue67', buildBanlieue67);
   safeBoot62('buildCollidersAndSurfaces', buildCollidersAndSurfaces);
   safeBoot62('defineInteractables', defineInteractables);
