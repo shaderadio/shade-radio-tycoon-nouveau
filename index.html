@@ -987,7 +987,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '69';
+var ASSET_VERSION = '70';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -10911,11 +10911,19 @@ function recolorSedanBlue64(v) {
        avant #0d287e, toit #e4e1e4. Matériau réglé plus saturé et
        brillant pour compenser soleil 1,25 + ACES qui délavent :
        bleu roi #0b2380, rugosité 0,16, reflet ciel franc. */
-    var blueMat = new THREE.MeshStandardMaterial({ name: 'SedanBleuRoi69', color: 0x0b2380, roughness: 0.16, metalness: 0.3 });
+    /* ?v=70 (capture jeu Naya CF0EF373) : EXACTEMENT le bleu de la
+       sportive a bandes blanches (car2, muscle car), sans bandes.
+       Mesure sur le vrai car2.glb : peinture atlas PixelColors
+       en degrade de bleus #133153..#3972b5, moyenne ponderee par
+       surface carrosserie/portes #255386 (18,01 m2), materiau
+       d'origine roughness 0,55 metalness 0 SANS envMap. On reprend
+       teinte moyenne + memes parametres, sans le reflet ciel/metal
+       des passes precedentes qui changeaient le rendu en jeu. */
+    var blueMat = new THREE.MeshStandardMaterial({ name: 'SedanBleuSportive70', color: 0x255386, roughness: 0.55, metalness: 0 });
     var whiteMat = new THREE.MeshStandardMaterial({ name: 'SedanToitBlanc64', color: 0xf3efe4, roughness: 0.35, metalness: 0.1 });
     var chromeMat69 = new THREE.MeshStandardMaterial({ name: 'SedanJantesChrome69', color: 0xf2f5f8, roughness: 0.12, metalness: 1.0 });
     var skyEnv = ensureSkyEnv();
-    if (skyEnv) { blueMat.envMap = skyEnv; blueMat.envMapIntensity = 0.85; whiteMat.envMap = skyEnv; whiteMat.envMapIntensity = 0.6; chromeMat69.envMap = skyEnv; chromeMat69.envMapIntensity = 1.4; }
+    if (skyEnv) { whiteMat.envMap = skyEnv; whiteMat.envMapIntensity = 0.6; chromeMat69.envMap = skyEnv; chromeMat69.envMapIntensity = 1.4; }
     /* ?v=66 — CAUSE PROUVÉE du beige persistant : dans sedan1.glb
        réel, les MAILLAGES s'appellent Plane.026/Plane.018/... et
        seuls les NŒUDS parents portent Carrosserie/Porte_* (groupes
