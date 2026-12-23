@@ -787,7 +787,16 @@ function decodeGrid() {
        voitures du pack hors chaussée gardent visuel + collider. */
     var packRects56 = (typeof PACK_CARS_ON_ROAD !== 'undefined' ? PACK_CARS_ON_ROAD : [])
       .map(function (r) { return [r[0] - 0.6, r[1] - 0.6, r[2] + 0.6, r[3] + 0.6]; });
-    [[115, -237, 149, -206], [108, -217, 116, -206], [124, 258, 176, 300], [-54, 258, -26, 298], [22.8, -58.5, 61.4, -19.5], [111, -61, 150, -17]].concat(TOWERS67.map(towerParcel67)).concat(BANLIEUE_ROADS67.map(function (r) { return [r.x0 - 3.2, r.z0 - 3.2, r.x1 + 3.2, r.z1 + 3.2]; })).concat(CLEAN_RECTS69).concat(packRects56).forEach(function (rc) {   // ?v=57 hôpital/aire de jeux + ?v=58 parcelle mairie dégagées
+    /* ?v=71 : + carres des anciennes fontaines (anneau fantome de
+       ~2 m autour des 16 fontaines ville, 522 cellules sans visuel :
+       le maillage etait retire ?v=54, pas la grille) + masques des
+       vegetations exclues (44 cellules fantomes). */
+    var fountainRects71 = (typeof FOUNTAIN_CITY_SPOTS !== 'undefined' ? FOUNTAIN_CITY_SPOTS : [])
+      .map(function (sp) { return [sp[0] - 3.9, sp[1] - 3.9, sp[0] + 3.9, sp[1] + 3.9]; });
+    var vegMaskRects71 = (typeof VEGETATION_PLACEMENTS !== 'undefined' && typeof vegExcluded71 === 'function')
+      ? VEGETATION_PLACEMENTS.concat(VEGETATION_MANUAL).filter(vegExcluded71)
+          .map(function (v) { return [v[7], v[8], v[9], v[10]]; }) : [];
+    [[115, -237, 149, -206], [108, -217, 116, -206], [124, 258, 176, 300], [-54, 258, -26, 298], [22.8, -58.5, 61.4, -19.5], [111, -61, 150, -17]].concat(TOWERS67.map(towerParcel67)).concat(BANLIEUE_ROADS67.map(function (r) { return [r.x0 - 3.2, r.z0 - 3.2, r.x1 + 3.2, r.z1 + 3.2]; })).concat(CLEAN_RECTS69).concat(packRects56).concat(fountainRects71).concat(vegMaskRects71).forEach(function (rc) {   // ?v=57 hôpital/aire de jeux + ?v=58 parcelle mairie dégagées
       /* ?v=56 : itération par INDICES de cellules (bornes incluses) —
          l'ancien pas de 1 m depuis une borne fractionnaire ratait
          les cellules de bord des emprises voitures. */
@@ -987,7 +996,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '70';
+var ASSET_VERSION = '71';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1955,6 +1964,20 @@ var VEGETATION_PLACEMENTS = [
    l'emprise de la tour x[23,8 ; 55,8] : écartés), arbres du jardin
    maison, arbuste d'allée hors piscine (celui à (-88,5 ; 194) tombait
    dans la piscine : écarté). Même format, masque = emprise au sol. */
+/* ?v=71 — AUDIT COMPLET (demande Naya : tour point par point,
+   supprimer artefacts/defauts). Predicat d'exclusion vegetation
+   UNIQUE : instances, colliders et grille utilisent la meme liste.
+   Avant : les colliders mairie/cinema survivaient sans visuel
+   (16 RECTS fantomes, haies invisibles sur les parvis) et la grille
+   gardait 44 cellules des masques exclus. Emprise maison ajoutee
+   (haie instanciee dans le batiment). */
+function vegExcluded71(v) {
+  return inCleanZone69(v[1], v[2]) ||
+    (v[1] >= 108 && v[1] <= 156 && v[2] >= -244 && v[2] <= -204) ||
+    (v[1] >= 20 && v[1] <= 64 && v[2] >= -61 && v[2] <= -17) ||
+    (v[1] >= 109 && v[1] <= 152 && v[2] >= -63 && v[2] <= -15) ||
+    (v[1] >= -99.5 && v[1] <= -85.8 && v[2] >= 182.4 && v[2] <= 190.1);
+}
 var VEGETATION_MANUAL = [
   [3, 56, 42, 0.4, 0.9, 0.9, 0.9, 55.6, 41.6, 56.4, 42.4, 8],
   [3, 56, 78, 2.1, 0.95, 0.95, 0.95, 55.6, 77.6, 56.4, 78.4, 8],
@@ -2045,7 +2068,17 @@ var PACK_CARS_ON_ROAD = [
   [238.0, -220.4, 241.2, -214.4],
   [238.0, -23.2, 241.2, -18.4],
   [238.4, 226.8, 241.6, 232.8],
-  [238.8, -151.6, 241.6, -146.0]
+  [238.8, -151.6, 241.6, -146.0],
+  /* ?v=71 audit geometrie reelle : 2 vehicules absents de la liste
+     (long vehicule + voiture en chaussee, sans collider, derniers
+     tris bas en chaussee) et les 2 voitures "conservees hors
+     chaussee" effacees a ~94 % par le masque vegetation (colliders
+     orphelins = blocages invisibles) : toutes retirees proprement,
+     grille degagee par le meme mecanisme. */
+  [-7.6, 184.3, -2.9, 195.6],
+  [67.2, 57.9, 70.0, 63.1],
+  [-132.4, 208.0, -129.2, 212.8],
+  [168.4, 184.4, 170.8, 189.6]
 ];
 function buildCollidersAndSurfaces() {
   /* ===== TOUR : périmètre extérieur (emprise 32,0 x 40,1), gap = entrée est ===== */
@@ -2094,8 +2127,8 @@ function buildCollidersAndSurfaces() {
      chaussée restent (collider ci-dessous) ; les 78 sur la route
      sont retirées du maillage (PACK_CARS_ON_ROAD, applyAsset ville)
      et remplacées par des garées sur trottoirs (parkedSpots). */
-  addRect(-132.4, 208.0, -129.2, 212.8, 0, 1.5);
-  addRect(168.4, 184.4, 170.8, 189.6, 0, 1.5);
+  /* ?v=71 : colliders des 2 voitures pack supprimes (visuel efface
+     par le masque vegetation, emprises ajoutees a PACK_CARS_ON_ROAD). */
   /* ?v=54 : colliders des 18 fontaines ville (vasque 3,78 m,
      hauteur 5,29 m) — le trait cyan les contourne aussi. */
   FOUNTAIN_CITY_SPOTS.forEach(function (sp) {
@@ -2254,6 +2287,11 @@ function buildCollidersAndSurfaces() {
   hRect(12.42, 6.15, 12.87, 6.85, HY, HY + 2.3);           // vitrine à figurines (conservée)
   hRect(11.55, -3.0, 12.25, -2.3, HY, HY + 0.6);           // panier à linge du bain (conservé, décalé ?v=36)
   hRect(-1.90, 0.10, 0.90, 1.50, HY, HY + 0.85);           // ?v=57 : billard vraie taille 2,80 x 1,40 x 0,85 m
+  /* ?v=71 : colliders des 4 plantes clonees maison (pots, audit :
+     traversables, dont 2 dans l'entree et 1 contre le billard). */
+  [[-2.3, -7.7], [2.6, -7.7], [-3.4, 2.6], [-6.2, -7.7]].forEach(function (pl71) {
+    hRect(pl71[0] - 0.3, pl71[1] - 0.3, pl71[0] + 0.3, pl71[1] + 0.3, HY, HY + 1.2);
+  });
   /* Sol unique de la maison agrandie (plain-pied) */
   hSurf(-13, -8.5, 13, 8.5, HOUSE_FLOOR_RDC);
   buildHouseGrid();
@@ -2323,8 +2361,7 @@ function buildCollidersAndSurfaces() {
      Déclarés aux RECTS donc au trait cyan (index spatial, voir
      guideRectBlocked) : le guide contourne arbres et haies. */
   VEGETATION_PLACEMENTS.concat(VEGETATION_MANUAL).forEach(function (v) {
-    if (inCleanZone69(v[1], v[2])) return;   // ?v=69 : district banlieue/raccords/parcelles tours nettoyés
-    if (v[1] >= 108 && v[1] <= 156 && v[2] >= -244 && v[2] <= -204) return;   // ?v=52 : parcelle du nouveau local
+    if (vegExcluded71(v)) return;   // ?v=71 : meme exclusion que les instances (mairie/cinema/maison inclus)
     var code = v[0], sc = Math.max(v[4], v[6]);
     if (code === 5) { addRect(v[7], v[8], v[9], v[10], 0, 1.3); return; }       // haie
     var r = (code <= 3) ? (code === 1 ? 0.45 : 0.35) * sc : 0.55 * sc;          // tronc / buisson
@@ -2338,8 +2375,8 @@ function buildCollidersAndSurfaces() {
    mobilier dilaté 0,20 m, palier d'entrée recreusé après mobilier. */
 var HOPITAL_FURNITURE = [
   [-2.55, -5.0, 2.55, -4.2],        // bureaux d'accueil (2 x 2,38 m)
-  [-11.15, -3.65, -10.45, -1.35], [-11.15, 0.35, -10.45, 2.65],   // chaises ouest
-  [10.45, -3.65, 11.15, -1.35], [10.45, 0.35, 11.15, 2.65],       // chaises est
+  [-11.90, -2.80, -9.70, -2.20], [-11.90, 1.20, -9.70, 1.80],     // chaises ouest (?v=71 : alignes sur les boites GLB, etaient pivotes 90 deg)
+  [9.70, -2.80, 11.90, -2.20], [9.70, 1.20, 11.90, 1.80],         // chaises est (?v=71)
   [-7.15, 5.55, -4.85, 6.25], [4.85, 5.55, 7.15, 6.25],           // chaises sud
   [-4.0, 4.25, -3.2, 5.35], [3.2, 4.25, 4.0, 5.35]                // fauteuils roulants
 ];
@@ -3726,8 +3763,26 @@ function applyAsset(key, gltf) {
              triangles matériau Billboard en hauteur dans le
              secteur cinéma supprimés — propre, aucun flottement,
              on rajoutera des panneaux plus tard. */
-          if (matName55.indexOf('Billboard') >= 0 && cy > 15 &&
-              cx > 108 && cx < 140 && cz > -20 && cz < 2) { removed53++; continue; }
+          if ((matName55.indexOf('Billboard') >= 0 || matName55.indexOf('scrolling') >= 0) && cy > 15 &&
+              ((cx > 108 && cx < 140 && cz > -20 && cz < 2) ||
+               (cx > 40 && cx < 64 && cz > -25 && cz < -5))) { removed53++; continue; }   // ?v=71 : + fragment panneau flottant nord mairie (y 60-63)
+          /* ?v=71 MAISON : aucun clipping de parcelle n'existait, un
+             palmier pack entier (571 tris, sommet y 9,98) traversait
+             le toit. Meme modele que cinema/mairie : clip emprise
+             batiment des triMaxY > 0,35, sol/jardin conserves. */
+          if (triMaxY > 0.35 &&
+              triMaxX > -98.78 && triMinX < -86.52 && triMaxZ > 183.18 && triMinZ < 189.30 &&
+              triRectOverlap55(vx0, vz0, vx1, vz1, vx2, vz2, -98.78, 183.18, -86.52, 189.30)) {
+            var verts71 = [
+              { x: vx0, z: vz0, w: [{ id: id0, p: 1 }] },
+              { x: vx1, z: vz1, w: [{ id: id1, p: 1 }] },
+              { x: vx2, z: vz2, w: [{ id: id2, p: 1 }] }
+            ];
+            var pc71 = clipTriOutsideRect55(verts71, -98.78, 183.18, -86.52, 189.30);
+            for (var pi71 = 0; pi71 < pc71.length; pi71++) pieces55.push(pc71[pi71]);
+            removedMad55++;
+            continue;
+          }
           if (triMaxY > 0.35 &&
               triMaxX > 111 && triMinX < 150 && triMaxZ > -61 && triMinZ < -17 &&
               triRectOverlap55(vx0, vz0, vx1, vz1, vx2, vz2, 111, -61, 150, -17)) {
@@ -3760,7 +3815,10 @@ function applyAsset(key, gltf) {
             removedMad55++;
             continue;
           }
-          if (triMinY < 4.4 && triMaxY > -0.01 &&
+          /* ?v=71 : pleine hauteur (avant triMinY < 4,4 : une couronne
+             de palmier entiere, 764 tris cy 8,5-12, flottait au-dessus
+             du toit, tronc coupe net). */
+          if (triMaxY > 0.35 &&
               triMaxX > 122.4 && triMinX < 141.6 && triMaxZ > -241.6 && triMinZ < -210.4 &&
               triRectOverlap55(vx0, vz0, vx1, vz1, vx2, vz2, 122.4, -241.6, 141.6, -210.4)) {
             var verts55 = [
@@ -5149,7 +5207,14 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
      plus bas) : un échec en cours de construction ne laisse plus
      une maison vide sans coque ni mobilier. */
   var prevShell63 = houseShellGroup;
-  fadeWalls = fadeWalls.filter(function (e) { return e.space !== 'maison'; });   // reconstruction : les anciens murs enregistrés disparaissent avec l'ancien groupe
+  /* ?v=71 : purge limitee aux maillages de l'ANCIENNE coque (avant :
+     tout l'espace 'maison', mobilier charge avant la maison perdait
+     ses entrees fondu selon l'ordre de chargement). */
+  if (prevShell63) {
+    var prevMeshes71 = {};
+    prevShell63.traverse(function (o71) { if (o71.isMesh) prevMeshes71[o71.uuid] = true; });
+    fadeWalls = fadeWalls.filter(function (e) { return !prevMeshes71[e.mesh.uuid]; });
+  }
   slidingDoors = slidingDoors.filter(function (d) { return !d.houseShell; });
   var G = new THREE.Group();
   G.position.set(SHELL_HOUSE_POS.x, HOUSE_FLOOR_RDC, SHELL_HOUSE_POS.z);
@@ -6872,12 +6937,26 @@ function auditRoadParasites64(cityScene, roadIndex, removals) {
       if (baseInRoad(c)) seeded = true;
     });
     if (!seeded) return;
-    if (x1 - x0 > 8.5 || z1 - z0 > 8.5 || y1 - y0 < 1.2 || y1 > 12.5) return;
-    if (y1 <= 2.1 && list.length > 200 && (x1 - x0) * (z1 - z0) > 6) return;   // voiture du pack : retrait dédié existant
-    /* garde anti-bâtiment : composant « mât » seulement (fin ou haut,
-       emprise contenue) — jamais un rez-de-chaussée en bord de carrefour */
-    if (list.length > 700 || (x1 - x0) * (z1 - z0) > 14 ||
-        (Math.min(x1 - x0, z1 - z0) > 1.4 && y1 - y0 <= 4.5)) { rejected64++; return; }
+    /* ?v=71 CLASSE BUS/VAN pack en chaussee (audit geometrie reelle :
+       14 bus/vans ensemences mais rejetes par la garde anti-batiment,
+       + leurs bases et vitres detachees). Emprise vehicule, hauteur
+       vehicule, base dans la chaussee : retires entiers. Les garées
+       hors route ne sont pas ensemencees, jamais touchees. */
+    var dimMax71 = Math.max(x1 - x0, z1 - z0), dimMin71 = Math.min(x1 - x0, z1 - z0);
+    var isBus71 = dimMax71 >= 4.5 && dimMax71 <= 7.5 && dimMin71 >= 2.2 && dimMin71 <= 3.4 &&
+      y0 < 0.6 && y1 - y0 >= 2.0 && y1 - y0 <= 3.4;
+    var isBusBase71 = dimMax71 >= 4.5 && dimMax71 <= 7.5 && dimMin71 >= 2.2 && dimMin71 <= 3.4 &&
+      y0 < 0.6 && y1 <= 1.2 && list.length > 200;
+    if (!isBus71 && !isBusBase71) {
+      if (x1 - x0 > 8.5 || z1 - z0 > 8.5 || y1 - y0 < 1.2 || y1 > 12.5) { rejected64++; return; }
+      if (y1 <= 2.1 && list.length > 200 && (x1 - x0) * (z1 - z0) > 6) { rejected64++; return; }   // voiture du pack : retrait dédié existant
+      /* garde anti-bâtiment : composant « mât » seulement (fin ou haut,
+         emprise contenue) — jamais un rez-de-chaussée en bord de carrefour */
+      if (list.length > 700 || (x1 - x0) * (z1 - z0) > 14 ||
+          (Math.min(x1 - x0, z1 - z0) > 1.4 && y1 - y0 <= 4.5)) { rejected64++; return; }
+    } else {
+      (window.__busBoxes71 = window.__busBoxes71 || []).push([x0, z0, x1, z1]);
+    }
     components++;
     list.forEach(function (i) {
       var c = cand[i], key = c.mesh.uuid;
@@ -6926,7 +7005,32 @@ function auditRoadParasites64(cityScene, roadIndex, removals) {
     });
     if (!added65) break;
   }
-  var after = rejected64;   // composants ensemencés épargnés par les gardes (bâtiments/voitures)
+  /* ?v=71 : petits composants detaches (vitres) dans l'emprise d'un
+     bus retire, sous 3,2 m : retires aussi, aucun fragment flottant. */
+  if (window.__busBoxes71 && window.__busBoxes71.length) {
+    Object.keys(comps).forEach(function (root) {
+      var list = comps[root];
+      if (list.length > 60 || removedSet[list[0]]) return;
+      var bx0 = 1e9, bx1 = -1e9, by1 = -1e9, bz0 = 1e9, bz1 = -1e9;
+      list.forEach(function (i) { var c = cand[i];
+        bx0 = Math.min(bx0, c.minX); bx1 = Math.max(bx1, c.maxX);
+        bz0 = Math.min(bz0, c.minZ); bz1 = Math.max(bz1, c.maxZ);
+        by1 = Math.max(by1, c.maxY); });
+      if (by1 > 3.2) return;
+      var inBus = window.__busBoxes71.some(function (b) {
+        return bx0 >= b[0] - 0.5 && bx1 <= b[2] + 0.5 && bz0 >= b[1] - 0.5 && bz1 <= b[3] + 0.5;
+      });
+      if (!inBus) return;
+      list.forEach(function (i) {
+        var c = cand[i], key = c.mesh.uuid;
+        if (!removals[key]) removals[key] = { mesh: c.mesh, tris: {} };
+        if (!removals[key].tris[c.t]) { removals[key].tris[c.t] = true; removedTris++; }
+        removedSet[i] = true;
+      });
+    });
+    window.__busBoxes71 = null;
+  }
+  var after = rejected64;   // ?v=71 : composants ensemences epargnes par les gardes (batiments/bancs/bases), stat honnete, pas un faux 0
   if (window.console) console.log('[SRT] suite ?v=64 audit parasites chaussée :',
     components, 'composants,', removedTris, 'triangles retirés, restants', after);
   return { removedTris: removedTris, components: components, after: after, candidates: cand.length };
@@ -7270,9 +7374,17 @@ function buildAllRoadOverlays(cityScene) {
         else if (dir === 'S') { x0 = iv[0]; x1 = iv[1]; z0 = pc.z1; z1 = pc.z1 + 0.35; }
         else if (dir === 'W') { z0 = iv[0]; z1 = iv[1]; x0 = pc.x0 - 0.35; x1 = pc.x0; }
         else { z0 = iv[0]; z1 = iv[1]; x0 = pc.x1; x1 = pc.x1 + 0.35; }
-        /* ?v=57 audit : jamais de bande bordure sur une chaussée. */
-        for (var bgi = 0; bgi < pieces.length; bgi++) {
-          var bgp = pieces[bgi];
+        /* ?v=57 audit : jamais de bande bordure sur une chaussée.
+           ?v=71 : le garde-fou ne testait que les pieces ville, pas
+           BANLIEUE_ROADS67 (28 bandes traversaient avenue/raccords,
+           60 m2) ni les parcelles cinema (4 bandes) / parvis
+           MadRidaz (2 bandes coupant l'acces). */
+        var bordureGuards71 = roadPiecesV48.concat([
+          { x0: 111, z0: -61, x1: 150, z1: -17 },
+          { x0: 108, z0: -244, x1: 123, z1: -209 }
+        ]);
+        for (var bgi = 0; bgi < bordureGuards71.length; bgi++) {
+          var bgp = bordureGuards71[bgi];
           var bgox = Math.min(x1, bgp.x1 - 0.02) - Math.max(x0, bgp.x0 + 0.02);
           var bgoz = Math.min(z1, bgp.z1 - 0.02) - Math.max(z0, bgp.z0 + 0.02);
           if (bgox > 0 && bgoz > 0 && bgox * bgoz > 0.001) return;
@@ -7473,7 +7585,7 @@ function buildAllRoadOverlays(cityScene) {
   var audit64 = auditRoadParasites64(cityScene, roadIndexV48, removals);
   stats.parasitesRemoved64 = audit64.removedTris;
   stats.parasiteComponents64 = audit64.components;
-  stats.parasitesAfter64 = audit64.after;
+  stats.parasitesAfter64 = audit64.after;   // ?v=71 : rejetes par garde (bancs/batiments), les bus/vans sont retires par classe dediee
   Object.keys(removals).forEach(function (key) {
     var rem = removals[key], geo = rem.mesh.geometry;
     var idx = geo.index.array, kept = [];
@@ -7645,7 +7757,8 @@ function maskPackVegetation(cityScene) {
          1,5 m dans ces parcelles est masqué. */
       if (cy > 1.5 && geo.attributes.uv &&
           ((cx >= 108 && cx <= 156 && cz >= -63 && cz <= -15) ||
-           (cx >= 14 && cx <= 64 && cz >= -63 && cz <= -15))) {
+           (cx >= 14 && cx <= 64 && cz >= -63 && cz <= -15) ||
+           inCleanZone69(cx, cz))) {   // ?v=71 : + parcelles tours/district (verts clippes orphelins)
         var uvA64 = geo.attributes.uv.array, cu64 = 0, cv64 = 0;
         for (var k64 = 0; k64 < 3; k64++) {
           cu64 += uvA64[idx[t + k64] * 2] / 3;
@@ -7684,7 +7797,7 @@ function buildVegetation(root) {
   if (!scene || vegetationSets.length) return;
   root.updateMatrixWorld(true);
   var all = VEGETATION_PLACEMENTS.concat(VEGETATION_MANUAL).filter(function (v) {
-    return !inCleanZone69(v[1], v[2]) && !(v[1] >= 108 && v[1] <= 156 && v[2] >= -244 && v[2] <= -204) && !(v[1] >= 20 && v[1] <= 64 && v[2] >= -61 && v[2] <= -17) && !(v[1] >= 109 && v[1] <= 152 && v[2] >= -63 && v[2] <= -15);   // ?v=52 local + ?v=58 mairie + ?v=60 parcelle cinéma
+    return !vegExcluded71(v);   // ?v=71 : predicat unique instances/colliders/grille
   });
   var bySpecies = VEGETATION_SPECIES.map(function () { return []; });
   all.forEach(function (v) { bySpecies[v[0]].push(v); });
@@ -8044,7 +8157,7 @@ function buildStudioDeco() {
   onAirHalo.position.set(SX(4.08), FR + 2.60, SZ(STUDIO_DOOR.z));
   G.add(onAirHalo);
   sign('SORTIE', 1.10, 0.28, '#1c1e22', true, cellX(4.70), FR + 2.92, cellZ(1.85), -Math.PI / 2);   // ?v=29 : devant le cadre de la porte cellule
-  sign('ON AIR', 1.05, 0.28, '#c01622', false, cellX(0), FR + 2.62, cellZ(-2.40), 0);   // mur nord de la cellule (pas sur le logo du bureau)
+  sign('ON AIR', 1.05, 0.28, '#c01622', false, cellX(0), FR + 2.62, cellZ(-2.32), 0);   // ?v=71 : devant la face interieure du mur nord (etait noye dans l'epaisseur, invisible)
 
   /* MICRO SHURE SM7B sur bras articulé au bureau de la cellule :
      pince au nord du bureau, micro devant la bouche de l'animateur
@@ -8195,11 +8308,11 @@ function buildTowerGroundFloor() {
   /* ?v=36 : bouteilles cylindriques et tapis salon procéduraux
      SUPPRIMÉS (vraies bouteilles + vrai tapis du GLB tour). */
   var friandises = signMesh('FRIANDISES', 1.02, 0.20, '#1c1e22', true);
-  friandises.position.set(SX(4.70), FR + 2.06, SZ(13.15)); friandises.rotation.y = Math.PI / 2; G.add(friandises);
+  friandises.position.set(SX(3.72), FR + 2.06, SZ(13.15)); friandises.rotation.y = Math.PI / 2; G.add(friandises);   // ?v=71 : plaque au mur (flottait devant la machine)
   var boissons = signMesh('BOISSONS', 0.92, 0.20, '#1c1e22', true);   // ?v=36 : au-dessus du vrai distributeur boissons (centre 4,10 ; 11,15)
-  boissons.position.set(SX(4.56), FR + 2.02, SZ(11.15)); boissons.rotation.y = Math.PI / 2; G.add(boissons);
+  boissons.position.set(SX(3.72), FR + 2.02, SZ(11.15)); boissons.rotation.y = Math.PI / 2; G.add(boissons);   // ?v=71 : plaque au mur
   var cafe = signMesh('CAFÉ', 0.72, 0.20, '#1c1e22', true);
-  cafe.position.set(SX(4.83), FR + 1.86, SZ(15.15)); cafe.rotation.y = Math.PI / 2; G.add(cafe);
+  cafe.position.set(SX(3.72), FR + 1.86, SZ(15.15)); cafe.rotation.y = Math.PI / 2; G.add(cafe);   // ?v=71 : plaque au mur
 
   /* ===== CELLULE STUDIO QUINCONCE : 10,0 x 5,0 m = 50 m² ===== */
   var floorGeo = new THREE.BoxGeometry(10.0, 0.12, 5.0);
@@ -8389,8 +8502,7 @@ function buildTowerGroundFloor() {
     logo56.name = 'LogoShadeRadioHall';
     logo56.position.set(SX(3.86), FR + 2.78, SZ(0.70));   // ?v=69 : meme decalage que les cadres
     logo56.rotation.y = Math.PI / 2;
-    logo56.visible = false;
-    G.add(logo56);
+    G.add(logo56);   // ?v=71 : visible=false APRES registerFadeWall (sinon refuse comme masquage permanent)
     var tl56 = new THREE.TextureLoader();
     function onLogo56(t) { t.encoding = THREE.sRGBEncoding; logoMat56.map = t; logoMat56.needsUpdate = true; logo56.visible = true; }
     tl56.load('logo-shade-radio-alpha.png?v=' + ASSET_VERSION, onLogo56, undefined, function () {
@@ -8400,6 +8512,7 @@ function buildTowerGroundFloor() {
     var bb56 = new THREE.Box3().setFromObject(logo56);
     registerFadeWall(logo56, bb56.min.x, bb56.min.z, bb56.max.x, bb56.max.z,
       'studio', bb56.min.y, bb56.max.y, 'furn');
+    logo56.visible = false;   // affiche seulement quand la texture est chargee
   })();
   G.updateMatrixWorld(true);
   G.traverse(function (o) { o.matrixAutoUpdate = false; });
@@ -9327,7 +9440,7 @@ function buildCinema60() {
   var sort60 = signMesh('SORTIE', 2.2, 0.55, '#137333', true);
   sort60.position.set(-12.93, 3.55, 0); sort60.rotation.y = Math.PI / 2; G60.add(sort60);
   var salles60 = signMesh('SALLES', 3.4, 0.75, '#2a0a3a', true);
-  salles60.position.set(12.93, 3.9, 0); salles60.rotation.y = -Math.PI / 2; G60.add(salles60);
+  salles60.position.set(12.90, 4.05, 0); salles60.rotation.y = -Math.PI / 2; G60.add(salles60);   // ?v=71 : plus de chevauchement coplanaire avec ACCUEIL (z-fighting)
   /* Portes des salles (décor, futures salles de projection) */
   var doorMat60 = new THREE.MeshStandardMaterial({ color: 0x3a2a4a, roughness: 0.8, envMap: env60, envMapIntensity: 0.3 });
   [-5.5, 5.5].forEach(function (dz, di) {
@@ -12081,6 +12194,14 @@ function addInteriorBackdrop(parent, cx, cy, cz, w, h, d, name) {
    de Naya). Par défaut y0/y1 = ±1e6 (mur pleine hauteur, équivalent
    à l'ancien test 2D). */
 function registerFadeWall(mesh, x0, z0, x1, z1, space, y0, y1, kind, opts) {
+  /* ?v=71 : un Group (portes bois STUDIO/cellule) n'a pas de
+     materiau et etait refuse en silence : enregistrer chaque mesh. */
+  if (mesh && !mesh.material && mesh.traverse) {
+    mesh.traverse(function (o71) {
+      if (o71.isMesh && o71.material) registerFadeWall(o71, x0, z0, x1, z1, space, y0, y1, kind, opts);
+    });
+    return;
+  }
   if (!mesh || !mesh.material) return;
   if (isPermanentHidden(mesh)) return;   // ?v=48 : jamais ré-affiché par le fondu
   /* ?v=60 : un maillage = UNE entrée de fondu. Un doublon (même
@@ -12108,7 +12229,14 @@ function registerStudioWalls(sc) {
      enregistrés (Mur_Est, Cloison_Hall, plafond du hall, bureau de
      la cellule). Tout l'étage/ascenseur/régie est masqué et ne doit
      plus jamais intercepter la caméra. */
-  fadeWalls = fadeWalls.filter(function (e) { return e.space !== 'studio'; });
+  /* ?v=71 : purge limitee aux maillages de CE GLB. Avant, tout
+     l'espace 'studio' etait purge : les 53 pochettes + logo hall
+     (enregistres juste avant par buildStudioDeco) etaient
+     systematiquement perdus, mobilier/streamer selon l'ordre de
+     chargement. */
+  var studioMeshes71 = {};
+  sc.traverse(function (o71) { if (o71.isMesh) studioMeshes71[o71.uuid] = true; });
+  fadeWalls = fadeWalls.filter(function (e) { return !studioMeshes71[e.mesh.uuid]; });
   sc.updateMatrixWorld(true);
   function visibleChain(o) {
     for (var q = o; q; q = q.parent) if (q.visible === false) return false;
@@ -13404,6 +13532,59 @@ function carTowerPenetration69(x, z, heading) {
   }
   return worst;
 }
+/* ?v=71 — BERLINE OBB CONTRE TOUS LES RECTS EXTERIEURS + GRILLE
+   (audit : le cercle r=1,7 laissait le nez 1,49-1,59 m dans les
+   murs mairie/cinema/hopital/MadRidaz/maison/fontaines/bati pack ;
+   seules les tours et les vehicules avaient l'OBB). SAT comme
+   carTowerPenetration69, demi-largeur bornee a 1,05 m (retroviseurs
+   repliees : passages etroits preserves), sondes grille aux coins
+   et milieux d'aretes de l'OBB rentree. Depenetration inchangee :
+   depuis un contact, recul/glissement libres, jamais piege. */
+var carRects71 = null;
+function carRectGridPenetration71(x, z, heading) {
+  if (!sedan || !sedan.hit) return 0;
+  if (!carRects71) {
+    carRects71 = RECTS.filter(function (r) { return r.y0 <= 0.5 && r.y1 > 0.5; });
+  }
+  var a = sedan.hit, margin = 0.02;
+  var acx = x + Math.cos(heading) * a.cx + Math.sin(heading) * a.cz;
+  var acz = z - Math.sin(heading) * a.cx + Math.cos(heading) * a.cz;
+  var aAx = [[Math.cos(heading), -Math.sin(heading)], [Math.sin(heading), Math.cos(heading)]];
+  var aHalf = [Math.min(a.hx, 1.05) + margin, Math.min(a.hz, 3.29) + margin];
+  var worst = 0;
+  for (var ri = 0; ri < carRects71.length; ri++) {
+    var r = carRects71[ri];
+    var rcx = (r.x0 + r.x1) / 2, rcz = (r.z0 + r.z1) / 2;
+    var hx = (r.x1 - r.x0) / 2, hz = (r.z1 - r.z0) / 2;
+    var ddx = rcx - acx, ddz = rcz - acz;
+    var rr = hx + hz + 4;
+    if (ddx * ddx + ddz * ddz > rr * rr) continue;
+    var minOverlap = Infinity, separated = false;
+    var axes = [aAx[0], aAx[1], [1, 0], [0, 1]];
+    for (var i = 0; i < 4; i++) {
+      var ax = axes[i];
+      var dist = Math.abs(ddx * ax[0] + ddz * ax[1]);
+      var ra = aHalf[0] * Math.abs(aAx[0][0] * ax[0] + aAx[0][1] * ax[1]) +
+               aHalf[1] * Math.abs(aAx[1][0] * ax[0] + aAx[1][1] * ax[1]);
+      var rb = hx * Math.abs(ax[0]) + hz * Math.abs(ax[1]);
+      var overlap = ra + rb - dist;
+      if (overlap <= 0) { separated = true; break; }
+      if (overlap < minOverlap) minOverlap = overlap;
+    }
+    if (!separated && minOverlap > worst) worst = minOverlap;
+  }
+  /* Sondes grille ville (bati pack sans RECT) : coins + milieux. */
+  var blocked71 = 0;
+  var probes71 = [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]];
+  for (var pi = 0; pi < probes71.length; pi++) {
+    var lx = probes71[pi][0] * (aHalf[0] - 0.08), lz = probes71[pi][1] * (aHalf[1] - 0.08);
+    var wx = acx + aAx[0][0] * lx + aAx[1][0] * lz;
+    var wz = acz + aAx[0][1] * lx + aAx[1][1] * lz;
+    if (gridBlocked(wx, wz)) blocked71++;
+  }
+  if (blocked71) worst = Math.max(worst, 0.20 + blocked71 * 0.05);
+  return worst;
+}
 function updateCar(dt) {
   if (!sedan) return;
   if (S.mode !== 'car') return;
@@ -13441,10 +13622,12 @@ function updateCar(dt) {
      essais axe par axe pour glisser le long de la carrosserie. */
   (function () {
     var startPen = Math.max(carVehiclePenetration(prevX, prevZ, v.heading),
-                            carTowerPenetration69(prevX, prevZ, v.heading));   // ?v=69 : tours incluses
+                            carTowerPenetration69(prevX, prevZ, v.heading),
+                            carRectGridPenetration71(prevX, prevZ, v.heading));   // ?v=71 : RECTS + grille inclus
     function acceptable(x, z) {
       var pen = Math.max(carVehiclePenetration(x, z, v.heading),
-                         carTowerPenetration69(x, z, v.heading));
+                         carTowerPenetration69(x, z, v.heading),
+                         carRectGridPenetration71(x, z, v.heading));
       return startPen > 0 ? pen <= startPen + 1e-6 : pen <= 0;
     }
     if (acceptable(res.x, res.z)) return;
