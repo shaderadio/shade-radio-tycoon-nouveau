@@ -104,12 +104,14 @@
         border-radius:999px;padding:.45rem .9rem;font-weight:800;font-size:.82rem;cursor:pointer;min-height:2.4rem;}
       .map-place.future{opacity:.62;border-style:dashed;cursor:default;}
       .map-note{color:var(--ink-dim);font-weight:700;font-size:.85rem;line-height:1.45;margin:.7rem 0 0;}
-      .gauge{display:flex;align-items:center;gap:.45rem;background:var(--panel);border:1px solid rgba(255,255,255,.14);
-        border-radius:999px;padding:.28rem .6rem .28rem .45rem;min-height:2rem;}
+      /* ?v=77 : jauges raccourcies (120 px max -> 72 px), valeur
+         gardée lisible (.78rem) : l'info tient sans manger l'écran. */
+      .gauge{display:flex;align-items:center;gap:.38rem;background:var(--panel);border:1px solid rgba(255,255,255,.14);
+        border-radius:999px;padding:.26rem .55rem .26rem .42rem;min-height:1.9rem;}
       .gauge svg{flex:0 0 auto;}
-      .gauge .gbar{width:clamp(64px,13vw,120px);height:.5rem;background:rgba(255,255,255,.16);border-radius:99px;overflow:hidden;}
+      .gauge .gbar{width:clamp(44px,8vw,72px);height:.55rem;background:rgba(255,255,255,.16);border-radius:99px;overflow:hidden;}
       .gauge .gbar i{display:block;height:100%;border-radius:99px;transition:width .3s;}
-      .gauge .gval{font-size:.72rem;font-weight:800;color:var(--ink-dim);min-width:2.1em;text-align:right;}
+      .gauge .gval{font-size:.78rem;font-weight:800;color:var(--ink-dim);min-width:2.1em;text-align:right;}
       #g-faim i{background:#ff9f43;} #g-soif i{background:#4db2ff;} #g-energie i{background:#57d977;}
       .hud-topcenter{position:absolute;top:calc(.55rem + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);
         max-width:52vw;}
@@ -1054,7 +1056,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '76';
+var ASSET_VERSION = '77';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -9845,8 +9847,23 @@ function buildVilleCouleur74() {
     bridgeMat76.map.center.set(0.5, 0.5); bridgeMat76.map.rotation = Math.PI / 2;
     bridgeMat76.map.repeat.set(1, 0.85);
     var deck76 = box(10.7, 0.5, 12.6, bridgeMat76, 245.85, -0.17, bz, 'PontCanalV74', true);
-    box(10.7, 0.5, 0.35, mat(0x1d7fd1, 0.6), 245.85, 0.35, bz - 6.1, 'GardePontV74', false);
-    box(10.7, 0.5, 0.35, mat(0x1d7fd1, 0.6), 245.85, 0.35, bz + 6.1, 'GardePontV74b', false);
+    /* ?v=77 (retour Naya : « eau à la place des trottoirs ») : le
+       tablier ne faisait que la chaussée (12,60 m), les trottoirs
+       d'approche s'arrêtaient à x 240,5 et l'eau du canal bordait
+       directement la route. Vrais trottoirs pavés de 3,15 m de
+       chaque côté, continus de l'approche ouest (x 240,5) à la
+       promenade est (x 254,4), dessus à y 0,12 comme les trottoirs
+       d'approche ; l'eau ne reste visible que dans le canal, entre
+       les ponts. Garde-corps repoussés au bord extérieur des
+       trottoirs, sur la seule portée du canal. */
+    [-1, 1].forEach(function (side77) {
+      var walk77 = box(13.9, 0.24, 3.15,
+        extPbrMaterial('trottoir', 7, 2, 0xd8d8d8),
+        247.45, 0.0, bz + side77 * 7.875, 'TrottoirPontCanalV77', false);
+      walk77.receiveShadow = true;
+      box(10.7, 0.5, 0.35, mat(0x1d7fd1, 0.6), 245.85, 0.37,
+        bz + side77 * 9.27, side77 < 0 ? 'GardePontV74' : 'GardePontV74b', false);
+    });
   });
   /* ?v=75 plage esprit photo Naya : baie courbe, sable orange,
      sable mouillé, écume, mer turquoise à reflets roses/blancs. */
