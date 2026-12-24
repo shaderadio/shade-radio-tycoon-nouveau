@@ -294,7 +294,7 @@
            fond bleu nuit. L'écran titre n'apparaît qu'après la fin de la
            vidéo ou son passage manuel (bouton, clic, Échap/Entrée). -->
       <div id="screen-intro">
-        <video id="intro-video" src="intro.mp4?v=74" autoplay muted playsinline preload="auto"></video>
+        <video id="intro-video" src="intro.mp4?v=75" autoplay muted playsinline preload="auto"></video>
         <button class="intro-btn" id="btn-intro-sound">🔊 Son</button>
         <button class="intro-btn" id="btn-intro-skip">Passer l'intro ▸</button>
       </div>
@@ -1043,7 +1043,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '74';
+var ASSET_VERSION = '75';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -9329,8 +9329,10 @@ var STADE74_ANCHOR = { x: -165, z: 262.5, h: Math.PI };
    spawn (audit sim : 0 route / 0 porte / 0 ancre). */
 var V74_PALMS = [];
 (function () {
-  for (var i = 0; i < 18; i++) {
-    V74_PALMS.push([i % 2 ? 269.5 : 256, -272 + i * 32, 0.85 + (i % 4) * 0.1, i * 0.7]);
+  for (var i = 0; i < 26; i++) {
+    var pz75 = -288 + i * 23;
+    var shore75 = 276 + 18 * Math.sin(pz75 / 95) + 8 * Math.sin(pz75 / 37 + 1.2);
+    V74_PALMS.push([shore75 - (i % 2 ? 7 : 17), pz75, 0.95 + (i % 4) * 0.12, i * 0.7]);
   }
   [-180, -75, 75, 180].forEach(function (z, i) { V74_PALMS.push([239.5, z, 0.9 + i * 0.07, i * 1.3]); });
   [[-86, 271], [-54, 271], [-86, 296], [-54, 296],
@@ -9341,6 +9343,12 @@ var V74_PALMS = [];
 var v74PalmFallback74 = [];   // palmiers procéduraux plage = repli si GLB végétation absent
 var v74Group = null, v74Built = false, v74Stats = null;
 var v74Anim = { boat: null, canalBoats: [], seaTex: null, canalTex: null, beam: null, t: 0 };
+var V75_BEACHFRONT = [
+  [236, -266, 18], [236, -238, 26], [236, -210, 15], [236, -182, 30],
+  [236, -154, 20], [236, -84, 24], [236, -56, 16], [236, -14, 28],
+  [236, 14, 18], [236, 70, 26], [236, 98, 16], [236, 140, 30],
+  [236, 168, 20], [236, 196, 24], [236, 224, 17], [236, 276, 22]
+];
 function addV74Colliders() {
   V74_TOWERS.forEach(function (t) {
     if (t.solid) addRect(t.x - t.w / 2, t.z - t.d / 2, t.x + t.w / 2, t.z + t.d / 2, 0, t.h);
@@ -9366,6 +9374,10 @@ function addV74Colliders() {
   V74_PLANTERS.forEach(function (p) { addRect(p - 1.2, 262.9, p + 1.2, 263.9, 0, 0.6); });
   /* Troncs des palmiers réels ?v=74 (plage/canal/parc/stade). */
   V74_PALMS.forEach(function (p) { addRect(p[0] - 0.35, p[1] - 0.35, p[0] + 0.35, p[1] + 0.35, 0, 3); });
+  /* ?v=75 : front de mer coloré, colliders sur emprises réelles. */
+  V75_BEACHFRONT.forEach(function (b) {
+    addRect(b[0] - 3.6, b[1] - 7.2, b[0] + 3.6, b[1] + 7.2, 0, b[2]);
+  });
   /* Phare de la plage (bord de map, hors grille mais solide au cas où). */
   addRect(258.5, 236.5, 261.5, 239.5, 0, 14);
 }
@@ -9402,6 +9414,40 @@ function v74WaterTexture() {
       ctx.stroke();
     }
   }, 8, 40);
+}
+function v75SandTexture() {
+  return canvasTexture(256, 256, function (ctx, w, h) {
+    ctx.fillStyle = '#e99a4e'; ctx.fillRect(0, 0, w, h);
+    for (var i = 0; i < 2600; i++) {
+      ctx.fillStyle = i % 3 ? 'rgba(255,205,130,0.35)' : 'rgba(176,96,38,0.28)';
+      ctx.fillRect((i * 73) % w, (i * 149) % h, 2, 2);
+    }
+    ctx.strokeStyle = 'rgba(255,220,165,0.20)'; ctx.lineWidth = 5;
+    for (var j = 0; j < 8; j++) {
+      ctx.beginPath();
+      for (var x = 0; x <= w; x += 16) ctx.lineTo(x, 18 + j * 32 + Math.sin(x / 28 + j) * 5);
+      ctx.stroke();
+    }
+  }, 5, 48);
+}
+function v75SeaTexture() {
+  return canvasTexture(512, 512, function (ctx, w, h) {
+    var g = ctx.createLinearGradient(0, 0, w, 0);
+    g.addColorStop(0, '#35c7d8'); g.addColorStop(0.35, '#08a9c9');
+    g.addColorStop(0.72, '#078fbd'); g.addColorStop(1, '#0877ad');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    for (var i = 0; i < 95; i++) {
+      var y = (i * 47) % h, x = (i * 113) % w, len = 24 + (i % 6) * 18;
+      ctx.strokeStyle = i % 5 === 0 ? 'rgba(255,183,213,0.55)' :
+        (i % 3 ? 'rgba(255,255,255,0.42)' : 'rgba(160,240,255,0.50)');
+      ctx.lineWidth = i % 5 === 0 ? 4 : 2.5;
+      ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + len / 2, y - 4, x + len, y); ctx.stroke();
+    }
+  }, 7, 30);
+}
+function v75ShoreX(z) {
+  return 276 + 18 * Math.sin(z / 95) + 8 * Math.sin(z / 37 + 1.2);
 }
 function v74Ribbon(points, width, mat, name) {
   var pos = [], uv = [], idx = [];
@@ -9592,19 +9638,73 @@ function buildVilleCouleur74() {
     box(19, 0.5, 0.35, mat(0x1d7fd1, 0.6), 247, 1.15, bz - 3.3, 'GardePontV74', false);
     box(19, 0.5, 0.35, mat(0x1d7fd1, 0.6), 247, 1.15, bz + 3.3, 'GardePontV74b', false);
   });
-  slab(19, 610, mat(0xf2d492, 1), 262.5, 0, 0.02, 'PlageV74');
-  v74Anim.seaTex = v74WaterTexture(); v74Anim.seaTex.repeat.set(16, 42);
-  var sea = new THREE.Mesh(new THREE.PlaneGeometry(210, 640),
-    new THREE.MeshStandardMaterial({ map: v74Anim.seaTex, roughness: 0.16, metalness: 0.08 }));
-  sea.rotation.x = -Math.PI / 2; sea.position.set(377, -0.12, 0);
-  sea.name = 'MerV74'; G.add(sea);
+  /* ?v=75 plage esprit photo Naya : baie courbe, sable orange,
+     sable mouillé, écume, mer turquoise à reflets roses/blancs. */
+  function shoreStrip75(x0Fn, x1Fn, y, material, name) {
+    var pos = [], uv = [], idx = [], n = 0;
+    for (var z = -312; z <= 312; z += 8) {
+      pos.push(x0Fn(z), y, z, x1Fn(z), y, z);
+      uv.push(0, z / 14, 1, z / 14);
+      if (n > 0) { var a = (n - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+      n++;
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx); geo.computeVertexNormals();
+    var mesh = new THREE.Mesh(geo, material);
+    mesh.name = name; mesh.receiveShadow = true; G.add(mesh); stats.meshes++;
+    return mesh;
+  }
+  shoreStrip75(function () { return 250.5; }, v75ShoreX, 0.045,
+    new THREE.MeshStandardMaterial({ map: v75SandTexture(), color: 0xf0a35e, roughness: 1, side: THREE.DoubleSide, fog: false }), 'PlageCourbeV75');
+  shoreStrip75(function (z) { return v75ShoreX(z) - 8; },
+    function (z) { return v75ShoreX(z) + 1.2; }, 0.065,
+    (function(){ var m=mat(0xc96a2e,0.92); m.side=THREE.DoubleSide; m.fog=false; return m; })(), 'SableMouilleV75');
+  v74Anim.seaTex = v75SeaTexture();
+  var sea = new THREE.Mesh(new THREE.PlaneGeometry(300, 680),
+    new THREE.MeshBasicMaterial({ map: v74Anim.seaTex, fog: false }));
+  sea.rotation.x = -Math.PI / 2; sea.position.set(402, 0.025, 0);
+  sea.name = 'MerTurquoiseV75'; G.add(sea);
+  var foamMat75 = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88, depthWrite: false });
+  var foamMat75b = new THREE.MeshBasicMaterial({ color: 0xbdf3ff, transparent: true, opacity: 0.55, depthWrite: false });
+  [0.7, 5.2].forEach(function (off, fi) {
+    var pts = [];
+    for (var fz = -308; fz <= 308; fz += 8) pts.push({ x: v75ShoreX(fz) + off, y: 0.075 + fi * 0.014, z: fz });
+    var foam = v74Ribbon(pts, fi ? 2.2 : 3.4, fi ? foamMat75b : foamMat75, 'EcumePlageV75');
+    foam.receiveShadow = false; G.add(foam); stats.meshes++;
+  });
+  /* Reflets rosés du ciel sur la mer (bandes translucides animées). */
+  v74Anim.seaGlints = [];
+  for (var gi = 0; gi < 9; gi++) {
+    var glint = new THREE.Mesh(new THREE.PlaneGeometry(34 + gi * 5, 1.15),
+      new THREE.MeshBasicMaterial({ color: gi % 2 ? 0xffb7d5 : 0xd8fbff,
+        transparent: true, opacity: 0.20, depthWrite: false }));
+    glint.rotation.x = -Math.PI / 2;
+    glint.position.set(318 + (gi % 3) * 24, 0.045, -210 + gi * 52);
+    glint.name = 'RefletMerV75'; G.add(glint); v74Anim.seaGlints.push(glint);
+  }
+  /* Front de mer : immeubles colorés bas/moyens derrière les palmiers,
+     esprit photo (rouge, turquoise, jaune, bleu, vert, orange). */
+  var beachFacade75 = new THREE.MeshStandardMaterial({ map: v74FacadeTexture(1), roughness: 0.34, metalness: 0.08 });
+  instanced(new THREE.BoxGeometry(1, 1, 1), beachFacade75,
+    V75_BEACHFRONT.map(function (b, i) {
+      return { x: b[0], y: b[2] / 2, z: b[1], sx: 7.2, sy: b[2], sz: 14.4,
+        color: V74_PALETTE[(i * 2 + 1) % V74_PALETTE.length] };
+    }), 'FrontDeMerV75', true);
+  instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, 0.8),
+    V75_BEACHFRONT.map(function (b, i) {
+      return { x: b[0], y: b[2] + 0.32, z: b[1], sx: 7.9, sy: 0.64, sz: 15.1,
+        color: i % 3 ? 0xf8fafc : 0x475569 };
+    }), 'ToitsFrontDeMerV75', true);
+  slab(3.2, 600, mat(0xf3d9b8, 0.95), 252.8, 0, 0.075, 'PromenadePlageV75');
   var umbrellas = [], towels = [], palmsT = [], palmsC = [];
   for (var bi = 0; bi < 16; bi++) {
-    var bz2 = -260 + bi * 34, bx = 258 + (bi % 3) * 4;
+    var bz2 = -260 + bi * 34, bx = v75ShoreX(bz2) - 11 - (bi % 3) * 3;
     umbrellas.push({ x: bx, y: 2.5, z: bz2, color: V74_PALETTE[bi % V74_PALETTE.length] });
     towels.push({ x: bx + 1.6, y: 0.1, z: bz2 + 1.4, sx: 1.1, sy: 0.06, sz: 2.1, color: V74_PALETTE[(bi + 4) % V74_PALETTE.length] });
-    palmsT.push({ x: 255.5, y: 2.6, z: bz2 + 14, rz: 0.16 });
-    palmsC.push({ x: 254.7, y: 5.6, z: bz2 + 14, sx: 1.5, sy: 0.42, sz: 1.5, color: 0x3fae5a });
+    palmsT.push({ x: v75ShoreX(bz2 + 14) - 8, y: 2.6, z: bz2 + 14, rz: 0.16 });
+    palmsC.push({ x: v75ShoreX(bz2 + 14) - 8.8, y: 5.6, z: bz2 + 14, sx: 1.5, sy: 0.42, sz: 1.5, color: 0x3fae5a });
   }
   instanced(new THREE.ConeGeometry(1.9, 0.8, 10), mat(0xffffff, 0.8), umbrellas, 'ParasolsPlageV74', false);
   instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, 1), towels, 'ServiettesPlageV74', false);
@@ -9623,11 +9723,11 @@ function buildVilleCouleur74() {
   var sailGeo = new THREE.BufferGeometry();
   sailGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 1.6, 0.3, 0, 11.4, 0.3, 0, 1.8, 4.6], 3));
   sailGeo.setIndex([0, 1, 2]); sailGeo.computeVertexNormals();
-  var sail = new THREE.Mesh(sailGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, roughness: 0.8 }));
+  var sail = new THREE.Mesh(sailGeo, new THREE.MeshStandardMaterial({ color: 0xd90429, side: THREE.DoubleSide, roughness: 0.72 })); sail.name = 'VoileRougeV75';
   boat.add(sail);
-  var sail2 = new THREE.Mesh(sailGeo, new THREE.MeshStandardMaterial({ color: 0xe63946, side: THREE.DoubleSide, roughness: 0.8 }));
+  var sail2 = new THREE.Mesh(sailGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, roughness: 0.8 }));
   sail2.scale.set(1, 0.82, -0.8); sail2.position.y = 0.4; boat.add(sail2);
-  boat.position.set(332, 0, -120); G.add(boat); v74Anim.boat = boat;
+  boat.scale.setScalar(1.55); boat.position.set(322, 0, -70); G.add(boat); v74Anim.boat = boat;
   [0, 1].forEach(function (k) {
     var cb = new THREE.Group(); cb.name = 'BateauCanalV74';
     var ch = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 7.5), mat(k ? 0xff8a3d : 0x1d7fd1, 0.5));
@@ -9653,20 +9753,34 @@ function buildVilleCouleur74() {
   beam.rotation.z = Math.PI / 2; beam.position.set(17, 13.9, 0);
   var beamPivot = new THREE.Group(); beamPivot.add(beam); lh.add(beamPivot);
   v74Anim.beam = beamPivot;
-  /* Montagnes est + nord (cônes instanciés, sommets neigeux). */
-  var mounts = [], snows = [];
-  for (var mi = 0; mi < 13; mi++) {
-    var mz = -330 + mi * 55, mh = 62 + ((mi * 37) % 58), mx = 452 + (mi % 3) * 42;
-    mounts.push({ x: mx, y: mh / 2 - 2, z: mz, sx: 1, sy: mh, sz: 1, color: mi % 2 ? 0x7d93ad : 0x93a7ba });
-    snows.push({ x: mx, y: mh - mh * 0.13 - 2, z: mz, sx: 0.3, sy: mh * 0.26, sz: 0.3, color: 0xffffff });
+  /* ?v=75 montagnes esprit photo : crêtes arrondies taupe/brun-gris
+     derrière la ville colorée (ouest), nord, et horizon lointain est.
+     Aucun cône blanc/neigeux. */
+  var mounts = [], mountsFar = [];
+  for (var mi = 0; mi < 12; mi++) {
+    var mz = -360 + mi * 66, mh = 54 + ((mi * 37) % 46);
+    mounts.push({ x: -438 - (mi % 3) * 38, y: mh * 0.34, z: mz,
+      sx: 72 + (mi % 4) * 14, sy: mh, sz: 58 + (mi % 3) * 16,
+      ry: mi * 0.37, color: mi % 2 ? 0x8f7460 : 0x796452 });
+    mountsFar.push({ x: -520 - (mi % 2) * 45, y: mh * 0.42, z: mz + 30,
+      sx: 105, sy: mh * 1.28, sz: 82, ry: mi * 0.53, color: 0x9c846e });
   }
   for (var mj = 0; mj < 11; mj++) {
-    var mx2 = -330 + mj * 66, mh2 = 58 + ((mj * 41) % 52);
-    mounts.push({ x: mx2, y: mh2 / 2 - 2, z: -452 - (mj % 2) * 40, sx: 1.25, sy: mh2, sz: 1.25, color: mj % 2 ? 0x8799ae : 0x9db0c2 });
-    snows.push({ x: mx2, y: mh2 - mh2 * 0.13 - 2, z: -452 - (mj % 2) * 40, sx: 0.38, sy: mh2 * 0.26, sz: 0.38, color: 0xffffff });
+    var mx2 = -360 + mj * 72, mh2 = 50 + ((mj * 41) % 42);
+    mounts.push({ x: mx2, y: mh2 * 0.34, z: -452 - (mj % 2) * 42,
+      sx: 78 + (mj % 3) * 16, sy: mh2, sz: 62, ry: mj * 0.44,
+      color: mj % 2 ? 0x8a715c : 0x74604f });
   }
-  instanced(new THREE.ConeGeometry(46, 1, 7), mat(0xffffff, 1), mounts, 'MontagnesV74', false);
-  instanced(new THREE.ConeGeometry(46, 1, 7), mat(0xffffff, 0.9), snows, 'NeigesV74', false);
+  for (var mk = 0; mk < 9; mk++) {
+    var mh3 = 34 + ((mk * 29) % 30);
+    mountsFar.push({ x: 720 + (mk % 2) * 60, y: mh3 * 0.30, z: -330 + mk * 82,
+      sx: 92, sy: mh3, sz: 76, ry: mk * 0.61, color: 0x937a64 });
+  }
+  var mountGeo75 = new THREE.SphereGeometry(1, 18, 12);
+  var mountMat75 = mat(0xffffff, 1); mountMat75.fog = false;
+  var mountMat75b = mat(0xffffff, 1); mountMat75b.fog = false;
+  instanced(mountGeo75, mountMat75b, mountsFar, 'MontagnesLointainesV75', false);
+  instanced(mountGeo75, mountMat75, mounts, 'MontagnesTaupeV75', false);
   /* ---- Avenues propres : jardinières fleuries + bannières banlieue ---- */
   instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xf2f4f6, 0.85),
     V74_PLANTERS.map(function (x) { return { x: x, y: 0.3, z: 263.4, sx: 2.4, sy: 0.6, sz: 1 }; }),
@@ -9692,7 +9806,7 @@ function buildVilleCouleur74() {
   addSurface(-87, 267, -53, 297, 0.09);
   addSurface(-185, 261, -145, 265.2, 0.1);
   v74Stats = stats;
-  if (window.console) console.log('[SRT] ?v=74 ville colorée :', JSON.stringify(stats));
+  if (window.console) console.log('[SRT] ?v=75 plage photo + ville colorée :', JSON.stringify(stats));
 }
 function updateVilleCouleur74(dt) {
   if (!v74Built) return;
@@ -9700,10 +9814,14 @@ function updateVilleCouleur74(dt) {
   var t = v74Anim.t;
   if (v74Anim.seaTex) v74Anim.seaTex.offset.y = (t * 0.008) % 1;
   if (v74Anim.canalTex) v74Anim.canalTex.offset.y = (t * 0.02) % 1;
+  if (v74Anim.seaGlints) v74Anim.seaGlints.forEach(function (gl, gi) {
+    gl.material.opacity = 0.13 + 0.10 * (0.5 + 0.5 * Math.sin(t * 0.8 + gi * 1.7));
+    gl.position.x += Math.sin(t * 0.35 + gi) * dt * 0.7;
+  });
   if (v74Anim.boat) {
-    var bz = Math.sin(t * 0.021) * 190;
+    var bz = Math.sin(t * 0.021) * 155;
     v74Anim.boat.position.z = bz;
-    v74Anim.boat.position.x = 332 + Math.sin(t * 0.013) * 16;
+    v74Anim.boat.position.x = 322 + Math.sin(t * 0.013) * 12;
     v74Anim.boat.position.y = Math.sin(t * 0.9) * 0.22;
     v74Anim.boat.rotation.y = Math.cos(t * 0.021) >= 0 ? 0 : Math.PI;
     v74Anim.boat.rotation.z = Math.sin(t * 0.7) * 0.045;
@@ -16045,12 +16163,12 @@ var skyCloudMats74 = [], skyBeachMix74 = 0;   // ?v=74 : 0 = jour bleu ville, 1 
    nuages rosés, soleil doré rosé — même direction de soleil partout
    (45/70/28, sprite + lumière), visibilité et intensités gardées. */
 var SKY74 = {
-  domeDay: new THREE.Color(0xffffff), domeBeach: new THREE.Color(0xe98fc4),
-  fogDay: new THREE.Color(0xa8d2f2), fogBeach: new THREE.Color(0xe9b3d6),
-  bgDay: new THREE.Color(0x8ec9ee), bgBeach: new THREE.Color(0xd9a8d8),
+  domeDay: new THREE.Color(0xffffff), domeBeach: new THREE.Color(0xff63c8),
+  fogDay: new THREE.Color(0xa8d2f2), fogBeach: new THREE.Color(0xe79bd0),
+  bgDay: new THREE.Color(0x8ec9ee), bgBeach: new THREE.Color(0xc98bd6),
   hemiDay: new THREE.Color(0xcfe4ff), hemiBeach: new THREE.Color(0xf6c9e2),
   sunDay: new THREE.Color(0xfff1d6), sunBeach: new THREE.Color(0xffd9b0),
-  cloudBeach: new THREE.Color(0xffc7dd), sunSpriteBeach: new THREE.Color(0xffb7c9)
+  cloudBeach: new THREE.Color(0xffa8cf), sunSpriteBeach: new THREE.Color(0xff9fc0)
 };
 function applySkyGrade74(mix) {
   skyBeachMix74 = Math.max(0, Math.min(1, mix));
@@ -16257,13 +16375,13 @@ function updateSky(dt) {
      rose/violet plage, en fondu lent (aucun saut, coût négligeable :
      quelques lerp de couleurs par frame, aucun nouvel objet). */
   var beachTarget74 = 0;
-  if (player) beachTarget74 += Math.max(0, Math.min(1, (player.position.x - 190) / 65)) * 0.65;
+  if (player) beachTarget74 += Math.max(0, Math.min(1, (player.position.x - 165) / 55)) * 0.88;
   if (camera) {
     var fwd74 = new THREE.Vector3();
     camera.getWorldDirection(fwd74);
-    beachTarget74 += Math.max(0, Math.min(1, fwd74.x)) * 0.35;
+    beachTarget74 += Math.max(0, Math.min(1, fwd74.x)) * 0.30;
   }
-  var mixStep74 = skyBeachMix74 + (Math.min(1, beachTarget74) - skyBeachMix74) * Math.min(1, dt * 1.6);
+  var mixStep74 = skyBeachMix74 + (Math.min(1, beachTarget74) - skyBeachMix74) * Math.min(1, dt * 3.2);
   if (Math.abs(mixStep74 - skyBeachMix74) > 0.0005 || skyBeachMix74 === 0) applySkyGrade74(mixStep74);
   if (skyDome && camera) skyDome.position.copy(camera.position);   // ?v=37 : dôme centré caméra
   if (skySun && camera) {
