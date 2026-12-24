@@ -87,7 +87,11 @@
 /* ---------- HUD ---------- */
       #hud{position:absolute;inset:0;pointer-events:none;z-index:20;}
       #hud .pe{pointer-events:auto;}
-      .hud-topleft{position:absolute;top:calc(.55rem + env(safe-area-inset-top,0px));left:.6rem;display:flex;flex-direction:column;gap:.32rem;}
+      /* ?v=80 : cadran bleu des jauges raccourci. La colonne ne doit plus
+         étirer les pilules à la largeur des boutons Maison/Studio/Carte
+         en dessous (align-items:flex-start) et chaque pilule épouse son
+         contenu (width:fit-content) : icône + barre 72 px max + valeur. */
+      .hud-topleft{position:absolute;top:calc(.55rem + env(safe-area-inset-top,0px));left:.6rem;display:flex;flex-direction:column;align-items:flex-start;gap:.32rem;}
       /* Boutons repères Maison / Studio (passe corrective : remplacent les
          marqueurs flottants supprimés) — discrets, dans le style du jeu,
          présents uniquement dans le HUD donc uniquement en jeu. */
@@ -107,7 +111,7 @@
       /* ?v=77 : jauges raccourcies (120 px max -> 72 px), valeur
          gardée lisible (.78rem) : l'info tient sans manger l'écran. */
       .gauge{display:flex;align-items:center;gap:.38rem;background:var(--panel);border:1px solid rgba(255,255,255,.14);
-        border-radius:999px;padding:.26rem .55rem .26rem .42rem;min-height:1.9rem;}
+        border-radius:999px;padding:.26rem .55rem .26rem .42rem;min-height:1.9rem;width:fit-content;max-width:calc(100vw - 1.2rem);}
       .gauge svg{flex:0 0 auto;}
       .gauge .gbar{width:clamp(44px,8vw,72px);height:.55rem;background:rgba(255,255,255,.16);border-radius:99px;overflow:hidden;}
       .gauge .gbar i{display:block;height:100%;border-radius:99px;transition:width .3s;}
@@ -1064,7 +1068,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '79';
+var ASSET_VERSION = '80';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
