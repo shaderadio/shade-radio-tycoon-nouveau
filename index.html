@@ -735,6 +735,17 @@ var BANLIEUE_ROADS67 = [
   { x0: 162, z0: 31.7,   x1: 214.3, z1: 44.3,   kind: 'marked-h' },
   { x0: 162, z0: 106.7,  x1: 214.3, z1: 119.3,  kind: 'marked-h' }
 ];
+/* ?v=76 — prolongements est des raccords : avenue banlieue ->
+   ponts du canal -> promenade plage (les ponts n'étaient raccordés
+   à aucune route, trou x 214..243). Mêmes bandes z que les raccords,
+   dans les trouées du front de mer. Inclus dans roadPiecesV48 :
+   aucune dalle/trottoir du pack ne peut recouvrir ces chaussées. */
+var BANLIEUE_EAST76 = [
+  { x0: 214.3, z0: -118.3, x1: 251.2, z1: -105.7, kind: 'marked-h' },
+  { x0: 214.3, z0: -43.3,  x1: 251.2, z1: -30.7,  kind: 'marked-h' },
+  { x0: 214.3, z0: 31.7,   x1: 251.2, z1: 44.3,   kind: 'marked-h' },
+  { x0: 214.3, z0: 106.7,  x1: 251.2, z1: 119.3,  kind: 'marked-h' }
+];
 function towerParcel67(t) { return t.city ? [t.x - 14, t.z - 9, t.x + 14, t.z + 9] : [t.x - 9, t.z - 14, t.x + 9, t.z + 14]; }
 /* ?v=69 — NETTOYAGE BANLIEUE (retour PC Naya : anciens bâtiments,
    arbres et restes au milieu des nouvelles tours). Causes mesurées :
@@ -1043,7 +1054,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '75';
+var ASSET_VERSION = '76';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1079,7 +1090,13 @@ var FILES = [
   { key: 'cinema', label: 'Cinéma', path: 'cinema.glb', size: 5123564 }, // ?v=65
   { key: 'tours', label: 'Tours résidentielles', path: 'tours-residentielles.glb', size: 1009612 },
   { key: 'chien', label: 'Chien du Local MadRidaz', path: 'chien-madridaz.glb', size: 386540 }, // ?v=69 : pitbull Mint.gg CC0 1.0 0 $ vérifié page détail, bringé gris-brun + poitrail blanc + collier chaîne argent, rig + marche/idle maison, garrot ~0,54 m // ?v=67 : pack Drive de Naya « new batiment », 10 variantes FBX, matériau opaque forcé, textures 1024/512, Draco // ?v=65 : modèle COMPLET réintégré (FBX Relebook ggajh293307 de Naya), 109 371 tris, 40 maillages, textures 768, Draco, matériaux corrigés (métallique 1.0->0, cause du rendu noir), échelle 40 x 25 x 17,6 m
-  { key: 'salle-cinema', label: 'Salle de projection du cinéma', path: 'salle-cinema.glb', size: 911468 } // ?v=72 : 3DAssets.dev Cinema Multiplex and Foyer CC0 1.0 0 $ vérifié, salle seule extraite (gradins/sièges/écran/cabine), Draco
+  { key: 'salle-cinema', label: 'Salle de projection du cinéma', path: 'salle-cinema.glb', size: 911468 }, // ?v=72 : 3DAssets.dev Cinema Multiplex and Foyer CC0 1.0 0 $ vérifié, salle seule extraite (gradins/sièges/écran/cabine), Draco
+  { key: 'batiments-nyblock', label: 'Bâtiments New York Block', path: 'batiments-nyblock.glb', size: 1510576 }, // ?v=76 : pack acheté par Naya (Fab), 6 bâtiments extraits/décimés, textures réelles, Draco
+  { key: 'montagne', label: 'Montagnes', path: 'montagne-kenney.glb', size: 14940 }, // ?v=76 : Kenney Hexagon Kit stone-mountain CC0 0 $ vérifié page officielle + archive
+  { key: 'voilier', label: 'Voilier', path: 'voilier-voile-rouge.glb', size: 14396 }, // ?v=76 : modèle gratuit licence vérifiée (voir SOURCES bateaux)
+  { key: 'peniche', label: 'Bateau du canal', path: 'bateau-canal-peniche.glb', size: 13556 }, // ?v=76 : Kenney Watercraft Kit CC0 0 $ vérifié
+  { key: 'arbre-feuillu', label: 'Arbres feuillus', path: 'arbre-feuillu-kenney.glb', size: 5088 }, // ?v=76 : Kenney Nature Kit CC0 0 $ vérifié
+  { key: 'pin', label: 'Pins', path: 'pin-kenney.glb', size: 6140 } // ?v=76 : Kenney Nature Kit CC0 0 $ vérifié
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
 var loaded = {};   // key -> { status, gltf, loadedBytes }
@@ -4503,6 +4520,134 @@ function applyAsset(key, gltf) {
       });
     });
     scene.add(sc);
+  } else if (key === 'batiments-nyblock') {
+    /* ?v=76 : vrais bâtiments du pack New York Block acheté par Naya
+       à la place des boîtes colorées cheap (banlieue, sud, skyline,
+       front de mer). Colliders RECTS existants conservés (emprises
+       des lots). Repli : si le GLB échoue, les boîtes restent. */
+    var dims76 = { 'Building 7': [17.196, 7.472, 16.141], 'Building 8': [11.536, 7.001, 9.431],
+      'Building 9': [14.230, 4.386, 14.760], 'Building 10': [19.811, 15.376, 19.600],
+      'Building 13': [26.910, 26.910, 41.053], 'Building 14': [10.000, 12.181, 12.143] };
+    var tpl76 = {};
+    Object.keys(dims76).forEach(function (n) { tpl76[n] = findNode(sc, n); });
+    var grp76 = new THREE.Group(); grp76.name = 'BatimentsNYBlockV76';
+    grp76.userData.srtZone60 = 'out'; scene.add(grp76);
+    function place76(name, x, z, w, d, h, ry) {
+      var tpl = tpl76[name]; if (!tpl) return;
+      var dim = dims76[name];
+      var c = tpl.clone(true);
+      c.scale.set(w / dim[0], h / dim[2], d / dim[1]);
+      c.rotation.y = ry || 0;
+      c.position.set(x, 0, z);
+      c.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      grp76.add(c);
+    }
+    /* Bâtiments NY sur les lots solides (banlieue/sud) ; la skyline
+       lointaine reste en instancié léger (performance). */
+    V74_TOWERS.forEach(function (t, i) {
+      if (!t.solid) return;
+      var name = t.h >= 40 ? 'Building 13' : t.h >= 31 ? 'Building 10' :
+        t.h >= 26 ? (i % 2 ? 'Building 7' : 'Building 9') : (i % 2 ? 'Building 8' : 'Building 14');
+      place76(name, t.x, t.z, t.w, t.d, t.h, (i % 4) * Math.PI / 2);
+    });
+    V75_BEACHFRONT.forEach(function (b, i) {
+      var name = i % 3 === 0 ? 'Building 7' : (i % 3 === 1 ? 'Building 14' : 'Building 8');
+      place76(name, b[0], b[1], 14.4, 7.2, b[2], Math.PI / 2);
+    });
+    /* Masquer les boîtes des lots solides (matrices à échelle 0),
+       garder la skyline lointaine instanciée. */
+    var zero76 = new THREE.Matrix4().makeScale(0, 0, 0);
+    scene.traverse(function (o) {
+      if (o.name === 'FrontDeMerV75' || o.name === 'ToitsFrontDeMerV75' ||
+          o.name === 'AuventsToursV74') o.visible = false;
+      if (o.name === 'ToursColoreesV74' && o.isInstancedMesh) {
+        var cls76 = [[0, 27], [27, 41], [41, 999]];
+        cls76.forEach(function (cls) {
+          var list = V74_TOWERS.filter(function (t) { return t.h >= cls[0] && t.h < cls[1]; });
+          if (list.length !== o.count) return;
+          list.forEach(function (t, i) { if (t.solid) o.setMatrixAt(i, zero76); });
+          o.instanceMatrix.needsUpdate = true;
+        });
+      }
+      if (o.name === 'ToitsToursV74' && o.isInstancedMesh) {
+        V74_TOWERS.forEach(function (t, i) { if (t.solid) o.setMatrixAt(i, zero76); });
+        o.instanceMatrix.needsUpdate = true;
+      }
+    });
+  } else if (key === 'montagne') {
+    /* ?v=76 : vraie montagne Kenney CC0 en chaîne d'arrière-plan,
+       socle hexagonal enfoncé, remplace les sphères « boules ». */
+    var mGrp76 = new THREE.Group(); mGrp76.name = 'MontagnesKenneyV76'; scene.add(mGrp76);
+    function mount76(x, z, scale, ry) {
+      var c = sc.clone(true);
+      c.scale.setScalar(scale); c.rotation.y = ry;
+      c.position.set(x, -0.20 * scale, z);
+      c.traverse(function (o) {
+        if (o.isMesh) { o.castShadow = false; o.receiveShadow = false;
+          (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
+            if (mt) { mt.fog = false; mt.needsUpdate = true; } }); }
+      });
+      mGrp76.add(c);
+    }
+    for (var mi76 = 0; mi76 < 12; mi76++)
+      mount76(-450 - (mi76 % 3) * 42, -360 + mi76 * 66, 78 + (mi76 % 4) * 16, mi76 * 0.37);
+    for (var mj76 = 0; mj76 < 11; mj76++)
+      mount76(-360 + mj76 * 72, -465 - (mj76 % 2) * 45, 74 + (mj76 % 3) * 15, mj76 * 0.44);
+    for (var mk76 = 0; mk76 < 9; mk76++)
+      mount76(735 + (mk76 % 2) * 60, -330 + mk76 * 82, 62 + (mk76 % 3) * 12, mk76 * 0.61);
+    scene.traverse(function (o) {
+      if (o.name === 'MontagnesTaupeV75' || o.name === 'MontagnesLointainesV75') o.visible = false;
+    });
+  } else if (key === 'voilier' || key === 'peniche') {
+    /* ?v=76 : vrais bateaux gratuits licence vérifiée, animation
+       existante conservée (v74Anim.boat / canalBoats). */
+    function fitBoat76(obj, targetLen) {
+      var bb = new THREE.Box3().setFromObject(obj);
+      var size = new THREE.Vector3(); bb.getSize(size);
+      var len = Math.max(size.x, size.z) || 1;
+      obj.scale.multiplyScalar(targetLen / len);
+      bb.setFromObject(obj);
+      var ctr = new THREE.Vector3(); bb.getCenter(ctr);
+      obj.position.x -= ctr.x; obj.position.z -= ctr.z;
+      obj.position.y -= bb.min.y;
+      obj.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
+      return obj;
+    }
+    if (key === 'voilier' && v74Anim.boat) {
+      v74Anim.boat.children.slice().forEach(function (ch) { ch.visible = false; });
+      v74Anim.boat.scale.setScalar(1);
+      v74Anim.boat.add(fitBoat76(sc, 17));
+    }
+    if (key === 'peniche') {
+      v74Anim.canalBoats.forEach(function (cb) {
+        cb.children.slice().forEach(function (ch) { ch.visible = false; });
+        cb.add(fitBoat76(sc.clone(true), 11));
+      });
+    }
+  } else if (key === 'arbre-feuillu' || key === 'pin') {
+    /* ?v=76 : vrais arbres Kenney CC0, jamais au milieu des routes :
+       trottoirs de l'avenue banlieue (hors bouches raccords), parc,
+       pelouse sud. Colliders troncs parc déjà présents. */
+    var treeGrp76 = new THREE.Group(); treeGrp76.name = 'ArbresKenneyV76'; scene.add(treeGrp76);
+    function tree76(x, z, scale, ry) {
+      var c = sc.clone(true);
+      c.scale.setScalar(scale); c.rotation.y = ry; c.position.set(x, 0, z);
+      c.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      treeGrp76.add(c);
+    }
+    if (key === 'arbre-feuillu') {
+      [-170, -140, -75, -5, 70, 140, 170].forEach(function (z, i) {
+        tree76(199.2, z, 0.95 + (i % 3) * 0.12, i * 0.8);
+        tree76(216.8, z + 12, 1.0 + (i % 2) * 0.15, i * 1.1);
+      });
+      V74_PARK_TREES.forEach(function (tr, i) { tree76(tr[0], tr[1], 1.05, i * 0.6); });
+      [-230, -100, 40, 130, 240].forEach(function (x, i) { tree76(x, 296, 1.1, i); });
+    } else {
+      [-245, -205, -120, -20, 55, 155, 245].forEach(function (x, i) {
+        tree76(x, 302, 1.0 + (i % 3) * 0.1, i * 0.9);
+      });
+      [-160, -60, 60, 160].forEach(function (z, i) { tree76(232, z, 0.95, i); });
+    }
   } else if (key === 'tours') {
     /* ?v=67 : 20 clones des 10 variantes (géométrie/matériaux
        partagés, ~95 k tris au total avant clones), façade longue
@@ -6402,6 +6547,8 @@ function ensureExtTex() {
     asphNor: houseTex('ext-asphalte-nor.jpg', false, 1, 1, flatNorImg),
     asphArm: houseTex('ext-asphalte-arm.jpg', false, 1, 1, midArmImg),
     routeDiff: houseTex('ext-route-naya-diff.jpg', true, 1, 1, extSolid('#2b2b2b')),
+    sableDiff: houseTex('ext-sable-naya-diff.jpg', true, 1, 1, extSolid('#e0aa6a')), // ?v=76 : sable réel fourni par Naya, tuile miroir sans couture
+    sableNor: houseTex('ext-sable-naya-nor.jpg', false, 1, 1, flatNorImg),
     routeNor: houseTex('ext-route-naya-nor.jpg', false, 1, 1, flatNorImg),
     routeArm: houseTex('ext-route-naya-arm.jpg', false, 1, 1, midArmImg),
     tourFacadeDiff: houseTex('ext-tour-facade-naya-diff.jpg', true, 1, 1, extSolid('#2e7fb8')), // ?v=32 : façade vitrée fournie par Naya
@@ -7345,7 +7492,7 @@ function buildAllRoadOverlays(cityScene) {
         pieces.push({ x0: r.x0, z0: r.z0, x1: r.x1, z1: r.z1, kind: 'plain' });
     }
   });
-  roadPiecesV48 = pieces.concat(BANLIEUE_ROADS67);   // ?v=67 : avenue banlieue + raccords (carte, guidage)
+  roadPiecesV48 = pieces.concat(BANLIEUE_ROADS67, BANLIEUE_EAST76);   // ?v=76 : + prolongements canal/plage
   roadIndexV48 = rectIndexV48(roadPiecesV48, 16);
   /* ?v=52 — BOUCHE DE RUE TRANSVERSALE : point situé dans le
      prolongement d'une chaussée perpendiculaire (à moins d'une
@@ -7355,8 +7502,8 @@ function buildAllRoadOverlays(cityScene) {
      pavée en travers de la bouche. Trottoirs/bordures uniquement
      sur les côtés : bouche = asphalte, jamais pavés/bordure. */
   function pointInRoadMouth52(x, z) {
-    for (var mi = 0; mi < pieces.length; mi++) {
-      var mp = pieces[mi], mw = mp.x1 - mp.x0, md = mp.z1 - mp.z0;
+    for (var mi = 0; mi < roadPiecesV48.length; mi++) {   // ?v=76 : banlieue incluse
+      var mp = roadPiecesV48[mi], mw = mp.x1 - mp.x0, md = mp.z1 - mp.z0;
       if (md > mw * 1.2) {          // chaussée verticale : bouche au nord/sud
         if (x >= mp.x0 && x <= mp.x1 && z >= mp.z0 - 9.45 && z <= mp.z1 + 9.45 &&
             !(z >= mp.z0 && z <= mp.z1)) return true;
@@ -7372,8 +7519,8 @@ function buildAllRoadOverlays(cityScene) {
     /* ?v=52 : un rect de trottoir qui RECOUVRE une chaussée (même
        centroïde dehors) ne doit ni relever les pieds sur la route
        ni servir de support aux bordures. */
-    for (var swi = 0; swi < pieces.length; swi++) {
-      var swp = pieces[swi];
+    for (var swi = 0; swi < roadPiecesV48.length; swi++) {   // ?v=76
+      var swp = roadPiecesV48[swi];
       var swox = Math.min(rb.x1, swp.x1 - 0.02) - Math.max(rb.x0, swp.x0 + 0.02);
       var swoz = Math.min(rb.z1, swp.z1 - 0.02) - Math.max(rb.z0, swp.z0 + 0.02);
       if (swox > 0 && swoz > 0 && swox * swoz > 0.001) return false;
@@ -7419,12 +7566,15 @@ function buildAllRoadOverlays(cityScene) {
   pieces.forEach(function (pc) {
     var w = pc.x1 - pc.x0, d = pc.z1 - pc.z0;
     if (pc.kind === 'marked-v') {
-      marked.quad([[pc.x0, pc.z0, 0, pc.z0 / w], [pc.x0, pc.z1, 0, pc.z1 / w],
-                   [pc.x1, pc.z1, 1, pc.z1 / w], [pc.x1, pc.z0, 1, pc.z0 / w]], 0.022);
+      /* ?v=76 : phase texture continue (tuile fixe 12,60 m dans le
+         sens de circulation, plus /largeur variable par pièce :
+         les lignes jaunes/blanches se suivent d'une tuile à l'autre). */
+      marked.quad([[pc.x0, pc.z0, 0, pc.z0 / 12.6], [pc.x0, pc.z1, 0, pc.z1 / 12.6],
+                   [pc.x1, pc.z1, 1, pc.z1 / 12.6], [pc.x1, pc.z0, 1, pc.z0 / 12.6]], 0.022);
       stats.vertical++; stats.areaMarked += w * d;
     } else if (pc.kind === 'marked-h') {
-      marked.quad([[pc.x0, pc.z0, 0, pc.x0 / d], [pc.x0, pc.z1, 1, pc.x0 / d],
-                   [pc.x1, pc.z1, 1, pc.x1 / d], [pc.x1, pc.z0, 0, pc.x1 / d]], 0.022);
+      marked.quad([[pc.x0, pc.z0, 0, pc.x0 / 12.6], [pc.x0, pc.z1, 1, pc.x0 / 12.6],
+                   [pc.x1, pc.z1, 1, pc.x1 / 12.6], [pc.x1, pc.z0, 0, pc.x1 / 12.6]], 0.022);
       stats.horizontal++; stats.areaMarked += w * d;
     } else {
       var nx = Math.max(1, Math.ceil(w / 9.45)), nz = Math.max(1, Math.ceil(d / 9.45));
@@ -7435,7 +7585,7 @@ function buildAllRoadOverlays(cityScene) {
           [gx0, gz0, asphaltU(gx0), gz0 / 9.45],
           [gx0, gz1, asphaltU(gx0), gz1 / 9.45],
           [gx1, gz1, asphaltU(gx1), gz1 / 9.45],
-          [gx1, gz0, asphaltU(gx1), gz0 / 9.45]], 0.022);
+          [gx1, gz0, asphaltU(gx1), gz0 / 9.45]], 0.024);   // ?v=76 : au-dessus des pièces marquées, pas de z-fight au centre
       }
       stats.junctions++; stats.areaJunctions += w * d;
     }
@@ -7478,7 +7628,7 @@ function buildAllRoadOverlays(cityScene) {
        pièce, en travers d'une bouche/desserte). */
     (pc.kind === 'marked-v' ? ['E', 'W'] : ['N', 'S']).forEach(function (dir) {
       var cuts = [];
-      pieces.forEach(function (op) {
+      roadPiecesV48.forEach(function (op) {   // ?v=76
         if (op === pc) return;
         if (dir === 'N' && Math.abs(op.z1 - pc.z0) < 0.05)
           cuts.push([Math.max(op.x0, pc.x0), Math.min(op.x1, pc.x1)]);
@@ -7568,8 +7718,8 @@ function buildAllRoadOverlays(cityScene) {
        chaussée = retirée du pack et jamais réémise en pavés. */
     var rbInRoad52 = rectIndexHitV48(roadIndexV48, rb.cx, rb.cz) || pointInRoadMouth52(rb.cx, rb.cz);
     if (!rbInRoad52) {
-      for (var rbi = 0; rbi < pieces.length; rbi++) {
-        var rbp = pieces[rbi];
+      for (var rbi = 0; rbi < roadPiecesV48.length; rbi++) {   // ?v=76
+        var rbp = roadPiecesV48[rbi];
         var rbox = Math.min(rb.x1, rbp.x1 - 0.02) - Math.max(rb.x0, rbp.x0 + 0.02);
         var rboz = Math.min(rb.z1, rbp.z1 - 0.02) - Math.max(rb.z0, rbp.z0 + 0.02);
         if (rbox > 0 && rboz > 0 && rbox * rboz > 0.001) { rbInRoad52 = true; break; }
@@ -7775,7 +7925,7 @@ function buildAllRoadOverlays(cityScene) {
   var coverStats = { walkCells: 0, plainCells: 0, zebraStripes: 0, junctions: 0 };
   rects.forEach(function (r) {
     var xs = [r.x0, r.x1], zs = [r.z0, r.z1];
-    pieces.forEach(function (pc) {
+    roadPiecesV48.forEach(function (pc) {   // ?v=76 : découpe aussi sur banlieue/canal
       if (pc.x1 <= r.x0 || pc.x0 >= r.x1 || pc.z1 <= r.z0 || pc.z0 >= r.z1) return;
       xs.push(Math.max(r.x0, pc.x0), Math.min(r.x1, pc.x1));
       zs.push(Math.max(r.z0, pc.z0), Math.min(r.z1, pc.z1));
@@ -7785,19 +7935,27 @@ function buildAllRoadOverlays(cityScene) {
     for (var i = 0; i < xs.length - 1; i++) for (var j = 0; j < zs.length - 1; j++) {
       var mx = (xs[i] + xs[i + 1]) / 2, mz = (zs[j] + zs[j + 1]) / 2;
       if (xs[i + 1] - xs[i] < 0.05 || zs[j + 1] - zs[j] < 0.05) continue;
-      var inRoad = false;
-      for (var k = 0; k < pieces.length; k++) {
-        var pc2 = pieces[k];
-        if (mx > pc2.x0 && mx < pc2.x1 && mz > pc2.z0 && mz < pc2.z1) { inRoad = true; break; }
+      var inRoad = false, cellHitsRoad76 = false;
+      for (var k = 0; k < roadPiecesV48.length; k++) {   // ?v=76
+        var pc2 = roadPiecesV48[k];
+        if (mx > pc2.x0 && mx < pc2.x1 && mz > pc2.z0 && mz < pc2.z1) inRoad = true;
+        /* ?v=76 : recouvrement RECTANGLE cellule/chaussée, pas le
+           seul centre — une dalle pavée ne peut plus mordre sur la
+           route ni la traverser (avenue banlieue recouverte par les
+           tuiles du pack, capture v74). */
+        var cox = Math.min(xs[i + 1], pc2.x1 - 0.02) - Math.max(xs[i], pc2.x0 + 0.02);
+        var coz = Math.min(zs[j + 1], pc2.z1 - 0.02) - Math.max(zs[j], pc2.z0 + 0.02);
+        if (cox > 0 && coz > 0 && cox * coz > 0.001) cellHitsRoad76 = true;
+        if (inRoad && cellHitsRoad76) break;
       }
       if (inRoad) continue;
-      if (r.hasSidewalk && !pointInRoadMouth52(mx, mz)) {   // ?v=52 : bouche de rue = asphalte, pas pavés
+      if (r.hasSidewalk && !cellHitsRoad76 && !pointInRoadMouth52(mx, mz)) {   // ?v=52/76 : bouche/chaussée = asphalte, pas pavés
         coverWalk.quad([[xs[i], zs[j], xs[i] / 1.2, zs[j] / 1.2], [xs[i], zs[j + 1], xs[i] / 1.2, zs[j + 1] / 1.2],
                         [xs[i + 1], zs[j + 1], xs[i + 1] / 1.2, zs[j + 1] / 1.2], [xs[i + 1], zs[j], xs[i + 1] / 1.2, zs[j] / 1.2]], 0.12);
         coverStats.walkCells++;
       } else {
         coverPlain.quad([[xs[i], zs[j], asphaltU(xs[i]), zs[j] / 9.45], [xs[i], zs[j + 1], asphaltU(xs[i]), zs[j + 1] / 9.45],
-                         [xs[i + 1], zs[j + 1], asphaltU(xs[i + 1]), zs[j + 1] / 9.45], [xs[i + 1], zs[j], asphaltU(xs[i + 1]), zs[j] / 9.45]], 0.022);
+                         [xs[i + 1], zs[j + 1], asphaltU(xs[i + 1]), zs[j + 1] / 9.45], [xs[i + 1], zs[j], asphaltU(xs[i + 1]), zs[j] / 9.45]], 0.023);   // ?v=76
         coverStats.plainCells++;
       }
     }
@@ -8814,7 +8972,7 @@ function placeVehicle(key, sc) {
 /* Remplaçants si un GLB échoue : le jeu continue (jamais d'écran noir). */
 function applyFallback(key) {
   if (!scene) return;
-  if (key === 'streamer' || key === 'avions' || key === 'population' || key === 'fontaine-pierre' || key === 'hopital' || key === 'mobilier-hopital' || key === 'aire-jeux' || key === 'mairie' || key === 'cinema' || key === 'tours' || key === 'chien' || key === 'salle-cinema') return; // ?v=57 : échec = lieu absent mais jeu jouable, jamais d'écran noir   // ?v=54 : échec fontaine = anciennes conservées
+  if (key === 'streamer' || key === 'avions' || key === 'population' || key === 'fontaine-pierre' || key === 'hopital' || key === 'mobilier-hopital' || key === 'aire-jeux' || key === 'mairie' || key === 'cinema' || key === 'tours' || key === 'chien' || key === 'salle-cinema' || key === 'batiments-nyblock' || key === 'montagne' || key === 'voilier' || key === 'peniche' || key === 'arbre-feuillu' || key === 'pin') return; // ?v=57 : échec = lieu absent mais jeu jouable, jamais d'écran noir   // ?v=54 : échec fontaine = anciennes conservées
   /* ?v=36 : échec silencieux — maison/tour/showroom restent jouables
      (coques procédurales), la végétation du pack reste en place tant
      que le remplacement n'est pas chargé (jamais d'arbres retirés
@@ -9450,13 +9608,17 @@ function v75ShoreX(z) {
   return 276 + 18 * Math.sin(z / 95) + 8 * Math.sin(z / 37 + 1.2);
 }
 function v74Ribbon(points, width, mat, name) {
-  var pos = [], uv = [], idx = [];
+  var pos = [], uv = [], idx = [], arc76 = 0;
   for (var i = 0; i < points.length; i++) {
     var p = points[i], q = points[Math.min(i + 1, points.length - 1)], o = points[Math.max(i - 1, 0)];
+    if (i > 0) arc76 += Math.hypot(p.x - o.x, p.z - o.z) / 2 +
+      Math.hypot(q.x - p.x, q.z - p.z) / 2;
     var dx = q.x - o.x, dz = q.z - o.z, len = Math.hypot(dx, dz) || 1;
     var px = -dz / len * width / 2, pz = dx / len * width / 2;
     pos.push(p.x - px, p.y, p.z - pz, p.x + px, p.y, p.z + pz);
-    uv.push(0, i / 3, 1, i / 3);
+    /* ?v=76 : v = longueur d'arc / 12,60 m (tuile route), u 0..1
+       sur la largeur : lignes continues, échelle réelle. */
+    uv.push(0, arc76 / 12.6, 1, arc76 / 12.6);
     if (i > 0) { var a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   }
   var g = new THREE.BufferGeometry();
@@ -9579,7 +9741,28 @@ function buildVilleCouleur74() {
   instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, 0.9), benches, 'BancsParcV74', false);
   instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, 1), flowers, 'FleursParcV74', false);
   /* ---- Échangeur à courbes surélevé (boulevard sud, circulation anneau) ---- */
-  var deckMat = mat(0x363b43, 0.95); deckMat.side = THREE.DoubleSide;
+  /* ?v=76 : texture route complète sur l'échangeur (anneau en
+     asphalte uni même grain, rampes marquées lignes jaunes/blanches
+     dans le sens de circulation, UV continues le long des courbes). */
+  var deckMat = (function () {
+    var T76 = ensureExtTex();
+    var m = new THREE.MeshStandardMaterial({
+      map: T76.routeDiff.clone(), normalMap: T76.routeNor, roughness: 1, metalness: 0 });
+    m.map.needsUpdate = true;
+    m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping;
+    m.map.repeat.set(0.24, 6); m.map.offset.set(0.16, 0);
+    m.side = THREE.DoubleSide;
+    return m;
+  })();
+  var rampMat76 = (function () {
+    var T76 = ensureExtTex();
+    var m = new THREE.MeshStandardMaterial({
+      map: T76.routeDiff.clone(), normalMap: T76.routeNor, roughness: 1, metalness: 0 });
+    m.map.needsUpdate = true;
+    m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping;
+    m.side = THREE.DoubleSide;
+    return m;
+  })();
   var deck = new THREE.Mesh(new THREE.RingGeometry(12.5, 19, 56), deckMat);
   deck.rotation.x = -Math.PI / 2; deck.position.set(85, 7.4, 252);
   deck.name = 'EchangeurAnneauV74'; deck.castShadow = true; deck.receiveShadow = true; G.add(deck);
@@ -9607,11 +9790,22 @@ function buildVilleCouleur74() {
       var t = i / 22, a = a0 + (a1 - a0) * t, r = r0 + (r1 - r0) * t;
       pts.push({ x: cx + Math.cos(a) * r, y: y0 + (y1 - y0) * (t * t * (3 - 2 * t)), z: cz + Math.sin(a) * r });
     }
-    var rib = v74Ribbon(pts, 6, deckMat, name); rib.castShadow = true; G.add(rib); stats.meshes++;
+    var rib = v74Ribbon(pts, 6, rampMat76, name); rib.castShadow = true; G.add(rib); stats.meshes++;
   }
-  /* Boucles sud : spirales descendantes vers la pelouse (esprit références). */
-  rampArc(68, 269, 11, 4.5, -2.25, 1.85, 7.4, 0.12, 'BoucleEchangeurSOV74');
-  rampArc(102, 269, 11, 4.5, -0.89, -5.0, 7.4, 0.12, 'BoucleEchangeurSEV74');
+  /* ?v=76 : boucles sud raccordées à la route sud (elles finissaient
+     sur la pelouse), tangentes dans les voies z 258. */
+  function rampCurve76(p0, p1, p2, name) {
+    var pts = [];
+    for (var i = 0; i <= 20; i++) {
+      var t = i / 20, u = 1 - t;
+      pts.push({ x: u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x,
+        y: u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y,
+        z: u * u * p0.z + 2 * u * t * p1.z + t * t * p2.z });
+    }
+    var rib = v74Ribbon(pts, 5.6, rampMat76, name); rib.castShadow = true; G.add(rib); stats.meshes++;
+  }
+  rampCurve76({ x: 74, y: 7.4, z: 263 }, { x: 65, y: 3.4, z: 271 }, { x: 56, y: 0.12, z: 258 }, 'BoucleEchangeurSOV74');
+  rampCurve76({ x: 96, y: 7.4, z: 263 }, { x: 105, y: 3.4, z: 271 }, { x: 114, y: 0.12, z: 258 }, 'BoucleEchangeurSEV74');
   /* Rampes nord : courbes descendantes le long des trottoirs du boulevard. */
   function rampCurve(p0, p1, p2, name) {
     var pts = [];
@@ -9621,22 +9815,38 @@ function buildVilleCouleur74() {
         y: u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y,
         z: u * u * p0.z + 2 * u * t * p1.z + t * t * p2.z });
     }
-    var rib = v74Ribbon(pts, 5.6, deckMat, name); rib.castShadow = true; G.add(rib); stats.meshes++;
+    var rib = v74Ribbon(pts, 5.6, rampMat76, name); rib.castShadow = true; G.add(rib); stats.meshes++;
   }
-  rampCurve({ x: 74, y: 7.4, z: 241 }, { x: 69, y: 3.6, z: 227 }, { x: 78, y: 0.12, z: 213 }, 'RampeEchangeurNOV74');
-  rampCurve({ x: 96, y: 7.4, z: 241 }, { x: 101, y: 3.6, z: 227 }, { x: 92, y: 0.12, z: 213 }, 'RampeEchangeurNEV74');
+  /* ?v=76 : insertion dans les voies du boulevard (x 82 / 88,
+     tangente nord-sud), plus d'atterrissage sur les trottoirs. */
+  rampCurve({ x: 74, y: 7.4, z: 241 }, { x: 76, y: 3.6, z: 226 }, { x: 82, y: 0.12, z: 208 }, 'RampeEchangeurNOV74');
+  rampCurve({ x: 96, y: 7.4, z: 241 }, { x: 94, y: 3.6, z: 226 }, { x: 88, y: 0.12, z: 208 }, 'RampeEchangeurNEV74');
   /* ---- Canal, plage, mer, bateau, phare, montagnes (bord est) ---- */
   v74Anim.canalTex = v74WaterTexture(); v74Anim.canalTex.repeat.set(1.2, 46);
   var canal = new THREE.Mesh(new THREE.PlaneGeometry(8, 570),
     new THREE.MeshStandardMaterial({ map: v74Anim.canalTex, roughness: 0.18, metalness: 0.08 }));
   canal.rotation.x = -Math.PI / 2; canal.position.set(247, 0.03, 0);
   canal.name = 'CanalV74'; G.add(canal);
-  slab(2.6, 570, mat(0xd9e2e8, 0.9), 241.8, 0, 0.06, 'BergeCanalV74');
-  slab(2.6, 570, mat(0xd9e2e8, 0.9), 252.2, 0, 0.06, 'BergeCanalV74b');
-  [-112, -37, 38, 113, 252].forEach(function (bz) {
-    box(19, 0.5, 7, mat(0xe8eef2, 0.8), 247, 0.55, bz, 'PontCanalV74', true);
-    box(19, 0.5, 0.35, mat(0x1d7fd1, 0.6), 247, 1.15, bz - 3.3, 'GardePontV74', false);
-    box(19, 0.5, 0.35, mat(0x1d7fd1, 0.6), 247, 1.15, bz + 3.3, 'GardePontV74b', false);
+  /* ?v=76 : berges coupées aux bouches des ponts (aucune dalle en
+     travers de la chaussée), ponts en texture route complète
+     raccordés aux prolongements est, arrêtés à la promenade. */
+  var bridgeZ76 = [-112, -37, 38, 113];
+  var bergeSegs76 = [[-285, -118.3], [-105.7, -43.3], [-30.7, 31.7],
+    [44.3, 106.7], [119.3, 245.7], [258.3, 285]];
+  bergeSegs76.forEach(function (sg) {
+    var len = sg[1] - sg[0], cz = (sg[0] + sg[1]) / 2;
+    slab(2.6, len, mat(0xd9e2e8, 0.9), 241.8, cz, 0.06, 'BergeCanalV74');
+    slab(2.6, len, mat(0xd9e2e8, 0.9), 252.2, cz, 0.06, 'BergeCanalV74b');
+  });
+  bridgeZ76.concat([252]).forEach(function (bz) {
+    /* Texture pivotée 90° : lignes dans le sens de circulation (x). */
+    var bridgeMat76 = rampMat76.clone();
+    bridgeMat76.map = rampMat76.map.clone(); bridgeMat76.map.needsUpdate = true;
+    bridgeMat76.map.center.set(0.5, 0.5); bridgeMat76.map.rotation = Math.PI / 2;
+    bridgeMat76.map.repeat.set(1, 0.85);
+    var deck76 = box(10.7, 0.5, 12.6, bridgeMat76, 245.85, -0.17, bz, 'PontCanalV74', true);
+    box(10.7, 0.5, 0.35, mat(0x1d7fd1, 0.6), 245.85, 0.35, bz - 6.1, 'GardePontV74', false);
+    box(10.7, 0.5, 0.35, mat(0x1d7fd1, 0.6), 245.85, 0.35, bz + 6.1, 'GardePontV74b', false);
   });
   /* ?v=75 plage esprit photo Naya : baie courbe, sable orange,
      sable mouillé, écume, mer turquoise à reflets roses/blancs. */
@@ -9656,23 +9866,41 @@ function buildVilleCouleur74() {
     mesh.name = name; mesh.receiveShadow = true; G.add(mesh); stats.meshes++;
     return mesh;
   }
-  shoreStrip75(function () { return 250.5; }, v75ShoreX, 0.045,
-    new THREE.MeshStandardMaterial({ map: v75SandTexture(), color: 0xf0a35e, roughness: 1, side: THREE.DoubleSide, fog: false }), 'PlageCourbeV75');
+  /* ?v=76 : texture sable RÉELLE fournie par Naya (diffuse+normale). */
+  var sableMat76 = (function () {
+    var T76 = ensureExtTex();
+    var m = new THREE.MeshStandardMaterial({ map: T76.sableDiff.clone(),
+      normalMap: T76.sableNor.clone(), color: 0xf5b878, roughness: 1,
+      side: THREE.DoubleSide, fog: false });
+    [m.map, m.normalMap].forEach(function (tx) {
+      tx.needsUpdate = true; tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+      tx.repeat.set(3, 46);
+    });
+    return m;
+  })();
+  shoreStrip75(function () { return 250.5; }, v75ShoreX, 0.045, sableMat76, 'PlageCourbeV75');
   shoreStrip75(function (z) { return v75ShoreX(z) - 8; },
     function (z) { return v75ShoreX(z) + 1.2; }, 0.065,
     (function(){ var m=mat(0xc96a2e,0.92); m.side=THREE.DoubleSide; m.fog=false; return m; })(), 'SableMouilleV75');
   v74Anim.seaTex = v75SeaTexture();
-  var sea = new THREE.Mesh(new THREE.PlaneGeometry(300, 680),
+  /* ?v=76 mer vivante : géométrie segmentée, sommets animés en
+     vagues douces (updateVilleCouleur74), texture/reflets animés. */
+  var seaGeo76 = new THREE.PlaneGeometry(300, 680, 42, 96);
+  var sea = new THREE.Mesh(seaGeo76,
     new THREE.MeshBasicMaterial({ map: v74Anim.seaTex, fog: false }));
   sea.rotation.x = -Math.PI / 2; sea.position.set(402, 0.025, 0);
   sea.name = 'MerTurquoiseV75'; G.add(sea);
+  v74Anim.seaMesh76 = sea;
+  v74Anim.seaBase76 = seaGeo76.attributes.position.array.slice();
   var foamMat75 = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88, depthWrite: false });
   var foamMat75b = new THREE.MeshBasicMaterial({ color: 0xbdf3ff, transparent: true, opacity: 0.55, depthWrite: false });
-  [0.7, 5.2].forEach(function (off, fi) {
+  v74Anim.foam76 = [];
+  [0.7, 5.2, 10.5].forEach(function (off, fi) {
     var pts = [];
     for (var fz = -308; fz <= 308; fz += 8) pts.push({ x: v75ShoreX(fz) + off, y: 0.075 + fi * 0.014, z: fz });
     var foam = v74Ribbon(pts, fi ? 2.2 : 3.4, fi ? foamMat75b : foamMat75, 'EcumePlageV75');
     foam.receiveShadow = false; G.add(foam); stats.meshes++;
+    v74Anim.foam76.push({ mesh: foam, off: off, phase: fi * 2.1 });
   });
   /* Reflets rosés du ciel sur la mer (bandes translucides animées). */
   v74Anim.seaGlints = [];
@@ -9697,7 +9925,11 @@ function buildVilleCouleur74() {
       return { x: b[0], y: b[2] + 0.32, z: b[1], sx: 7.9, sy: 0.64, sz: 15.1,
         color: i % 3 ? 0xf8fafc : 0x475569 };
     }), 'ToitsFrontDeMerV75', true);
-  slab(3.2, 600, mat(0xf3d9b8, 0.95), 252.8, 0, 0.075, 'PromenadePlageV75');
+  /* ?v=76 : promenade coupée aux bouches des ponts/routes. */
+  [[-300, -118.3], [-105.7, -43.3], [-30.7, 31.7], [44.3, 106.7],
+   [119.3, 245.7], [258.3, 300]].forEach(function (sg) {
+    slab(3.2, sg[1] - sg[0], mat(0xf3d9b8, 0.95), 252.8, (sg[0] + sg[1]) / 2, 0.075, 'PromenadePlageV75');
+  });
   var umbrellas = [], towels = [], palmsT = [], palmsC = [];
   for (var bi = 0; bi < 16; bi++) {
     var bz2 = -260 + bi * 34, bx = v75ShoreX(bz2) - 11 - (bi % 3) * 3;
@@ -9812,7 +10044,28 @@ function updateVilleCouleur74(dt) {
   if (!v74Built) return;
   v74Anim.t += dt;
   var t = v74Anim.t;
-  if (v74Anim.seaTex) v74Anim.seaTex.offset.y = (t * 0.008) % 1;
+  if (v74Anim.seaTex) {
+    v74Anim.seaTex.offset.y = (t * 0.016) % 1;
+    v74Anim.seaTex.offset.x = Math.sin(t * 0.05) * 0.01;
+  }
+  /* ?v=76 : vagues géométriques douces, écume qui avance/recule. */
+  if (v74Anim.seaMesh76 && v74Anim.seaBase76) {
+    var sp76 = v74Anim.seaMesh76.geometry.attributes.position;
+    var sb76 = v74Anim.seaBase76;
+    for (var si76 = 0; si76 < sp76.count; si76++) {
+      var sx76 = sb76[si76 * 3], sy76 = sb76[si76 * 3 + 1];
+      sp76.array[si76 * 3 + 2] =
+        Math.sin(sx76 * 0.055 + t * 1.15) * 0.16 +
+        Math.sin(sy76 * 0.045 - t * 0.85) * 0.14 +
+        Math.sin((sx76 + sy76) * 0.03 + t * 0.55) * 0.10;
+    }
+    sp76.needsUpdate = true;
+  }
+  if (v74Anim.foam76) v74Anim.foam76.forEach(function (f76) {
+    var k76 = 0.5 + 0.5 * Math.sin(t * 0.75 + f76.phase);
+    f76.mesh.position.x = -2.6 * k76;
+    f76.mesh.material.opacity = (f76.off < 2 ? 0.55 : 0.30) + 0.40 * k76;
+  });
   if (v74Anim.canalTex) v74Anim.canalTex.offset.y = (t * 0.02) % 1;
   if (v74Anim.seaGlints) v74Anim.seaGlints.forEach(function (gl, gi) {
     gl.material.opacity = 0.13 + 0.10 * (0.5 + 0.5 * Math.sin(t * 0.8 + gi * 1.7));
@@ -9840,22 +10093,81 @@ function buildBanlieue67() {
   if (!scene || banlieue67Built) return;
   banlieue67Built = true;
   var T = ensureExtTex();
-  function roadMat67(rx, ry) {
+  function roadMat67(rx, ry, ox, oy) {
     var m = new THREE.MeshStandardMaterial({
       map: T.routeDiff, normalMap: T.routeNor, roughness: 1, metalness: 0 });
     m.map = T.routeDiff.clone(); m.map.needsUpdate = true;
     m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; m.map.repeat.set(rx, ry);
+    /* ?v=76 : phase alignée sur les coordonnées monde (tuile 12,60 m)
+       pour que lignes jaunes/blanches se suivent de segment en segment. */
+    m.map.offset.set(ox || 0, oy || 0);
+    return m;
+  }
+  function plainAsphalt76(w, d) {
+    /* Asphalte sans marquage (carrefours) : sous-zone de la texture
+       route de Naya hors lignes, même grain. */
+    var m = new THREE.MeshStandardMaterial({
+      map: T.routeDiff.clone(), normalMap: T.routeNor, roughness: 1, metalness: 0 });
+    m.map.needsUpdate = true;
+    m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping;
+    m.map.repeat.set(0.24, Math.max(1, d / 12.6)); m.map.offset.set(0.16, 0);
     return m;
   }
   function slab67(w, d, mat, x, z, y) {
     var m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, d), mat);
     m.position.set(x, y || 0.02, z); m.receiveShadow = true; scene.add(m); return m;
   }
-  BANLIEUE_ROADS67.forEach(function (r) {
-    var w = r.x1 - r.x0, d = r.z1 - r.z0, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
-    var vert = d > w;
-    slab67(w + 6.3, d + 6.3, extPbrMaterial('trottoir', Math.max(2, (w + 6.3) / 2), Math.max(2, (d + 6.3) / 2), 0xd8d8d8), cx, cz, 0.01);
-    slab67(w, d, roadMat67(vert ? 1 : Math.max(1, w / 12.6), vert ? Math.max(1, d / 12.6) : 1), cx, cz, 0.035);
+  /* ?v=76 — ROUTES LOGIQUES (retour Naya : textures qui ne se
+     suivent pas, dalles au milieu de la route). Avant : dalles
+     pleines avenue + raccords superposées, lignes blanches des
+     raccords traversant l'avenue, ligne jaune continue au
+     carrefour, trottoirs pleins sous/au travers des chaussées.
+     Désormais : segments marqués arrêtés aux bouches, carrefour
+     en asphalte uni, trottoirs en bandes latérales + coins,
+     zébras aux bouches, prolongement est jusqu'aux ponts du
+     canal et à la promenade. Texture route complète partout. */
+  var walkMat76 = function (w, d) {
+    return extPbrMaterial('trottoir', Math.max(2, w / 2), Math.max(2, d / 2), 0xd8d8d8);
+  };
+  var zebraMat76 = new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.9, metalness: 0 });
+  function zebra76(cx, cz, vertical) {
+    for (var t = -5.2; t <= 5.2; t += 1.3) {
+      if (vertical) slab67(0.62, 2.6, zebraMat76, cx + t, cz, 0.095);
+      else slab67(2.6, 0.62, zebraMat76, cx, cz + t, 0.095);
+    }
+  }
+  var raccords76 = BANLIEUE_ROADS67.slice(1);
+  /* Avenue : segments entre raccords + trottoirs latéraux continus
+     (coupés aux bouches par les coins de carrefour). */
+  var aveSegs76 = [[-188, -118.3], [-105.7, -43.3], [-30.7, 31.7], [44.3, 106.7], [119.3, 188]];
+  aveSegs76.forEach(function (sg) {
+    var len = sg[1] - sg[0], cz = (sg[0] + sg[1]) / 2;
+    slab67(12.6, len, roadMat67(1, len / 12.6, 0, sg[0] / 12.6), 208, cz, 0.035);
+    slab67(3.15, len, walkMat76(3.15, len), 200.125, cz, 0.01);
+    slab67(3.15, len, walkMat76(3.15, len), 215.875, cz, 0.01);
+  });
+  raccords76.forEach(function (r, ri) {
+    var cz = (r.z0 + r.z1) / 2;
+    /* Carrefour avenue x raccord : asphalte uni, aucun marquage traversant. */
+    slab67(12.6, 12.6, plainAsphalt76(12.6, 12.6), 208, cz, 0.038);
+    /* Coins de trottoir du carrefour. */
+    [[200.125, r.z0 - 1.575], [215.875, r.z0 - 1.575],
+     [200.125, r.z1 + 1.575], [215.875, r.z1 + 1.575]].forEach(function (c) {
+      slab67(3.15, 3.15, walkMat76(3.15, 3.15), c[0], c[1], 0.01);
+    });
+    /* Raccord ouest (162 -> bouche avenue) et est (avenue -> canal). */
+    slab67(39.7, 12.6, roadMat67(39.7 / 12.6, 1, 162 / 12.6, 0), 181.85, cz, 0.035);
+    slab67(26.2, 12.6, roadMat67(26.2 / 12.6, 1, 214.3 / 12.6, 0), 227.4, cz, 0.035);
+    /* Trottoirs latéraux des raccords, arrêtés aux bouches. */
+    slab67(39.7, 3.15, walkMat76(39.7, 3.15), 181.85, r.z0 - 1.575, 0.01);
+    slab67(39.7, 3.15, walkMat76(39.7, 3.15), 181.85, r.z1 + 1.575, 0.01);
+    slab67(26.2, 3.15, walkMat76(26.2, 3.15), 227.4, r.z0 - 1.575, 0.01);
+    slab67(26.2, 3.15, walkMat76(26.2, 3.15), 227.4, r.z1 + 1.575, 0.01);
+    /* Zébras aux quatre bouches du carrefour. */
+    zebra76(208, r.z0 - 2.2, true);
+    zebra76(208, r.z1 + 2.2, true);
+    zebra76(199.4, cz, false);
+    zebra76(216.6, cz, false);
   });
   /* Lampadaires le long de l'avenue (mât + tête émissive, aucun
      PointLight ajouté : pool constant ?v=60 préservé) */
@@ -12287,7 +12599,7 @@ function setDriverScale(inCar) {
 function placeDriverInCar() {
   if (!sedan || !player) return;
   setDriverScale(true);
-  var seat = DRIVER_SEATS.sedan1;
+  var seat = DRIVER_SEATS[sedan.key] || DRIVER_SEATS.sedan1;  // ?v=76 : siège par modèle
   /* ?v=50 : à échelle 0,80 la tête assise passe de ~1,85 m à ~1,66 m
      (toit berline ~1,86 m) ; siège relevé/avancé pour garder les
      mains sur le volant malgré la réduction. */
@@ -14140,14 +14452,14 @@ function defineInteractables() {
     }
   });
   SRT2.registerInteractable({
-    id: 'voiture', radius: 3.4,
+    id: 'voiture', radius: 5.2,
     pos: function () {
-      if (!sedan) return { x: 1e9, z: 1e9 };
-      var p = sedan.group.localToWorld(new THREE.Vector3(2.2, 0, 1.2));
-      return { x: p.x, z: p.z };
+      var v = nearestCar76();
+      if (!v) return { x: 1e9, z: 1e9 };
+      return { x: v.group.position.x, z: v.group.position.z };
     },
-    available: function () { return S.mode === 'foot' && !!sedan && !S.lying && !S.sitting && player.position.y < 2; },
-    label: function () { return 'Monter dans la berline'; },
+    available: function () { return S.mode === 'foot' && !!nearestCar76() && !S.lying && !S.sitting && player.position.y < 2; },
+    label: function () { return 'Monter dans la voiture (E)'; },
     sub: function () { return 'Conduite : flèches ou joystick'; },
     action: function () { enterCar(); }
   });
@@ -14362,8 +14674,38 @@ function findFreeExitSpot() {
   }
   return carDoorWorld();   // dernier recours : la dépenetration libère ensuite
 }
-function enterCar() {
-  if (!sedan || S.mode !== 'foot' || carTransition) return;
+/* ?v=76 : monter dans N'IMPORTE QUELLE voiture (garée ou en
+   circulation). `sedan` devient le pointeur de la voiture active ;
+   l'ancienne reste garée sur place, la voiture de circulation est
+   retirée du trafic et son conducteur PNJ masqué. */
+function nearestCar76() {
+  if (!player) return null;
+  var best = null, bestD = 5.2;
+  function consider76(v) {
+    if (!v || !v.group || !v.group.visible) return;
+    if (v.group.position.y > 2) return;   // anneau échangeur surélevé : inaccessible
+    var d = Math.hypot(player.position.x - v.group.position.x,
+                       player.position.z - v.group.position.z);
+    if (d < bestD) { bestD = d; best = v; }
+  }
+  consider76(sedan);
+  parkedCars.forEach(consider76);
+  trafficCars.forEach(consider76);
+  return best;
+}
+function enterCar(target76) {
+  var v76 = target76 || nearestCar76() || sedan;
+  if (!v76 || S.mode !== 'foot' || carTransition) return;
+  if (v76 !== sedan) {
+    if (sedan) sedan.speed = 0;
+    var ti76 = trafficCars.indexOf(v76);
+    if (ti76 >= 0) trafficCars.splice(ti76, 1);
+    v76.traffic = false;
+    if (v76.driver && v76.driver.group) v76.driver.group.visible = false;
+    v76.speed = 0; v76.steer = 0;
+    v76.heading = v76.group.rotation.y;
+    sedan = v76;
+  }
   carTransition = true;
   S.inputLocked = true;
   var doorP = carDoorWorld();
@@ -14599,6 +14941,13 @@ function updateCar(dt) {
                          carRectGridPenetration71(x, z, v.heading));
       return startPen > 0 ? pen <= startPen + 1e-6 : pen <= 0;
     }
+    /* ?v=76 : rouler partout (trottoirs, plage, parc) sans blocage
+       invisible — si le cercle collideMove a refusé le pas complet
+       alors que l'OBB (bâtiments/véhicules réels) l'autorise, on
+       prend le pas complet. Les vrais obstacles restent solides. */
+    var fullX76 = prevX + dx, fullZ76 = prevZ + dz;
+    if ((Math.abs(res.x - fullX76) > 0.01 || Math.abs(res.z - fullZ76) > 0.01) &&
+        acceptable(fullX76, fullZ76)) { res = { x: fullX76, z: fullZ76 }; return; }
     if (acceptable(res.x, res.z)) return;
     if (acceptable(res.x, prevZ)) { res = { x: res.x, z: prevZ }; return; }   // glissement X
     if (acceptable(prevX, res.z)) { res = { x: prevX, z: res.z }; return; }   // glissement Z
