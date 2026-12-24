@@ -294,7 +294,7 @@
            fond bleu nuit. L'écran titre n'apparaît qu'après la fin de la
            vidéo ou son passage manuel (bouton, clic, Échap/Entrée). -->
       <div id="screen-intro">
-        <video id="intro-video" src="intro.mp4?v=43" autoplay muted playsinline preload="auto"></video>
+        <video id="intro-video" src="intro.mp4?v=74" autoplay muted playsinline preload="auto"></video>
         <button class="intro-btn" id="btn-intro-sound">🔊 Son</button>
         <button class="intro-btn" id="btn-intro-skip">Passer l'intro ▸</button>
       </div>
@@ -935,11 +935,45 @@ function saveGame() {
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
   } catch (e) { /* stockage indisponible : le jeu continue sans sauvegarde */ }
 }
+/* ?v=74 audit — validation de sauvegarde : nombres finis bornés,
+   isInside uniquement un id du registre INTERIORS, positions finies
+   dans le monde/coques ; toute valeur aberrante retombe sur un défaut
+   sûr au lieu de placer le joueur dans le vide ou de casser les jauges. */
+function sanitizeSave74(save) {
+  if (!save || typeof save !== 'object') return null;
+  function num(v, def, lo, hi) {
+    v = (typeof v === 'number' && isFinite(v)) ? v : def;
+    return Math.max(lo, Math.min(hi, v));
+  }
+  save.money = num(save.money, 0, 0, 1e9);
+  save.listeners = num(save.listeners, 0, 0, 1e9);
+  var g = (save.gauges && typeof save.gauges === 'object') ? save.gauges : {};
+  save.gauges = { faim: num(g.faim, 100, 0, 100), soif: num(g.soif, 100, 0, 100),
+    energie: num(g.energie, 100, 0, 100) };
+  save.guideStep = Math.floor(num(save.guideStep, 0, 0, 4));
+  if (!save.isInside || !interiorById(save.isInside)) {
+    save.isInside = null; save.inStudioCell = false; save.inCinemaSalle = false;
+    if (save.player && !(Math.abs(save.player.x) <= 240 && Math.abs(save.player.z) <= 300)) save.player = null;
+  }
+  if (save.isInside !== 'studio') save.inStudioCell = false;
+  if (save.isInside !== 'cinema') save.inCinemaSalle = false;
+  if (save.player) {
+    var p = save.player;
+    if (!isFinite(p.x) || !isFinite(p.z) || Math.abs(p.x) > 1700 || Math.abs(p.z) > 400) save.player = null;
+    else { p.y = num(p.y, 0, -70, 5); p.h = num(p.h, 0, -1e4, 1e4); }
+  }
+  if (save.car) {
+    var c = save.car;
+    if (!isFinite(c.x) || !isFinite(c.z) || Math.abs(c.x) > 240 || Math.abs(c.z) > 300) save.car = null;
+    else c.h = num(c.h, 0, -1e4, 1e4);
+  }
+  return save;
+}
 function loadSave() {
   if (bootFreshStart) return null; // reset/?fresh : aucune ancienne sauvegarde n'est chargée
   try {
     var raw = localStorage.getItem(SAVE_KEY);
-    return raw ? JSON.parse(raw) : null;
+    return raw ? sanitizeSave74(JSON.parse(raw)) : null;
   } catch (e) { return null; }
 }
 
@@ -1009,7 +1043,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '73';
+var ASSET_VERSION = '74';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1123,7 +1157,9 @@ function loadOneFile(f) {
   function tryUrl(url, isFallback) {
     gltfLoader.load(url,
       function (gltf) {
-        if (settled) { try { applyAsset(f.key, gltf); } catch (e) { if (window.console) console.warn('[SRT] applyAsset tardif', f.key, e); } return; }
+        /* ?v=74 audit : asset tardif après fallback/timeout IGNORÉ — avant,
+           il s'appliquait par-dessus le remplaçant (doublons, zones fausses). */
+        if (settled) { if (window.console) console.warn('[SRT] asset tardif ignoré (fallback déjà posé)', f.key); return; }
         settled = true;
         L.status = 'done'; L.loadedBytes = f.size; L.gltf = gltf;
         /* ?v=61 garde-fou : une exception d'application ne doit plus
@@ -2399,6 +2435,7 @@ function buildCollidersAndSurfaces() {
     var r = (code <= 3) ? (code === 1 ? 0.45 : 0.35) * sc : 0.55 * sc;          // tronc / buisson
     addRect(v[1] - r, v[2] - r, v[1] + r, v[2] + r, 0, code <= 3 ? 2.5 : 1.2);
   });
+  addV74Colliders();   // ?v=74 : tours/stade/parking/parc/échangeur/jardinières
 }
 /* ?v=36 — grille du showroom MadRidaz (IGRIDS[4], cellule 0,25 m,
    mobilier dilaté 0,20 m, palier de porte recreusé après mobilier :
@@ -2746,6 +2783,7 @@ function collisionScore(x, z, r, py, who) {
     for (var key in vehicles) {
       var v = vehicles[key];
       if (!v || !v.hit || !v.group) continue;
+      if (v.group.position.y > 3) continue;   // ?v=74 : circulation élevée échangeur, jamais un mur au sol
       var ddx = x - v.group.position.x, ddz = z - v.group.position.z;
       if (ddx * ddx + ddz * ddz > 64) continue;
       var th = v.group.rotation.y, ct = Math.cos(th), st = Math.sin(th);
@@ -2775,6 +2813,7 @@ function circleHitsVehicles(x, z, r) {
   for (var key in vehicles) {
     var v = vehicles[key];
     if (!v || !v.hit || !v.group) continue;
+    if (v.group.position.y > 3) continue;   // ?v=74 : anneau échangeur au-dessus du joueur
     var dx = x - v.group.position.x, dz = z - v.group.position.z;
     var th = v.group.rotation.y, ct = Math.cos(th), st = Math.sin(th);
     var lx = dx * ct - dz * st, lz = dx * st + dz * ct;
@@ -7936,6 +7975,38 @@ function buildVegetation(root) {
       });
     });
   });
+  /* ?v=74 : vrais palmiers du pack sur plage/canal/parc/stade
+     (V74_PALMS, hors routes/portes/ancres). Même géométrie/matériaux
+     que les palmiers ville, instanciés, ombres portées. Le repli
+     procédural de la plage est masqué. Source externe vérifiée mais
+     non ajoutée en binaire (candidat index.html seul) : Kenney Nature
+     Kit CC0, https://kenney.nl/assets/nature-kit (page officielle,
+     licence CC0 affichée, vérifiée le 2026-12-24). */
+  var palmNode74 = root.getObjectByName('Vegetation_Palmier');
+  if (palmNode74 && typeof V74_PALMS !== 'undefined' && V74_PALMS.length) {
+    var palmPrims74 = [];
+    palmNode74.traverse(function (o) { if (o.isMesh) palmPrims74.push(o); });
+    palmPrims74.forEach(function (prim) {
+      var geo74 = prim.geometry.clone();
+      geo74.applyMatrix4(prim.matrixWorld);
+      var im74 = new THREE.InstancedMesh(geo74, prim.material, V74_PALMS.length);
+      im74.name = 'PalmiersReelsV74';
+      im74.castShadow = true; im74.receiveShadow = true; im74.frustumCulled = false;
+      var m474 = new THREE.Matrix4(), q74 = new THREE.Quaternion(),
+          e74 = new THREE.Euler(), v74p = new THREE.Vector3(), sc74 = new THREE.Vector3();
+      V74_PALMS.forEach(function (p, i) {
+        e74.set(0, p[3], 0); q74.setFromEuler(e74);
+        v74p.set(p[0], 0, p[1]); sc74.set(p[2], p[2], p[2]);
+        m474.compose(v74p, q74, sc74);
+        im74.setMatrixAt(i, m474);
+      });
+      im74.instanceMatrix.needsUpdate = true;
+      scene.add(im74);
+    });
+    if (typeof v74PalmFallback74 !== 'undefined') {
+      v74PalmFallback74.forEach(function (m) { if (m) m.visible = false; });
+    }
+  }
   vegetationStats = { instances: totalInstances, drawCalls: drawCalls, species: VEGETATION_SPECIES.length };
   vegetationLodPos = null;
   updateVegetationLOD(1);
@@ -8612,7 +8683,12 @@ function buildTowerGroundFloor() {
     logo56.rotation.y = Math.PI / 2;
     G.add(logo56);   // ?v=71 : visible=false APRES registerFadeWall (sinon refuse comme masquage permanent)
     var tl56 = new THREE.TextureLoader();
-    function onLogo56(t) { t.encoding = THREE.sRGBEncoding; logoMat56.map = t; logoMat56.needsUpdate = true; logo56.visible = true; }
+    function onLogo56(t) { t.encoding = THREE.sRGBEncoding;
+      /* ?v=74 audit : registerFadeWall a CLONÉ le matériau du logo ;
+         poser la map sur l'original laissait le clone sans texture. */
+      logoMat56.map = t; logoMat56.needsUpdate = true;
+      if (logo56.material && logo56.material !== logoMat56) { logo56.material.map = t; logo56.material.needsUpdate = true; }
+      logo56.visible = true; }
     tl56.load('logo-shade-radio-alpha.png?v=' + ASSET_VERSION, onLogo56, undefined, function () {
       tl56.load('assets/logo-shade-radio-alpha.png?v=' + ASSET_VERSION, onLogo56, undefined, function () {});
     });
@@ -9192,6 +9268,456 @@ var hopital57Built = false;
    (route marquée, trottoirs pavés), lampadaires, arbres, enseigne.
    Sol herbe existant conservé dessous, aucun élément du pack. */
 var banlieue67Built = false;
+/* =====================================================================
+   ?v=74 — VILLE CARTOON COLORÉE (références photos de Naya du
+   2026-12-24 : tours vitrées bleues/turquoise/orange denses, échangeur
+   à courbes avec circulation, plage/mer/bateau/montagnes, stade à
+   dôme coloré, parkings, canaux, parcs, avenues propres — même esprit
+   et même rendu, AUCUN modèle copié : tout est procédural instancié,
+   aucun nouvel asset binaire, index.html seul).
+   Implantation SÛRE, mesurée sur le plan ?v=73 : lots libres entre les
+   tours de banlieue, grande pelouse sud (stade/parking/parc/tours),
+   canal + plage + mer + montagnes en bord est, skyline décorative
+   nord/ouest hors grille. Aucune route, porte, ancre ni spawn touché ;
+   colliders RECTS pour chaque bâtiment nouveau (guide cyan inclus).
+   Personnage, lieux, intérieurs quinconce, caméra maison/souris,
+   trait cyan et circulation existante : intouchés (l'échangeur ajoute
+   une boucle de circulation élevée séparée, au-dessus du boulevard).
+   ===================================================================== */
+var V74_PALETTE = [0x2f9be8, 0x19c2c8, 0xff8a3d, 0x3d7bd6, 0x7ad0e8, 0xffc24d,
+  0x2ec4a6, 0xf2f4f6, 0xff6b5e, 0x4da3ff, 0x9be15d, 0xffd166];
+var V74_TOWERS = [];
+(function buildV74TowerList() {
+  var hi = 0;
+  function add(x, z, w, d, h, solid) {
+    V74_TOWERS.push({ x: x, z: z, w: w, d: d, h: h, solid: !!solid,
+      color: V74_PALETTE[(hi * 5 + 2) % V74_PALETTE.length] });
+    hi++;
+  }
+  /* Banlieue : lots libres entre tours existantes et raccords
+     (colonnes x 191/223, emprises 12x12 hors avenue x 201,7..214,3,
+     hors raccords z -118/-106, -43/-31, 32/44, 107/119, hors avenue
+     z -110..-98 (lot -95,5 écarté : il mordait sur la chaussée), hors tours
+     existantes z centres -150..150 pas 75, profondeur 23,1). */
+  var lotsZ = [-178, -128.5, -53.5, -20.5, 20.5, 53.5, 95.5, 128.5, 178];
+  var lotsH = [34, 24, 40, 28, 44, 26, 38, 30, 42, 32];
+  lotsZ.forEach(function (z, i) {
+    /* Lot z 20,5 décalé à x 194 : la fontaine existante (185,93 ; 19,25)
+       reste sur son parvis, hors emprise de la tour. */
+    add(z === 20.5 ? 194 : 191, z, 12, 12, lotsH[i], true);
+    add(223, z, 12, 12, lotsH[(i + 4) % lotsH.length], true);
+  });
+  /* Pelouse sud : rangée de tours vitrées (stade -165, parking -116,
+     parc -70, aire de jeux -40, hôpital 150 : aucun chevauchement). */
+  add(-212, 282, 14, 14, 30, true);
+  add(-2, 284, 15, 14, 38, true);
+  add(24, 282, 15, 14, 52, true);
+  add(116, 287, 13, 13, 44, true);
+  add(196, 282, 14, 14, 48, true);
+  add(224, 280, 13, 13, 36, true);
+  /* Skyline décorative hors grille (nord z -324, ouest x -264) :
+     densité d'horizon, aucun collider (inaccessible, grille mur). */
+  var nx;
+  for (nx = -210; nx <= 210; nx += 30) add(nx, -326, 18, 16, 30 + ((nx * 7) % 29 + 29) % 29, false);
+  for (nx = -260; nx <= 260; nx += 34) add(-266, nx, 16, 18, 28 + ((nx * 5) % 31 + 31) % 31, false);
+})();
+var STADE74_ANCHOR = { x: -165, z: 262.5, h: Math.PI };
+/* ?v=74 palmiers réels du pack (Vegetation_Palmier, voir buildVegetation) :
+   plage (sable x 253..272, rangées décalées des parasols), berge ouest du
+   canal (x 239,5, hors ponts z -112/-37/38/113/252), coins du parc,
+   abords stade/parking. Jamais sur une route, une porte, une ancre ou le
+   spawn (audit sim : 0 route / 0 porte / 0 ancre). */
+var V74_PALMS = [];
+(function () {
+  for (var i = 0; i < 18; i++) {
+    V74_PALMS.push([i % 2 ? 269.5 : 256, -272 + i * 32, 0.85 + (i % 4) * 0.1, i * 0.7]);
+  }
+  [-180, -75, 75, 180].forEach(function (z, i) { V74_PALMS.push([239.5, z, 0.9 + i * 0.07, i * 1.3]); });
+  [[-86, 271], [-54, 271], [-86, 296], [-54, 296],
+   [-190, 270], [-140, 270], [-140, 298], [-92, 298]].forEach(function (p, i) {
+    V74_PALMS.push([p[0], p[1], 0.95, i * 0.9]);
+  });
+})();
+var v74PalmFallback74 = [];   // palmiers procéduraux plage = repli si GLB végétation absent
+var v74Group = null, v74Built = false, v74Stats = null;
+var v74Anim = { boat: null, canalBoats: [], seaTex: null, canalTex: null, beam: null, t: 0 };
+function addV74Colliders() {
+  V74_TOWERS.forEach(function (t) {
+    if (t.solid) addRect(t.x - t.w / 2, t.z - t.d / 2, t.x + t.w / 2, t.z + t.d / 2, 0, t.h);
+  });
+  /* Stade : octogone de colliders autour du dôme r 17 (centre -165,282),
+     entrée nord libre devant l'ancre (-165 ; 262,5). */
+  addRect(-178, 268, -152, 296, 0, 12);
+  addRect(-182, 274, -178, 290, 0, 12); addRect(-152, 274, -148, 290, 0, 12);
+  addRect(-174, 296, -156, 299, 0, 12);
+  /* Parking : voitures garées (2 rangées), haie sud, entrée nord libre. */
+  for (var pi = 0; pi < 7; pi++) {
+    addRect(-136 + pi * 6.4 - 1.1, 272.5, -136 + pi * 6.4 + 1.1, 277.5, 0, 1.6);
+    addRect(-136 + pi * 6.4 - 1.1, 286.5, -136 + pi * 6.4 + 1.1, 291.5, 0, 1.6);
+  }
+  addRect(-139, 294.6, -93, 295.2, 0, 0.9);
+  /* Parc : troncs des arbres d'alignement. */
+  V74_PARK_TREES.forEach(function (tr) { addRect(tr[0] - 0.3, tr[1] - 0.3, tr[0] + 0.3, tr[1] + 0.3, 0, 2.6); });
+  /* Échangeur : 4 piliers hors chaussées (boulevard x 80,3..89,8). */
+  [[74, 241], [96, 241], [74, 263], [96, 263]].forEach(function (p) {
+    addRect(p[0] - 0.7, p[1] - 0.7, p[0] + 0.7, p[1] + 0.7, 0, 7.4);
+  });
+  /* Jardinières fleuries le long de la route sud (hors ancres/portes). */
+  V74_PLANTERS.forEach(function (p) { addRect(p - 1.2, 262.9, p + 1.2, 263.9, 0, 0.6); });
+  /* Troncs des palmiers réels ?v=74 (plage/canal/parc/stade). */
+  V74_PALMS.forEach(function (p) { addRect(p[0] - 0.35, p[1] - 0.35, p[0] + 0.35, p[1] + 0.35, 0, 3); });
+  /* Phare de la plage (bord de map, hors grille mais solide au cas où). */
+  addRect(258.5, 236.5, 261.5, 239.5, 0, 14);
+}
+var V74_PARK_TREES = [];
+(function () {
+  var xs = [-84, -76, -64, -56], zs = [270, 278, 286, 294];
+  xs.forEach(function (x) { zs.forEach(function (z) { if (!((x === -76 || x === -64) && (z === 278 || z === 286))) V74_PARK_TREES.push([x, z]); }); });
+})();
+var V74_PLANTERS = [];
+(function () {
+  for (var x = -220; x <= 220; x += 22) {
+    if (Math.abs(x + 165) < 14 || Math.abs(x + 40) < 14 || Math.abs(x - 85) < 16 || Math.abs(x - 150) < 16) continue;
+    V74_PLANTERS.push(x);
+  }
+})();
+function v74FacadeTexture(repeatY) {
+  return canvasTexture(128, 256, function (ctx, w, h) {
+    ctx.fillStyle = '#eef3f6'; ctx.fillRect(0, 0, w, h);
+    for (var r = 0; r < 18; r++) for (var c = 0; c < 6; c++) {
+      var lit = ((r * 7 + c * 13) % 5) !== 0;
+      ctx.fillStyle = lit ? '#bfe9ff' : '#5f87a8';
+      ctx.fillRect(8 + c * 20, 8 + r * 13.5, 14, 9);
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(0, 0, 10, h);
+  }, 1, repeatY);
+}
+function v74WaterTexture() {
+  return canvasTexture(256, 256, function (ctx, w, h) {
+    ctx.fillStyle = '#1598c8'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 3;
+    for (var i = 0; i < 14; i++) {
+      ctx.beginPath();
+      for (var x = 0; x <= w; x += 16) ctx.lineTo(x, 12 + i * 18 + Math.sin(x / 22 + i) * 4);
+      ctx.stroke();
+    }
+  }, 8, 40);
+}
+function v74Ribbon(points, width, mat, name) {
+  var pos = [], uv = [], idx = [];
+  for (var i = 0; i < points.length; i++) {
+    var p = points[i], q = points[Math.min(i + 1, points.length - 1)], o = points[Math.max(i - 1, 0)];
+    var dx = q.x - o.x, dz = q.z - o.z, len = Math.hypot(dx, dz) || 1;
+    var px = -dz / len * width / 2, pz = dx / len * width / 2;
+    pos.push(p.x - px, p.y, p.z - pz, p.x + px, p.y, p.z + pz);
+    uv.push(0, i / 3, 1, i / 3);
+    if (i > 0) { var a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  var g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  var m = new THREE.Mesh(g, mat); m.name = name || 'RubanV74';
+  m.receiveShadow = true;
+  return m;
+}
+function buildVilleCouleur74() {
+  if (!scene || v74Built) return;
+  v74Built = true;
+  var G = new THREE.Group(); G.name = 'VilleCouleurV74';
+  G.userData.srtZone60 = 'out';
+  scene.add(G); v74Group = G;
+  var stats = { towers: V74_TOWERS.length, solid: 0, instanced: 0, meshes: 0 };
+  V74_TOWERS.forEach(function (t) { if (t.solid) stats.solid++; });
+  function mat(color, rough, metal) {
+    return new THREE.MeshStandardMaterial({ color: color, roughness: rough === undefined ? 0.65 : rough, metalness: metal || 0 });
+  }
+  function box(w, h, d, material, x, y, z, name, shadow) {
+    var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+    m.position.set(x, y, z); if (name) m.name = name;
+    m.castShadow = !!shadow; m.receiveShadow = true; G.add(m); stats.meshes++;
+    return m;
+  }
+  function slab(w, d, material, x, z, y, name) { return box(w, 0.09, d, material, x, y === undefined ? 0.045 : y, z, name, false); }
+  var dummy = new THREE.Object3D(), col = new THREE.Color();
+  function instanced(geo, material, items, name, shadow) {
+    var im = new THREE.InstancedMesh(geo, material, items.length);
+    im.name = name; im.castShadow = !!shadow; im.receiveShadow = true;
+    items.forEach(function (it, i) {
+      dummy.position.set(it.x, it.y, it.z);
+      dummy.rotation.set(it.rx || 0, it.ry || 0, it.rz || 0);
+      dummy.scale.set(it.sx || 1, it.sy || 1, it.sz || 1);
+      dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix);
+      if (it.color !== undefined) im.setColorAt(i, col.setHex(it.color));
+    });
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    im.instanceMatrix.needsUpdate = true;
+    G.add(im); stats.instanced += items.length; stats.meshes++;
+    return im;
+  }
+  /* ---- Tours colorées vitrées (3 classes de hauteur, texture fenêtres) ---- */
+  [[0, 27, 1], [27, 41, 1.5], [41, 999, 2]].forEach(function (cls) {
+    var list = V74_TOWERS.filter(function (t) { return t.h >= cls[0] && t.h < cls[1]; });
+    if (!list.length) return;
+    var fm = new THREE.MeshStandardMaterial({ map: v74FacadeTexture(cls[2]), roughness: 0.28, metalness: 0.12 });
+    instanced(new THREE.BoxGeometry(1, 1, 1), fm, list.map(function (t) {
+      return { x: t.x, y: t.h / 2, z: t.z, sx: t.w, sy: t.h, sz: t.d, color: t.color };
+    }), 'ToursColoreesV74', true);
+  });
+  instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, 0.8), V74_TOWERS.map(function (t, i) {
+    return { x: t.x, y: t.h + 0.35, z: t.z, sx: t.w + 0.7, sy: 0.7, sz: t.d + 0.7,
+      color: i % 3 === 0 ? 0x374151 : 0xf8fafc };
+  }), 'ToitsToursV74', true);
+  instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, 0.5, 0.2), V74_TOWERS.filter(function (t) { return t.solid; }).map(function (t) {
+    return { x: t.x, y: 3.1, z: t.z + t.d / 2 + 0.55, sx: t.w * 0.46, sy: 0.35, sz: 1.1, color: 0x1f6f9f };
+  }), 'AuventsToursV74', false);
+  /* ---- Stade à dôme coloré (sud-ouest) ---- */
+  var stade = new THREE.Group(); stade.name = 'StadeDomeV74'; stade.position.set(-165, 0, 282); G.add(stade);
+  var base = new THREE.Mesh(new THREE.CylinderGeometry(17, 17.6, 6, 36, 1, false),
+    new THREE.MeshStandardMaterial({ map: v74FacadeTexture(0.5), color: 0x7cc7ee, roughness: 0.3, metalness: 0.1 }));
+  base.position.y = 3; base.castShadow = true; base.receiveShadow = true; stade.add(base);
+  var domeCols = [0xe63946, 0x1d7fd1, 0xffc24d, 0xf8fafc];
+  for (var di = 0; di < 12; di++) {
+    var wedge = new THREE.Mesh(
+      new THREE.SphereGeometry(17, 6, 8, di * Math.PI / 6, Math.PI / 6, 0, Math.PI / 2),
+      mat(domeCols[di % 4], 0.35, 0.08));
+    wedge.scale.y = 0.48; wedge.position.y = 6; wedge.castShadow = true;
+    wedge.name = 'DomeSegmentV74'; stade.add(wedge); stats.meshes++;
+  }
+  var ring = new THREE.Mesh(new THREE.TorusGeometry(17.15, 0.45, 10, 48), mat(0xffffff, 0.5));
+  ring.rotation.x = Math.PI / 2; ring.position.y = 6.1; stade.add(ring);
+  var stadeSign = signMesh('STADE', 9, 1.8, '#14508c', true);
+  stadeSign.position.set(-165, 7.6, 264.6); stadeSign.rotation.y = Math.PI; G.add(stadeSign);
+  slab(40, 4, mat(0xd9e2e8, 0.9), -165, 263.2, 0.05, 'ParvisStadeV74');
+  /* ---- Parking coloré ---- */
+  slab(46, 27, mat(0x3c4148, 0.95), -116, 282, 0.05, 'ParkingV74');
+  var marks = [], carBodies = [], carCabins = [], carWheels = [];
+  for (var ci = 0; ci < 7; ci++) {
+    [-1, 1].forEach(function (side) {
+      var cx = -136 + ci * 6.4, cz = side < 0 ? 275 : 289;
+      marks.push({ x: cx - 2.6, y: 0.11, z: cz, sx: 0.18, sy: 0.02, sz: 5.6, color: 0xffffff });
+      carBodies.push({ x: cx, y: 0.62, z: cz, sx: 2.0, sy: 0.85, sz: 4.6, color: V74_PALETTE[(ci * 3 + (side > 0 ? 5 : 0)) % V74_PALETTE.length] });
+      carCabins.push({ x: cx, y: 1.28, z: cz - 0.2, sx: 1.7, sy: 0.62, sz: 2.3, color: 0x22384a });
+      [[-0.85, -1.55], [0.85, -1.55], [-0.85, 1.55], [0.85, 1.55]].forEach(function (w) {
+        carWheels.push({ x: cx + w[0], y: 0.36, z: cz + w[1], rz: Math.PI / 2, sx: 1, sy: 1, sz: 1 });
+      });
+    });
+  }
+  instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, 0.9), marks, 'MarquagesParkingV74', false);
+  instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, 0.35, 0.25), carBodies, 'VoituresParkingV74', true);
+  instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, 0.2, 0.3), carCabins, 'HabitaclesParkingV74', false);
+  instanced(new THREE.CylinderGeometry(0.36, 0.36, 0.28, 12), mat(0x16181c, 0.9), carWheels, 'RouesParkingV74', false);
+  box(46, 0.9, 0.6, mat(0x3f8f4f, 1), -116, 0.45, 294.9, 'HaieParkingV74', false);
+  var parkSign = signMesh('PARKING', 7, 1.4, '#14508c', true);
+  parkSign.position.set(-116, 4.4, 268.2); parkSign.rotation.y = Math.PI; G.add(parkSign);
+  /* ---- Parc (allées, étang, arbres, bancs, fleurs) ---- */
+  slab(34, 30, mat(0x69b84f, 1), -70, 282, 0.04, 'ParcV74');
+  slab(34, 3.2, mat(0xe8d9ae, 1), -70, 282, 0.07, 'AlleeParcV74');
+  slab(3.2, 30, mat(0xe8d9ae, 1), -70, 282, 0.07, 'AlleeParcV74b');
+  var pond = new THREE.Mesh(new THREE.CircleGeometry(5.2, 28),
+    new THREE.MeshStandardMaterial({ color: 0x27b6d9, roughness: 0.15, metalness: 0.1 }));
+  pond.rotation.x = -Math.PI / 2; pond.scale.y = 0.72; pond.position.set(-70, 0.1, 282);
+  pond.name = 'EtangParcV74'; G.add(pond);
+  instanced(new THREE.CylinderGeometry(0.2, 0.3, 2.6, 7), mat(0x7a5230, 1),
+    V74_PARK_TREES.map(function (t) { return { x: t[0], y: 1.3, z: t[1] }; }), 'TroncsParcV74', true);
+  instanced(new THREE.SphereGeometry(2.15, 10, 8), mat(0xffffff, 1),
+    V74_PARK_TREES.map(function (t, i) { return { x: t[0], y: 4.2, z: t[1], color: i % 3 === 0 ? 0x8fd35f : 0x4da653 }; }),
+    'CanopeesParcV74', true);
+  var benches = [], flowers = [];
+  [[-78, 279], [-62, 279], [-78, 285], [-62, 285]].forEach(function (b) {
+    benches.push({ x: b[0], y: 0.5, z: b[1], sx: 2.2, sy: 0.18, sz: 0.65, color: 0xa9743f });
+  });
+  [[-82, 274], [-58, 274], [-82, 290], [-58, 290]].forEach(function (f, i) {
+    flowers.push({ x: f[0], y: 0.16, z: f[1], sx: 5, sy: 0.22, sz: 2.2, color: V74_PALETTE[i * 3 % V74_PALETTE.length] });
+  });
+  instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, 0.9), benches, 'BancsParcV74', false);
+  instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, 1), flowers, 'FleursParcV74', false);
+  /* ---- Échangeur à courbes surélevé (boulevard sud, circulation anneau) ---- */
+  var deckMat = mat(0x363b43, 0.95); deckMat.side = THREE.DoubleSide;
+  var deck = new THREE.Mesh(new THREE.RingGeometry(12.5, 19, 56), deckMat);
+  deck.rotation.x = -Math.PI / 2; deck.position.set(85, 7.4, 252);
+  deck.name = 'EchangeurAnneauV74'; deck.castShadow = true; deck.receiveShadow = true; G.add(deck);
+  [19, 12.5].forEach(function (r) {
+    var skirt = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.9, 56, 1, true), mat(0xd7dde3, 0.7));
+    skirt.material.side = THREE.DoubleSide;
+    skirt.position.set(85, 6.95, 252); G.add(skirt);
+    var rail = new THREE.Mesh(new THREE.TorusGeometry(r - 0.25, 0.16, 8, 56), mat(0xffc24d, 0.5, 0.3));
+    rail.rotation.x = Math.PI / 2; rail.position.set(85, 8.25, 252); G.add(rail);
+  });
+  var dashes = [];
+  for (var da = 0; da < 28; da++) {
+    var ang = da / 28 * Math.PI * 2;
+    dashes.push({ x: 85 + Math.cos(ang) * 15.75, y: 7.46, z: 252 + Math.sin(ang) * 15.75,
+      ry: -ang, sx: 2.2, sy: 0.03, sz: 0.28, color: 0xffffff });
+  }
+  instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, 0.9), dashes, 'MarquagesEchangeurV74', false);
+  [[74, 241], [96, 241], [74, 263], [96, 263]].forEach(function (p) {
+    var pil = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.85, 7.4, 12), mat(0xcbd5de, 0.7));
+    pil.position.set(p[0], 3.7, p[1]); pil.castShadow = true; pil.name = 'PilierEchangeurV74'; G.add(pil);
+  });
+  function rampArc(cx, cz, r0, r1, a0, a1, y0, y1, name) {
+    var pts = [];
+    for (var i = 0; i <= 22; i++) {
+      var t = i / 22, a = a0 + (a1 - a0) * t, r = r0 + (r1 - r0) * t;
+      pts.push({ x: cx + Math.cos(a) * r, y: y0 + (y1 - y0) * (t * t * (3 - 2 * t)), z: cz + Math.sin(a) * r });
+    }
+    var rib = v74Ribbon(pts, 6, deckMat, name); rib.castShadow = true; G.add(rib); stats.meshes++;
+  }
+  /* Boucles sud : spirales descendantes vers la pelouse (esprit références). */
+  rampArc(68, 269, 11, 4.5, -2.25, 1.85, 7.4, 0.12, 'BoucleEchangeurSOV74');
+  rampArc(102, 269, 11, 4.5, -0.89, -5.0, 7.4, 0.12, 'BoucleEchangeurSEV74');
+  /* Rampes nord : courbes descendantes le long des trottoirs du boulevard. */
+  function rampCurve(p0, p1, p2, name) {
+    var pts = [];
+    for (var i = 0; i <= 20; i++) {
+      var t = i / 20, u = 1 - t;
+      pts.push({ x: u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x,
+        y: u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y,
+        z: u * u * p0.z + 2 * u * t * p1.z + t * t * p2.z });
+    }
+    var rib = v74Ribbon(pts, 5.6, deckMat, name); rib.castShadow = true; G.add(rib); stats.meshes++;
+  }
+  rampCurve({ x: 74, y: 7.4, z: 241 }, { x: 69, y: 3.6, z: 227 }, { x: 78, y: 0.12, z: 213 }, 'RampeEchangeurNOV74');
+  rampCurve({ x: 96, y: 7.4, z: 241 }, { x: 101, y: 3.6, z: 227 }, { x: 92, y: 0.12, z: 213 }, 'RampeEchangeurNEV74');
+  /* ---- Canal, plage, mer, bateau, phare, montagnes (bord est) ---- */
+  v74Anim.canalTex = v74WaterTexture(); v74Anim.canalTex.repeat.set(1.2, 46);
+  var canal = new THREE.Mesh(new THREE.PlaneGeometry(8, 570),
+    new THREE.MeshStandardMaterial({ map: v74Anim.canalTex, roughness: 0.18, metalness: 0.08 }));
+  canal.rotation.x = -Math.PI / 2; canal.position.set(247, 0.03, 0);
+  canal.name = 'CanalV74'; G.add(canal);
+  slab(2.6, 570, mat(0xd9e2e8, 0.9), 241.8, 0, 0.06, 'BergeCanalV74');
+  slab(2.6, 570, mat(0xd9e2e8, 0.9), 252.2, 0, 0.06, 'BergeCanalV74b');
+  [-112, -37, 38, 113, 252].forEach(function (bz) {
+    box(19, 0.5, 7, mat(0xe8eef2, 0.8), 247, 0.55, bz, 'PontCanalV74', true);
+    box(19, 0.5, 0.35, mat(0x1d7fd1, 0.6), 247, 1.15, bz - 3.3, 'GardePontV74', false);
+    box(19, 0.5, 0.35, mat(0x1d7fd1, 0.6), 247, 1.15, bz + 3.3, 'GardePontV74b', false);
+  });
+  slab(19, 610, mat(0xf2d492, 1), 262.5, 0, 0.02, 'PlageV74');
+  v74Anim.seaTex = v74WaterTexture(); v74Anim.seaTex.repeat.set(16, 42);
+  var sea = new THREE.Mesh(new THREE.PlaneGeometry(210, 640),
+    new THREE.MeshStandardMaterial({ map: v74Anim.seaTex, roughness: 0.16, metalness: 0.08 }));
+  sea.rotation.x = -Math.PI / 2; sea.position.set(377, -0.12, 0);
+  sea.name = 'MerV74'; G.add(sea);
+  var umbrellas = [], towels = [], palmsT = [], palmsC = [];
+  for (var bi = 0; bi < 16; bi++) {
+    var bz2 = -260 + bi * 34, bx = 258 + (bi % 3) * 4;
+    umbrellas.push({ x: bx, y: 2.5, z: bz2, color: V74_PALETTE[bi % V74_PALETTE.length] });
+    towels.push({ x: bx + 1.6, y: 0.1, z: bz2 + 1.4, sx: 1.1, sy: 0.06, sz: 2.1, color: V74_PALETTE[(bi + 4) % V74_PALETTE.length] });
+    palmsT.push({ x: 255.5, y: 2.6, z: bz2 + 14, rz: 0.16 });
+    palmsC.push({ x: 254.7, y: 5.6, z: bz2 + 14, sx: 1.5, sy: 0.42, sz: 1.5, color: 0x3fae5a });
+  }
+  instanced(new THREE.ConeGeometry(1.9, 0.8, 10), mat(0xffffff, 0.8), umbrellas, 'ParasolsPlageV74', false);
+  instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, 1), towels, 'ServiettesPlageV74', false);
+  /* Repli seulement : remplacés par le vrai Vegetation_Palmier du pack
+     dès que vegetation-v36.glb est chargé (buildVegetation). */
+  v74PalmFallback74.push(instanced(new THREE.CylinderGeometry(0.16, 0.24, 5.4, 7), mat(0x9a7648, 1), palmsT, 'PalmiersPlageV74', false));
+  v74PalmFallback74.push(instanced(new THREE.SphereGeometry(2.1, 10, 7), mat(0xffffff, 1), palmsC, 'PalmesPlageV74', false));
+  /* Voilier sur la mer + petits bateaux du canal (animés, updateVilleCouleur74). */
+  var boat = new THREE.Group(); boat.name = 'VoilierV74';
+  var hull = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.3, 10), mat(0xf8fafc, 0.5));
+  hull.position.y = 0.7; boat.add(hull);
+  var bow = new THREE.Mesh(new THREE.ConeGeometry(1.6, 3.4, 4), mat(0xe63946, 0.5));
+  bow.rotation.x = Math.PI / 2; bow.rotation.y = Math.PI / 4; bow.scale.y = 1; bow.position.set(0, 0.7, 6.4); boat.add(bow);
+  var mast = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 11, 8), mat(0x8a6a42, 0.8));
+  mast.position.y = 6.4; boat.add(mast);
+  var sailGeo = new THREE.BufferGeometry();
+  sailGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 1.6, 0.3, 0, 11.4, 0.3, 0, 1.8, 4.6], 3));
+  sailGeo.setIndex([0, 1, 2]); sailGeo.computeVertexNormals();
+  var sail = new THREE.Mesh(sailGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, roughness: 0.8 }));
+  boat.add(sail);
+  var sail2 = new THREE.Mesh(sailGeo, new THREE.MeshStandardMaterial({ color: 0xe63946, side: THREE.DoubleSide, roughness: 0.8 }));
+  sail2.scale.set(1, 0.82, -0.8); sail2.position.y = 0.4; boat.add(sail2);
+  boat.position.set(332, 0, -120); G.add(boat); v74Anim.boat = boat;
+  [0, 1].forEach(function (k) {
+    var cb = new THREE.Group(); cb.name = 'BateauCanalV74';
+    var ch = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 7.5), mat(k ? 0xff8a3d : 0x1d7fd1, 0.5));
+    ch.position.y = 0.5; cb.add(ch);
+    var cc = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.1, 2.6), mat(0xf8fafc, 0.6));
+    cc.position.set(0, 1.4, -0.6); cb.add(cc);
+    cb.position.set(247, 0.05, k ? 150 : -170);
+    if (k) cb.rotation.y = Math.PI;
+    G.add(cb); v74Anim.canalBoats.push(cb);
+  });
+  /* Phare rayé + faisceau tournant. */
+  var lh = new THREE.Group(); lh.name = 'PhareV74'; lh.position.set(260, 0, 238); G.add(lh);
+  for (var li = 0; li < 5; li++) {
+    var seg = new THREE.Mesh(new THREE.CylinderGeometry(1.7 - li * 0.14, 1.85 - li * 0.14, 2.6, 14),
+      mat(li % 2 ? 0xf8fafc : 0xe63946, 0.6));
+    seg.position.y = 1.3 + li * 2.6; seg.castShadow = true; lh.add(seg);
+  }
+  var lamp = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 1.7, 12),
+    new THREE.MeshBasicMaterial({ color: 0xffe9a0 }));
+  lamp.position.y = 13.9; lh.add(lamp);
+  var beam = new THREE.Mesh(new THREE.ConeGeometry(3.2, 34, 14, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xfff2b0, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
+  beam.rotation.z = Math.PI / 2; beam.position.set(17, 13.9, 0);
+  var beamPivot = new THREE.Group(); beamPivot.add(beam); lh.add(beamPivot);
+  v74Anim.beam = beamPivot;
+  /* Montagnes est + nord (cônes instanciés, sommets neigeux). */
+  var mounts = [], snows = [];
+  for (var mi = 0; mi < 13; mi++) {
+    var mz = -330 + mi * 55, mh = 62 + ((mi * 37) % 58), mx = 452 + (mi % 3) * 42;
+    mounts.push({ x: mx, y: mh / 2 - 2, z: mz, sx: 1, sy: mh, sz: 1, color: mi % 2 ? 0x7d93ad : 0x93a7ba });
+    snows.push({ x: mx, y: mh - mh * 0.13 - 2, z: mz, sx: 0.3, sy: mh * 0.26, sz: 0.3, color: 0xffffff });
+  }
+  for (var mj = 0; mj < 11; mj++) {
+    var mx2 = -330 + mj * 66, mh2 = 58 + ((mj * 41) % 52);
+    mounts.push({ x: mx2, y: mh2 / 2 - 2, z: -452 - (mj % 2) * 40, sx: 1.25, sy: mh2, sz: 1.25, color: mj % 2 ? 0x8799ae : 0x9db0c2 });
+    snows.push({ x: mx2, y: mh2 - mh2 * 0.13 - 2, z: -452 - (mj % 2) * 40, sx: 0.38, sy: mh2 * 0.26, sz: 0.38, color: 0xffffff });
+  }
+  instanced(new THREE.ConeGeometry(46, 1, 7), mat(0xffffff, 1), mounts, 'MontagnesV74', false);
+  instanced(new THREE.ConeGeometry(46, 1, 7), mat(0xffffff, 0.9), snows, 'NeigesV74', false);
+  /* ---- Avenues propres : jardinières fleuries + bannières banlieue ---- */
+  instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xf2f4f6, 0.85),
+    V74_PLANTERS.map(function (x) { return { x: x, y: 0.3, z: 263.4, sx: 2.4, sy: 0.6, sz: 1 }; }),
+    'JardinieresV74', false);
+  instanced(new THREE.SphereGeometry(0.62, 8, 6), mat(0xffffff, 1),
+    V74_PLANTERS.map(function (x, i) { return { x: x, y: 0.78, z: 263.4, sx: 1.7, sy: 0.62, sz: 0.75, color: V74_PALETTE[i % V74_PALETTE.length] }; }),
+    'FleursJardinieresV74', false);
+  var banners = [];
+  for (var ba = -165; ba <= 165; ba += 30) {
+    banners.push({ x: 199.7, y: 5.4, z: ba, ry: Math.PI / 2, sx: 1.25, sy: 2.3, sz: 0.06, color: V74_PALETTE[Math.abs(ba / 30) % V74_PALETTE.length] });
+    banners.push({ x: 216.3, y: 5.4, z: ba + 15, ry: Math.PI / 2, sx: 1.25, sy: 2.3, sz: 0.06, color: V74_PALETTE[(Math.abs(ba / 30) + 5) % V74_PALETTE.length] });
+  }
+  var bannerMat = mat(0xffffff, 0.85); bannerMat.side = THREE.DoubleSide;
+  instanced(new THREE.BoxGeometry(1, 1, 1), bannerMat, banners, 'BannieresBanlieueV74', false);
+  /* Massifs fleuris aux quadrants de l'avenue en banlieue (lot trop
+     étroit pour une tour entre avenue et tours existantes). */
+  [191, 223].forEach(function (fx, fi) {
+    slab(13, 9, mat(0x69b84f, 1), fx, -92, 0.04, 'MassifBanlieueV74');
+    box(11, 0.35, 2.4, mat(V74_PALETTE[fi * 5 % V74_PALETTE.length], 1), fx, 0.2, -92, 'FleursMassifV74', false);
+  });
+  /* Sols praticables des nouveaux espaces (pieds au niveau des dalles). */
+  addSurface(-139, 268.5, -93, 295.5, 0.1);
+  addSurface(-87, 267, -53, 297, 0.09);
+  addSurface(-185, 261, -145, 265.2, 0.1);
+  v74Stats = stats;
+  if (window.console) console.log('[SRT] ?v=74 ville colorée :', JSON.stringify(stats));
+}
+function updateVilleCouleur74(dt) {
+  if (!v74Built) return;
+  v74Anim.t += dt;
+  var t = v74Anim.t;
+  if (v74Anim.seaTex) v74Anim.seaTex.offset.y = (t * 0.008) % 1;
+  if (v74Anim.canalTex) v74Anim.canalTex.offset.y = (t * 0.02) % 1;
+  if (v74Anim.boat) {
+    var bz = Math.sin(t * 0.021) * 190;
+    v74Anim.boat.position.z = bz;
+    v74Anim.boat.position.x = 332 + Math.sin(t * 0.013) * 16;
+    v74Anim.boat.position.y = Math.sin(t * 0.9) * 0.22;
+    v74Anim.boat.rotation.y = Math.cos(t * 0.021) >= 0 ? 0 : Math.PI;
+    v74Anim.boat.rotation.z = Math.sin(t * 0.7) * 0.045;
+  }
+  v74Anim.canalBoats.forEach(function (cb, k) {
+    var dir = k ? -1 : 1;
+    cb.position.z += dir * dt * 3.2;
+    if (cb.position.z > 272) cb.position.z = -272;
+    if (cb.position.z < -272) cb.position.z = 272;
+    cb.position.y = 0.05 + Math.sin(t * 1.3 + k * 2) * 0.05;
+  });
+  if (v74Anim.beam) v74Anim.beam.rotation.y = t * 0.45;
+}
+
 function buildBanlieue67() {
   if (!scene || banlieue67Built) return;
   banlieue67Built = true;
@@ -10571,6 +11097,7 @@ if (typeof window !== 'undefined' && window.addEventListener) {
   window.addEventListener('keydown', function (e) {
     if (e.code === 'Escape' && versilInteractState) versilInteractEnd(false);
     else if (e.code === 'Escape' && versilScene) skipVersilScene();
+    else if (e.repeat) { /* ?v=74 : maintien sans relance */ }
     else if (e.code === 'Digit1' || e.code === 'Numpad1') versilInteract('talk');
     else if (e.code === 'Digit2' || e.code === 'Numpad2') versilInteract('laugh');
     else if (e.code === 'Digit3' || e.code === 'Numpad3') versilInteract('dance');
@@ -10583,9 +11110,16 @@ var joy = { active: false, id: null, x: 0, y: 0 };
 window.addEventListener('keydown', function (e) {
   keys[e.code] = true;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].indexOf(e.code) >= 0) e.preventDefault();
-  if ((e.code === 'KeyE' || e.code === 'Space') && S.started) triggerCurrentAction();
+  /* ?v=74 audit : maintien de touche (e.repeat) ne relance pas l'action. */
+  if (!e.repeat && (e.code === 'KeyE' || e.code === 'Space') && S.started) triggerCurrentAction();
 });
 window.addEventListener('keyup', function (e) { keys[e.code] = false; });
+/* ?v=74 audit : perte de focus = toutes touches relâchées (avant, une
+   flèche restait « enfoncée » au retour sur l'onglet, personnage fou). */
+window.addEventListener('blur', function () {
+  for (var k74 in keys) keys[k74] = false;
+  if (typeof joy !== 'undefined') { joy.active = false; joy.id = null; joy.x = 0; joy.y = 0; }
+});
 /* =====================================================================
    PASSE ?v=44b — POPULATION DE LA VILLE, personnages réalistes.
    Demande de Naya : « énormément de personnages dans la map, des qui
@@ -11070,11 +11604,13 @@ function trafficSample(route, s) {
     var mid = (lo + hi + 1) >> 1;
     if (cum[mid] <= s) lo = mid; else hi = mid - 1;
   }
-  var a = pts[lo], b = pts[(lo + 1) % pts.length];
-  var segLen = cum[lo + 1] - cum[lo] || 1;
-  var f = (s - cum[lo]) / segLen;
-  var dx = b[0] - a[0], dz = b[1] - a[1];
-  return { x: a[0] + dx * f, z: a[1] + dz * f, heading: Math.atan2(dx, dz) };
+    var a = pts[lo], b = pts[(lo + 1) % pts.length];
+    var segLen = cum[lo + 1] - cum[lo] || 1;
+    var f = (s - cum[lo]) / segLen;
+    var dx = b[0] - a[0], dz = b[1] - a[1];
+  /* ?v=74 : y optionnel (boucle élevée de l'échangeur). */
+  var ya = (a.length > 2 ? a[2] : 0.022), yb = (b.length > 2 ? b[2] : 0.022);
+  return { x: a[0] + dx * f, z: a[1] + dz * f, y: ya + (yb - ya) * f, heading: Math.atan2(dx, dz) };
 }
 /* Boucle allongée : aller sur une voie, demi-tour en arc (rayon =
    demi-écart des voies), retour sur l'autre voie. Axe vertical
@@ -11143,7 +11679,17 @@ function maybeBuildTraffic() {
   trafficBuilt = true;
   TRAFFIC_ROUTES = [
     shuttleRoute(true, 85.05, -235, 215, 2.10),    // boulevard nord-sud (voies à 2,10 m : empreinte sur chaussée même en demi-tour, prouvé en simulation)
-    shuttleRoute(false, -103.95, -185, 205, 2.10)  // avenue est-ouest
+    shuttleRoute(false, -103.95, -185, 205, 2.10), // avenue est-ouest
+    /* ?v=74 : anneau surélevé de l'échangeur sud (centre 85,252, r 15,75,
+       tablier y 7,4) — circulation séparée, jamais au niveau du joueur. */
+    trafficRoute((function () {
+      var pts = [];
+      for (var i = 0; i < 36; i++) {
+        var a = i / 36 * Math.PI * 2;
+        pts.push([85 + Math.cos(a) * 15.75, 252 + Math.sin(a) * 15.75, 7.46]);
+      }
+      return pts;
+    })())
   ];
   var models = ['car2', 'sedan1', 'jeep2', 'sportcar2', 'microbus4', 'car2', 'sportcar2', 'sedan1'];
   function pickModel(n) {
@@ -11152,14 +11698,15 @@ function maybeBuildTraffic() {
   }
   // --- Voitures qui roulent : 14 par axe, espacées sur la boucle ---
   TRAFFIC_ROUTES.forEach(function (route, ri) {
-    for (var i = 0; i < 11; i++) {
+    var count74 = ri === 2 ? 6 : 11;   // ?v=74 : 6 voitures sur l'anneau échangeur
+    for (var i = 0; i < count74; i++) {
       var v = cloneVehicle(pickModel(i + ri * 3));
       if (!v) continue;
       v.traffic = true;
       v.route = route;
       v.routeIndex = ri;
-      v.s = route.total * (i + 0.15 + trafficRand() * 0.7) / 11;
-      v.cruise = 7.5 + trafficRand() * 3.5;         // 27..40 km/h
+      v.s = route.total * (i + 0.15 + trafficRand() * 0.7) / count74;
+      v.cruise = ri === 2 ? 6.0 + trafficRand() * 1.5 : 7.5 + trafficRand() * 3.5; // 27..40 km/h, anneau plus lent
       v.speed = v.cruise;
       v.name = 'traffic' + trafficCars.length;
       vehicles[v.name] = v;                          // collision joueur à pied
@@ -11493,7 +12040,7 @@ function attachTrafficDrivers() {
 }
 function trafficPlace(v) {
   var p = trafficSample(v.route, v.s);
-  v.group.position.set(p.x, 0.022, p.z);   // ?v=48 : roues sur le voile asphalte
+  v.group.position.set(p.x, p.y === undefined ? 0.022 : p.y, p.z);   // ?v=48 roues sur l'asphalte ; ?v=74 tablier échangeur
   v.heading = p.heading;
   v.group.rotation.y = p.heading;
 }
@@ -11557,7 +12104,7 @@ function updateTraffic(dt) {
         desired = Math.min(desired, Math.sqrt(2 * 5.0 * d));
       }
     }
-    if (!inside) obstacleAhead(px, pz, S.mode === 'car' ? 2.2 : 0.5);
+    if (!inside && gp.y < 3) obstacleAhead(px, pz, S.mode === 'car' ? 2.2 : 0.5);   // ?v=74 : anneau élevé, le joueur dessous ne bloque pas
     for (var n = 0; n < popNPCs.length; n++) {
       var npc = popNPCs[n];
       if (npc.behavior !== 'walk') continue;
@@ -12312,6 +12859,7 @@ function snapInteriorCamera(preferOverride) {
   camYaw = (typeof preferOverride === 'number') ? preferOverride + Math.PI : playerHeading;
   ORBIT.pitch = 0; ORBIT.pitchT = 0;
   camSnapFresh = true;
+  if (typeof exitCam64Until !== 'undefined') exitCam64Until = -1;   // ?v=74 audit : snap = fenêtre sortie effacée
 }
 /* PASSE POST-?v=15 — cadrage d'arrivée du HALL, explicite et SUR L'AXE :
    le snap générique plaçait la caméra en diagonale (éventail de
@@ -13500,17 +14048,25 @@ function fadeTransition(midFn, halfMs) {
     S.inputLocked = true;
     if (f) f.classList.add('on');
     setTimeout(function () {
-      midFn();
-      /* ?v=60 : dessin par zone + lumières appliqués PENDANT le noir,
-         avant de rouvrir le fondu — aucun seuil ne compile de shader
-         (pool constant + précompilation au chargement). */
-      if (typeof updateZoneVisibility59 === 'function') updateZoneVisibility59(true);
-      setTimeout(function () {
-        if (f) f.classList.remove('on');
-        transitionBusy = false;
-        S.inputLocked = false;
-        resolve();
-      }, halfMs || 50);
+      /* ?v=74 audit anti soft-lock : si midFn (ou le dessin par zone)
+         jette, le fondu se rouvre quand même et les verrous tombent —
+         avant, transitionBusy/inputLocked restaient bloqués à vie. */
+      try {
+        midFn();
+        /* ?v=60 : dessin par zone + lumières appliqués PENDANT le noir,
+           avant de rouvrir le fondu — aucun seuil ne compile de shader
+           (pool constant + précompilation au chargement). */
+        if (typeof updateZoneVisibility59 === 'function') updateZoneVisibility59(true);
+      } catch (e) {
+        if (window.console) console.error('[SRT] fadeTransition midFn', e);
+      } finally {
+        setTimeout(function () {
+          if (f) f.classList.remove('on');
+          transitionBusy = false;
+          S.inputLocked = false;
+          resolve();
+        }, halfMs || 50);
+      }
     }, halfMs || 110);
   });
 }
@@ -13591,6 +14147,7 @@ function enterBuilding(entry) {
   }
   setGuideLineVisible(false);
   fadeTransition(function () {
+    exitCam64Until = -1;   // ?v=74 audit : entrée = fenêtre caméra de sortie effacée
     S.isInside = entry.id;
     S.inStudioCell = false;
     S.inCinemaSalle = false;   // ?v=72
@@ -14838,6 +15395,15 @@ function buildGuidePathCompute() {
       else if (S.isInside === 'cinema') cinemaLeg(SHELL_CINEMA_POS.x - 12.4, 0);
       else if (S.mode === 'car' && sedan) aleg(startX, startZ, BANLIEUE_ANCHOR.x, BANLIEUE_ANCHOR.z, guideProjectToRoad(BANLIEUE_ANCHOR.x, BANLIEUE_ANCHOR.z, BANLIEUE_ANCHOR.h));
       else aleg(startX, startZ, BANLIEUE_ANCHOR.x, BANLIEUE_ANCHOR.z);
+    } else if (S.navTarget === 'stade') {   // ?v=74 : lieu extérieur, parvis nord du stade
+      if (S.isInside === 'maison') maisonLeg(HX(0), HZ(-6.9));
+      else if (S.isInside === 'studio') studioLeg(SX(13.0), SZ(0), 2);
+      else if (S.isInside === 'madridaz') madridazLeg(mX(0, 8.6), mZ(0, 8.6));
+      else if (S.isInside === 'hopital') hopitalLeg(SHELL_HOPITAL_POS.x, 6.4);
+      else if (S.isInside === 'mairie') mairieLeg(SHELL_MAIRIE_POS.x + 12.4, 0);
+      else if (S.isInside === 'cinema') cinemaLeg(SHELL_CINEMA_POS.x - 12.4, 0);
+      else if (S.mode === 'car' && sedan) aleg(startX, startZ, STADE74_ANCHOR.x, STADE74_ANCHOR.z, guideProjectToRoad(STADE74_ANCHOR.x, STADE74_ANCHOR.z, STADE74_ANCHOR.h));
+      else aleg(startX, startZ, STADE74_ANCHOR.x, STADE74_ANCHOR.z);
     } else if (S.navTarget === 'aire-jeux') {   // ?v=57 : lieu extérieur, ancre devant l'ouverture nord
       if (S.isInside === 'maison') maisonLeg(HX(0), HZ(-6.9));
       else if (S.isInside === 'studio') studioLeg(SX(13.0), SZ(0), 2);
@@ -14865,6 +15431,21 @@ function buildGuidePathCompute() {
   }
   if (S.inCinemaSalle) {   // ?v=72 : guide débutant dans la salle = vers la sortie
     salleCinemaLeg(SHELL_SALLE_CINEMA_POS.x + 4.4, 4.0);
+    guidePath = pts; guideRoute = pts.slice();
+    guideBuildPos = { x: startX, z: startZ };
+    guideSig = guideSignature(); guideLastBuildMs = Date.now();
+    guideDevSince = 0; guideWrongSince = 0; guideMinRemaining = Infinity;
+    buildGuideLine();
+    return;
+  }
+  /* ?v=74 audit : guide débutant depuis un hall hôpital/mairie/cinéma —
+     avant, le tracé partait en A* ville depuis les coordonnées de la
+     coque déportée (trait absurde/absent). On guide d'abord vers la
+     sortie du hall, la suite se reconstruit après le fondu. */
+  if (S.isInside === 'hopital' || S.isInside === 'mairie' || S.isInside === 'cinema') {
+    if (S.isInside === 'hopital') hopitalLeg(SHELL_HOPITAL_POS.x, 6.4);
+    else if (S.isInside === 'mairie') mairieLeg(SHELL_MAIRIE_POS.x + 12.4, 0);
+    else cinemaLeg(SHELL_CINEMA_POS.x - 12.4, 0);
     guidePath = pts; guideRoute = pts.slice();
     guideBuildPos = { x: startX, z: startZ };
     guideSig = guideSignature(); guideLastBuildMs = Date.now();
@@ -15116,6 +15697,7 @@ function updateGuide(dt) {
       : S.navTarget === 'mairie' ? MAIRIE_ANCHOR
       : S.navTarget === 'cinema' ? CINEMA_ANCHOR
       : S.navTarget === 'aire-jeux' ? AIRE_JEUX_ANCHOR
+      : S.navTarget === 'stade' ? STADE74_ANCHOR
       : S.navTarget === 'banlieue' ? BANLIEUE_ANCHOR : { x: 54.25, z: 60 };
     var nRadius = S.mode === 'car' ? 6.0 : 2.2;
     nDone = S.isInside === S.navTarget ||
@@ -15123,7 +15705,7 @@ function updateGuide(dt) {
     if (nDone) {
       var nWas = S.navTarget;
       stopNavGuide();
-      toast(nWas === 'maison' ? 'Te voilà à la maison.' : (nWas === 'madridaz' ? 'Te voilà au Local MadRidaz.' : (nWas === 'hopital' ? 'Te voilà à l\'hôpital.' : (nWas === 'mairie' ? 'Te voilà à la mairie.' : (nWas === 'cinema' ? 'Te voilà au cinéma.' : (nWas === 'aire-jeux' ? 'Te voilà à l\'aire de jeux.' : 'Te voilà au studio.'))))), 3200);
+      toast(nWas === 'maison' ? 'Te voilà à la maison.' : (nWas === 'madridaz' ? 'Te voilà au Local MadRidaz.' : (nWas === 'hopital' ? 'Te voilà à l\'hôpital.' : (nWas === 'mairie' ? 'Te voilà à la mairie.' : (nWas === 'cinema' ? 'Te voilà au cinéma.' : (nWas === 'aire-jeux' ? 'Te voilà à l\'aire de jeux.' : (nWas === 'stade' ? 'Te voilà au stade.' : 'Te voilà au studio.')))))), 3200);
       if (S.guideOn && S.guideStep <= 3) buildGuidePath();   // le guide du débutant reprend la main s'il était actif
       return;
     }
@@ -15244,6 +15826,7 @@ var MAP_PLACES = [
   { id: 'mairie',   label: 'Mairie',              x: MAIRIE_ANCHOR.x, z: MAIRIE_ANCHOR.z, color: '#f5d76e' },   // ?v=58 : vrai lieu guidable, centre-ville
   { id: 'cinema',   label: 'Cinéma',              x: CINEMA_ANCHOR.x, z: CINEMA_ANCHOR.z, color: '#e879f9' },   // ?v=60 : vrai lieu guidable, est du boulevard
   { id: 'banlieue', label: 'Banlieue', x: BANLIEUE_ANCHOR.x, z: BANLIEUE_ANCHOR.z, color: '#8ecae6' }, // ?v=67 : bloc de tours est
+  { id: 'stade', label: 'Stade', x: STADE74_ANCHOR.x, z: STADE74_ANCHOR.z, color: '#e63946' }, // ?v=74 : dôme coloré sud
   { id: 'cafe', label: 'Café — à venir',       x: 20,   z: -85,  color: '#9aa7c7', future: true },
   { id: 'restaurant', label: 'Restaurant — à venir', x: -20, z: -123, color: '#9aa7c7', future: true }
 ];
@@ -15360,7 +15943,7 @@ function startNavGuide(target) {
   buildGuidePath();
   cyanPerf.lastClickMs = Math.round((performance.now() - clickT0) * 10) / 10;
   console.log('[trait cyan] clic « ' + target + ' » -> ligne prête en ' + cyanPerf.lastClickMs + ' ms');
-  toast(target === 'maison' ? 'Suis la ligne cyan jusqu\'à la maison.' : (target === 'madridaz' ? 'Suis la ligne cyan jusqu\'au Local MadRidaz.' : (target === 'hopital' ? 'Suis la ligne cyan jusqu\'à l\'hôpital.' : (target === 'mairie' ? 'Suis la ligne cyan jusqu\'à la mairie.' : (target === 'cinema' ? 'Suis la ligne cyan jusqu\'au cinéma.' : (target === 'aire-jeux' ? 'Suis la ligne cyan jusqu\'à l\'aire de jeux.' : (target === 'banlieue' ? 'Suis la ligne cyan jusqu\'à la banlieue.' : 'Suis la ligne cyan jusqu\'au studio.')))))), 3200);
+  toast(target === 'maison' ? 'Suis la ligne cyan jusqu\'à la maison.' : (target === 'madridaz' ? 'Suis la ligne cyan jusqu\'au Local MadRidaz.' : (target === 'hopital' ? 'Suis la ligne cyan jusqu\'à l\'hôpital.' : (target === 'mairie' ? 'Suis la ligne cyan jusqu\'à la mairie.' : (target === 'cinema' ? 'Suis la ligne cyan jusqu\'au cinéma.' : (target === 'aire-jeux' ? 'Suis la ligne cyan jusqu\'à l\'aire de jeux.' : (target === 'banlieue' ? 'Suis la ligne cyan jusqu\'à la banlieue.' : (target === 'stade' ? 'Suis la ligne cyan jusqu\'au stade.' : 'Suis la ligne cyan jusqu\'au studio.'))))))), 3200);
 }
 /* PASSE ?v=22 — PRÉCALCUL DES DEUX DESTINATIONS À L'ENTRÉE DE ZONE :
    dès que le joueur entre dans une zone (ville au démarrage, maison,
@@ -15378,14 +15961,23 @@ var _pwZone = '__init__';
 function prewarmGuideCaches() {
   if (!player || !loadFinished) return;
   var savedTarget = S.navTarget, savedGuideOn = S.guideOn;
-  S.guideOn = false;
-  S.navTarget = 'maison'; buildGuidePath();
-  S.navTarget = 'studio'; buildGuidePath();
-  S.navTarget = savedTarget; S.guideOn = savedGuideOn;
-  buildGuidePath();   // restaure le tracé visible de l'état courant (ou l'efface si aucun guidage)
+  /* ?v=74 audit : restauration garantie (finally) même si un A* jette —
+     avant, navTarget/guideOn restaient dans l'état de préchauffe. */
+  try {
+    S.guideOn = false;
+    S.navTarget = 'maison'; buildGuidePath();
+    S.navTarget = 'studio'; buildGuidePath();
+  } finally {
+    S.navTarget = savedTarget; S.guideOn = savedGuideOn;
+    try { buildGuidePath(); } catch (e) {}   // restaure le tracé visible (ou l'efface)
+  }
 }
 function maybePrewarmGuide() {
   if (!S.started || !player || !loadFinished) return;
+  /* ?v=74 audit : jamais pendant un fondu de seuil (double A* dans le
+     noir = saccade à la réouverture) ; la zone n'est pas marquée, la
+     préchauffe aura lieu à la première frame après le fondu. */
+  if (typeof transitionBusy !== 'undefined' && transitionBusy) return;
   var zk = (S.isInside || 'out') + '|' + (S.inStudioCell ? 'cell' : 'hall');
   if (zk === _pwZone) return;
   _pwZone = zk;
@@ -15446,11 +16038,45 @@ function updateGauges(dt) {
    aucune licence). Le ciel ne s'affiche qu'en extérieur ; le son
    démarre à la première interaction (contrainte navigateur).
    ===================================================================== */
-var skyGroup = null, skyClouds = [], skySun = null, skyPlanes = [], skyPlaneTimer = 6, skyPlaneModels = [], skyDome = null;   // ?v=37 : dôme photo de ciel de Naya   // ?v=34 : premier avion dès ~6 s ; ?v=35 : gabarits avions 3D réels
+var skyGroup = null, skyClouds = [], skySun = null, skyPlanes = [], skyPlaneTimer = 6, skyPlaneModels = [], skyDome = null;
+var skyCloudMats74 = [], skyBeachMix74 = 0;   // ?v=74 : 0 = jour bleu ville, 1 = plage rose/violet
+/* ?v=74 ciel photo Naya : jour = bleu cumulus franc ; plage (vue vers
+   la mer à l'est / proximité du sable x>=190) = ciel rose/violet doux,
+   nuages rosés, soleil doré rosé — même direction de soleil partout
+   (45/70/28, sprite + lumière), visibilité et intensités gardées. */
+var SKY74 = {
+  domeDay: new THREE.Color(0xffffff), domeBeach: new THREE.Color(0xe98fc4),
+  fogDay: new THREE.Color(0xa8d2f2), fogBeach: new THREE.Color(0xe9b3d6),
+  bgDay: new THREE.Color(0x8ec9ee), bgBeach: new THREE.Color(0xd9a8d8),
+  hemiDay: new THREE.Color(0xcfe4ff), hemiBeach: new THREE.Color(0xf6c9e2),
+  sunDay: new THREE.Color(0xfff1d6), sunBeach: new THREE.Color(0xffd9b0),
+  cloudBeach: new THREE.Color(0xffc7dd), sunSpriteBeach: new THREE.Color(0xffb7c9)
+};
+function applySkyGrade74(mix) {
+  skyBeachMix74 = Math.max(0, Math.min(1, mix));
+  var m = skyBeachMix74;
+  if (skyDome && skyDome.material) skyDome.material.color.lerpColors(SKY74.domeDay, SKY74.domeBeach, m);
+  if (scene && scene.fog) scene.fog.color.lerpColors(SKY74.fogDay, SKY74.fogBeach, m);
+  if (scene && scene.background && scene.background.lerpColors) scene.background.lerpColors(SKY74.bgDay, SKY74.bgBeach, m);
+  if (typeof hemiLight72 !== 'undefined' && hemiLight72) hemiLight72.color.lerpColors(SKY74.hemiDay, SKY74.hemiBeach, m);
+  if (typeof sunLight !== 'undefined' && sunLight) {
+    sunLight.color.lerpColors(SKY74.sunDay, SKY74.sunBeach, m);
+    sunLight.intensity = 1.32 - 0.14 * m;   // ?v=74 HDR léger ; soleil plage plus doux, jamais sombre
+  }
+  for (var i = 0; i < skyCloudMats74.length; i++) {
+    var e = skyCloudMats74[i];
+    e.m.color.copy(e.base).lerp(SKY74.cloudBeach, m * 0.55);
+  }
+  if (skySun && skySun.material) skySun.material.color.lerpColors(SKY74.sunDay, SKY74.sunSpriteBeach, m);
+  return skyBeachMix74;
+}   // ?v=37 : dôme photo de ciel de Naya   // ?v=34 : premier avion dès ~6 s ; ?v=35 : gabarits avions 3D réels
 function puffTexture(inner, outer) {
   var cv = document.createElement('canvas'); cv.width = cv.height = 256;
   var ctx = cv.getContext('2d');
-  [[128, 140, 95], [85, 150, 62], [172, 148, 66], [112, 118, 58], [150, 122, 54]].forEach(function (b) {
+  /* ?v=74 : cumulus doux (photo Naya) — lobes ronds superposés,
+     base plus plate, bords fondus, aucun contour dur. */
+  [[128, 148, 92], [78, 156, 58], [180, 154, 62], [104, 122, 60],
+   [152, 120, 56], [128, 104, 44], [62, 166, 40], [198, 168, 42]].forEach(function (b) {
     var g = ctx.createRadialGradient(b[0], b[1], 4, b[0], b[1], b[2]);
     g.addColorStop(0, inner); g.addColorStop(1, outer);
     ctx.fillStyle = g;
@@ -15501,7 +16127,8 @@ function buildSky() {
      il reste toujours visible, au pire légèrement voilé.
      Même texture partagée, aucun téléchargement ajouté ;
      240 sprites transparents restent raisonnables sur PC. */
-  var cloudTones = [0xffffff, 0xdfe6ec, 0xaeb9c4, 0x8d99a6];   // suite ?v=65 : blanc / gris clair / gris / gris soutenu
+  var cloudTones = [0xffffff, 0xf2f6fb, 0xc9d6e4, 0xa9bccd];   // ?v=74 : blancs doux / gris-bleu léger (cumulus jour, moins gris dur)
+  skyCloudMats74 = [];   // ?v=74 : matériaux partagés + couleur de base (teinte plage)
   /* ?v=66 (Naya : encore plus de nuages, pas assez malgré les 400) :
      400 -> 750 nuages blancs/gris, concentrés sur 1 100 m (au lieu de
      1 500) et un peu plus bas/grands pour être vraiment visibles ;
@@ -15510,9 +16137,10 @@ function buildSky() {
   var cloudMats66 = {};
   function cloudMat66(tone, opacity) {
     var k = tone + '_' + Math.round(opacity * 20);
-    if (!cloudMats66[k]) cloudMats66[k] = new THREE.SpriteMaterial({
+    if (!cloudMats66[k]) { cloudMats66[k] = new THREE.SpriteMaterial({
       map: cloudTex, color: cloudTones[tone], transparent: true,
       opacity: Math.round(opacity * 20) / 20, depthWrite: false, fog: false });
+      skyCloudMats74.push({ m: cloudMats66[k], base: new THREE.Color(cloudTones[tone]) }); }
     return cloudMats66[k];
   }
   for (var i = 0; i < 750; i++) {   // ?v=66 : ciel très étoffé, gros et petits, blancs et gris
@@ -15624,6 +16252,19 @@ function updateSky(dt) {
     if (c.position.z - pz > 750) c.position.z -= 1500;
     if (c.position.z - pz < -750) c.position.z += 1500;
   }
+  /* ?v=74 : ambiance selon la vue — regard vers l'est (mer/plage) et
+     proximité du sable font glisser le ciel bleu jour vers le
+     rose/violet plage, en fondu lent (aucun saut, coût négligeable :
+     quelques lerp de couleurs par frame, aucun nouvel objet). */
+  var beachTarget74 = 0;
+  if (player) beachTarget74 += Math.max(0, Math.min(1, (player.position.x - 190) / 65)) * 0.65;
+  if (camera) {
+    var fwd74 = new THREE.Vector3();
+    camera.getWorldDirection(fwd74);
+    beachTarget74 += Math.max(0, Math.min(1, fwd74.x)) * 0.35;
+  }
+  var mixStep74 = skyBeachMix74 + (Math.min(1, beachTarget74) - skyBeachMix74) * Math.min(1, dt * 1.6);
+  if (Math.abs(mixStep74 - skyBeachMix74) > 0.0005 || skyBeachMix74 === 0) applySkyGrade74(mixStep74);
   if (skyDome && camera) skyDome.position.copy(camera.position);   // ?v=37 : dôme centré caméra
   if (skySun && camera) {
     var sd = new THREE.Vector3(45, 70, 28).normalize();   // même direction que la lumière directionnelle
@@ -15794,6 +16435,7 @@ function animate() {
     safeStep('hall-npc', function () { updateHallNpc57(dt); });      // ?v=57 : accueil tour vivant
     safeStep('traffic', function () { updateTraffic(dt); });         // ?v=47 : trafic boulevard + avenue
     safeStep('fountains', function () { updateFountains(dt); });     // ?v=54 : eau animée + culling distance
+    safeStep('ville74', function () { updateVilleCouleur74(dt); });  // ?v=74 : bateau, canal, phare
     if (bathWaterGroup && bathWaterGroup.visible) {   // ?v=55 : léger clapotis de l'eau du bain
       bathWaterGroup.position.y = 0.50 + Math.sin(performance.now() * 0.002) * 0.008;
     }
@@ -15833,7 +16475,7 @@ function initScene() {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;   // ?v=25 : 1,06 -> 1,0, image moins « vive » (look GTA demandé par Naya)
+  renderer.toneMappingExposure = 1.05;   // ?v=74 : contraste HDR léger demandé par Naya (ACES, +0,05, sans blanc écrêté)
   $('gl').appendChild(renderer.domElement);
 
   scene = new THREE.Scene();
@@ -15845,7 +16487,7 @@ function initScene() {
 
   var hemi = new THREE.HemisphereLight(0xcfe4ff, 0x71855c, 0.75); hemiLight72 = hemi;   // ?v=25 : 0,85 -> 0,75, ambiance moins criarde
   scene.add(hemi);
-  sunLight = new THREE.DirectionalLight(0xfff1d6, 1.25);  // lumière chaude
+  sunLight = new THREE.DirectionalLight(0xfff1d6, 1.32);  // ?v=74 : lumière chaude, contraste HDR léger
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(2048, 2048);   // ?v=24 (passe réalisme) : retour à 2048 pour des ombres de contact nettes — la baisse à 1024 de la passe performance rendait les ombres molles ; le coût reste contenu (une seule lumière directionnelle, PCFSoft déjà actif)
   sunLight.shadow.camera.left = -55; sunLight.shadow.camera.right = 55;
@@ -16082,7 +16724,7 @@ function initIntro() {
     if (introDone) return;
     if (!triedAssetsPath) {
       triedAssetsPath = true;
-      v.src = 'assets/intro.mp4';
+      v.src = 'assets/intro.mp4?v=' + ASSET_VERSION;
       var p = v.play(); if (p && p.catch) p.catch(function () {});
       armWatchdog();
       return;
@@ -16186,12 +16828,14 @@ function initUI() {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       ORBIT.dragId = e.pointerId; ORBIT.lx = e.clientX; ORBIT.ly = e.clientY;
       ORBIT.lastInput = camTime;
+      if (typeof exitCam64Until !== 'undefined') exitCam64Until = -1;   // ?v=74 : orbite souris annule le trois-quarts sortie
     });
     window.addEventListener('pointermove', function (e) {
       if (ORBIT.dragId !== e.pointerId) return;
       var dx = e.clientX - ORBIT.lx, dy = e.clientY - ORBIT.ly;
       ORBIT.lx = e.clientX; ORBIT.ly = e.clientY;
       ORBIT.lastInput = camTime;
+      if (typeof exitCam64Until !== 'undefined') exitCam64Until = -1;   // ?v=74 : orbite souris prioritaire
       if (S.actionCamYaw !== null && S.actionCamYaw !== undefined) return;   // cadrage scripté : orbite suspendue
       camYaw -= dx * 0.0052;
       /* ?v=34 : sensibilités INCHANGÉES (yaw 0,0052 / pitch 0,0038) ;
@@ -16293,6 +16937,7 @@ function initUI() {
   safeBoot62('buildCinema60', buildCinema60);
   safeBoot62('buildSalleCinema72', buildSalleCinema72);
   safeBoot62('buildBanlieue67', buildBanlieue67);
+  safeBoot62('buildVilleCouleur74', buildVilleCouleur74);   // ?v=74 : ville cartoon colorée
   safeBoot62('buildCollidersAndSurfaces', buildCollidersAndSurfaces);
   safeBoot62('defineInteractables', defineInteractables);
   safeBoot62('makeLoader', makeLoader);
