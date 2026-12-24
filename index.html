@@ -765,7 +765,15 @@ function towerParcel67(t) { return t.city ? [t.x - 14, t.z - 9, t.x + 14, t.z + 
    du pack exclue du district/raccords/parcelles, grille dégagée sur
    le district (les RECTS des tours bloquent les emprises). */
 var BANLIEUE_DISTRICT69 = [176, -194, 238, 194];   // couvre avenue entière z ±188 + trottoirs
-var CLEAN_RECTS69 = [BANLIEUE_DISTRICT69]
+/* ?v=78 (retour Naya : « l'eau sur les trottoirs vers l'abri bus
+   ça va pas ») : le nettoyage du pack s'arrêtait à x 238, donc
+   l'abri bus, les poubelles et la fleur du pack ville restaient
+   plantés dans le canal / sur le pont z 38. Couloir canal +
+   promenade (x 238..255, toute la longueur) ajouté aux rectangles
+   nettoyés : tout triangle du pack non plat au sol y est clippé,
+   comme le district banlieue. Sols plats conservés sous l'eau,
+   le sable et les trottoirs. */
+var CLEAN_RECTS69 = [BANLIEUE_DISTRICT69, [238, -285, 255, 285]]
   .concat(BANLIEUE_ROADS67.slice(1).map(function (r) { return [158, r.z0 - 3.4, 238, r.z1 + 3.4]; }))
   .concat(TOWERS67.filter(function (t) { return t.city; }).map(towerParcel67));
 var BANLIEUE_TREES69 = [];
@@ -1056,7 +1064,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '77';
+var ASSET_VERSION = '79';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -9825,7 +9833,10 @@ function buildVilleCouleur74() {
   rampCurve({ x: 96, y: 7.4, z: 241 }, { x: 94, y: 3.6, z: 226 }, { x: 88, y: 0.12, z: 208 }, 'RampeEchangeurNEV74');
   /* ---- Canal, plage, mer, bateau, phare, montagnes (bord est) ---- */
   v74Anim.canalTex = v74WaterTexture(); v74Anim.canalTex.repeat.set(1.2, 46);
-  var canal = new THREE.Mesh(new THREE.PlaneGeometry(8, 570),
+  /* ?v=78 : eau resserrée entre les berges (x 243,5..250,5),
+     elle ne passe plus sous les trottoirs des ponts ni sous la
+     promenade : trottoirs secs partout, eau seulement au canal. */
+  var canal = new THREE.Mesh(new THREE.PlaneGeometry(7, 570),
     new THREE.MeshStandardMaterial({ map: v74Anim.canalTex, roughness: 0.18, metalness: 0.08 }));
   canal.rotation.x = -Math.PI / 2; canal.position.set(247, 0.03, 0);
   canal.name = 'CanalV74'; G.add(canal);
@@ -9840,13 +9851,39 @@ function buildVilleCouleur74() {
     slab(2.6, len, mat(0xd9e2e8, 0.9), 241.8, cz, 0.06, 'BergeCanalV74');
     slab(2.6, len, mat(0xd9e2e8, 0.9), 252.2, cz, 0.06, 'BergeCanalV74b');
   });
+  /* ?v=79 (retour Naya : « deux routes en quinconce ») : tablier
+     en quad UV monde, même phase que les raccords est-ouest
+     (u = travers/12,6, v = x/12,6) : les lignes jaunes/blanches
+     se suivent sans décalage de l'approche au pont. Avant, le
+     tablier pivotait sa texture avec repeat 0,85 (phase libre)
+     et les raccords avaient leurs lignes en travers. */
+  var bridgeMat79 = (function () {
+    var T79 = ensureExtTex();
+    var m = new THREE.MeshStandardMaterial({
+      map: T79.routeDiff.clone(), normalMap: T79.routeNor.clone(),
+      roughness: 1, metalness: 0 });
+    [m.map, m.normalMap].forEach(function (tx) {
+      tx.needsUpdate = true; tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+    });
+    return m;
+  })();
+  function roadQuadEW79(x0, x1, cz, y, name, parent) {
+    var z0 = cz - 6.3, z1 = cz + 6.3;
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([
+      x0, y, z0, x0, y, z1, x1, y, z1, x1, y, z0], 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute([
+      0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute([
+      0, x0 / 12.6, 1, x0 / 12.6, 1, x1 / 12.6, 0, x1 / 12.6], 2));
+    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    var mesh = new THREE.Mesh(geo, bridgeMat79);
+    mesh.name = name; mesh.receiveShadow = true;
+    parent.add(mesh); return mesh;
+  }
   bridgeZ76.concat([252]).forEach(function (bz) {
-    /* Texture pivotée 90° : lignes dans le sens de circulation (x). */
-    var bridgeMat76 = rampMat76.clone();
-    bridgeMat76.map = rampMat76.map.clone(); bridgeMat76.map.needsUpdate = true;
-    bridgeMat76.map.center.set(0.5, 0.5); bridgeMat76.map.rotation = Math.PI / 2;
-    bridgeMat76.map.repeat.set(1, 0.85);
-    var deck76 = box(10.7, 0.5, 12.6, bridgeMat76, 245.85, -0.17, bz, 'PontCanalV74', true);
+    var deck76 = box(10.7, 0.5, 12.6, mat(0x2b2f33, 1), 245.85, -0.17, bz, 'PontCanalV74', true);
+    roadQuadEW79(240.5, 251.2, bz, 0.086, 'TablierPontCanalV79', G); stats.meshes++;
     /* ?v=77 (retour Naya : « eau à la place des trottoirs ») : le
        tablier ne faisait que la chaussée (12,60 m), les trottoirs
        d'approche s'arrêtaient à x 240,5 et l'eau du canal bordait
@@ -10134,6 +10171,38 @@ function buildBanlieue67() {
     var m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, d), mat);
     m.position.set(x, y || 0.02, z); m.receiveShadow = true; scene.add(m); return m;
   }
+  /* ?v=79 (retour Naya : « deux routes en quinconce, il faut les
+     routes propres qui se suivent ») : les raccords est-ouest
+     étaient des dalles BoxGeometry (UV u le long de x) avec
+     repeat (longueur/12,6, 1), donc texture pivotée de 90° :
+     lignes jaunes/blanches EN TRAVERS de la chaussée, décalées
+     par rapport au tablier du pont. Chaussée désormais en quad
+     UV monde (u = travers/12,6, v = x/12,6, comme les pièces
+     marked-h et le tablier v79) : marquages continus et alignés
+     du raccord ouest au pont, arrêtés proprement au carrefour. */
+  var roadMatEW79 = (function () {
+    var m = new THREE.MeshStandardMaterial({
+      map: T.routeDiff.clone(), normalMap: T.routeNor.clone(),
+      roughness: 1, metalness: 0 });
+    [m.map, m.normalMap].forEach(function (tx) {
+      tx.needsUpdate = true; tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+    });
+    return m;
+  })();
+  function roadQuadEW67(x0, x1, cz) {
+    var z0 = cz - 6.3, z1 = cz + 6.3;
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([
+      x0, 0.086, z0, x0, 0.086, z1, x1, 0.086, z1, x1, 0.086, z0], 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute([
+      0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute([
+      0, x0 / 12.6, 1, x0 / 12.6, 1, x1 / 12.6, 0, x1 / 12.6], 2));
+    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    var mesh = new THREE.Mesh(geo, roadMatEW79);
+    mesh.name = 'RaccordEstOuestV79'; mesh.receiveShadow = true;
+    scene.add(mesh); return mesh;
+  }
   /* ?v=76 — ROUTES LOGIQUES (retour Naya : textures qui ne se
      suivent pas, dalles au milieu de la route). Avant : dalles
      pleines avenue + raccords superposées, lignes blanches des
@@ -10172,9 +10241,11 @@ function buildBanlieue67() {
      [200.125, r.z1 + 1.575], [215.875, r.z1 + 1.575]].forEach(function (c) {
       slab67(3.15, 3.15, walkMat76(3.15, 3.15), c[0], c[1], 0.01);
     });
-    /* Raccord ouest (162 -> bouche avenue) et est (avenue -> canal). */
-    slab67(39.7, 12.6, roadMat67(39.7 / 12.6, 1, 162 / 12.6, 0), 181.85, cz, 0.035);
-    slab67(26.2, 12.6, roadMat67(26.2 / 12.6, 1, 214.3 / 12.6, 0), 227.4, cz, 0.035);
+    /* Raccord ouest (162 -> bouche avenue) et est (avenue -> canal) :
+       quads UV monde v79, marquages dans le sens de circulation,
+       en phase avec le tablier du pont (x 240,5 -> 251,2). */
+    roadQuadEW67(162, 201.7, cz);
+    roadQuadEW67(214.3, 240.5, cz);
     /* Trottoirs latéraux des raccords, arrêtés aux bouches. */
     slab67(39.7, 3.15, walkMat76(39.7, 3.15), 181.85, r.z0 - 1.575, 0.01);
     slab67(39.7, 3.15, walkMat76(39.7, 3.15), 181.85, r.z1 + 1.575, 0.01);
