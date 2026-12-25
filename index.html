@@ -271,7 +271,8 @@
         </div>
         <div class="hud-topright">
           <div class="chips">
-            <div class="chip money"><span class="lab">Argent</span><span id="ui-money">0 $</span></div>
+            <div class="chip money"><span class="lab">Argent</span><span id="ui-money">0 €</span></div>
+            <div class="chip"><span class="lab">Heure</span><span id="ui-clock">09:00</span></div>
             <div class="chip"><span class="lab">Auditeurs</span><span id="ui-listeners">0</span></div>
           </div>
           <button class="icon-btn pe" id="btn-menu" aria-label="Menu">☰</button>
@@ -539,7 +540,7 @@ var CINEMA_ANCHOR = { x: 115.6, z: -39, h: -Math.PI / 2 };   // ?v=64 : devant l
    la salle -> retour dans le hall devant SALLE 1, face au hall. */
 var SHELL_SALLE_CINEMA_POS = { x: 1600, y: -60, z: 0 };
 var SALLE_CINEMA_FLOOR = SHELL_SALLE_CINEMA_POS.y + 0.10;
-var SALLE_CINEMA_SPAWN = { x: 4.15, z: 4.0, h: -Math.PI / 2 };   // dans la salle, devant la porte de sortie, face à l'écran (ouest)
+var SALLE_CINEMA_SPAWN = { x: -3.7, z: 3.7, h: Math.PI / 2 };   // ?v=81 : entrée par le côté, bas de l'allée sud face aux escaliers (plus la tête dans les gradins)
 var SALLE_CINEMA_EXIT_HALL = { x: 11.55, z: -5.5, h: -Math.PI / 2 }; // retour hall devant SALLE 1, face au hall (ouest)
 var cinemaScreen72 = null;   // écran de la salle, prêt pour une future projection
 var HOUSE_FLOOR_RDC = SHELL_HOUSE_POS.y + 0.10;    // sol RDC maison (monde)
@@ -792,8 +793,33 @@ function inCleanZone69(x, z) {
   return false;
 }
 var cleanStats69 = null;
+/* ?v=81 — eau profonde / peu profonde, ponts du canal. */
+var BRIDGE_Z81 = [-112, -37, 38, 113, 252];
+function onBridge81(x, z) {
+  if (x < 240.5 || x > 254.4) return false;
+  for (var i = 0; i < BRIDGE_Z81.length; i++)
+    if (Math.abs(z - BRIDGE_Z81[i]) <= 6.3) return true;
+  return false;
+}
+function v75ShoreX81(z) { return 276 + 18 * Math.sin(z / 95) + 8 * Math.sin(z / 37 + 1.2); }
+function isDeepWater81(x, z) {
+  if (onBridge81(x, z)) return false;
+  if (x > 243.5 && x < 250.5 && Math.abs(z) < 285) return true;
+  return Math.abs(z) < 312 && x > v75ShoreX81(z) + 6;
+}
+function isShallowWater81(x, z) {
+  return !onBridge81(x, z) && Math.abs(z) < 312 &&
+         x > v75ShoreX81(z) - 2 && x <= v75ShoreX81(z) + 6;
+}
 function gridBlocked(x, z) {
   if (!gridData) return false;
+  /* ?v=81 (photo PC Naya : blocage invisible en fin de route front
+     de mer) : la grille s'arrêtait à x=240 alors que ponts,
+     promenade et plage continuent à l'est. Est ouvert, RECTS et
+     eau profonde gèrent les vrais obstacles. */
+  if (x >= 240 && x < 312 && Math.abs(z) < 297) return false;
+  if (x >= -450 && x < -240 && Math.abs(z) < 297) return false;   // ?v=81 : nouveau quartier ouest
+  if (x >= -450 && x < 312 && z >= 297 && z < 445) return false;   // ?v=81 : circuit entre les deux maps
   var cx = Math.floor((x - GRID.ox) / GRID.cell), cz = Math.floor((z - GRID.oz) / GRID.cell);
   if (cx < 0 || cz < 0 || cx >= GRID.nx || cz >= GRID.nz) return true; // hors carte = mur
   var i = cz * GRID.nx + cx;
@@ -978,7 +1004,7 @@ function sanitizeSave74(save) {
   save.guideStep = Math.floor(num(save.guideStep, 0, 0, 4));
   if (!save.isInside || !interiorById(save.isInside)) {
     save.isInside = null; save.inStudioCell = false; save.inCinemaSalle = false;
-    if (save.player && !(Math.abs(save.player.x) <= 240 && Math.abs(save.player.z) <= 300)) save.player = null;
+    if (save.player && !(save.player.x >= -240 && save.player.x <= 310 && Math.abs(save.player.z) <= 300)) save.player = null;   // ?v=81 : plage incluse
   }
   if (save.isInside !== 'studio') save.inStudioCell = false;
   if (save.isInside !== 'cinema') save.inCinemaSalle = false;
@@ -989,7 +1015,7 @@ function sanitizeSave74(save) {
   }
   if (save.car) {
     var c = save.car;
-    if (!isFinite(c.x) || !isFinite(c.z) || Math.abs(c.x) > 240 || Math.abs(c.z) > 300) save.car = null;
+    if (!isFinite(c.x) || !isFinite(c.z) || c.x < -240 || c.x > 310 || Math.abs(c.z) > 300) save.car = null;   // ?v=81
     else c.h = num(c.h, 0, -1e4, 1e4);
   }
   return save;
@@ -1054,7 +1080,7 @@ var interactables = [];
 var SRT2 = {
   state: S, step2: STEP2,
   events: {},
-  addMoney: function (n, why) { S.money += n; floater((n >= 0 ? '+' : '') + fmt(n) + ' $'); refreshStats(); saveGame(); },
+  addMoney: function (n, why) { S.money += n; floater((n >= 0 ? '+' : '') + fmt(n) + ' € · Solde ' + fmt(S.money) + ' €'); refreshStats(); saveGame(); },
   addListeners: function (n) { S.listeners += n; floater('+' + fmt(n) + ' auditeurs', '#8fd0ff'); refreshStats(); saveGame(); },
   setObjective: function (html) { $('objective').innerHTML = html; },
   registerInteractable: function (it) { interactables.push(it); return it; },
@@ -1068,7 +1094,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '80';
+var ASSET_VERSION = '81';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1092,6 +1118,7 @@ var FILES = [
   { key: 'sportcar2', label: 'Sportive',           path: 'vehicules/sportcar2.glb',   size: 270948 },
   { key: 'jeep2',     label: 'Jeep',               path: 'vehicules/jeep2.glb',       size: 323056 },
   { key: 'microbus4', label: 'Microbus',           path: 'vehicules/microbus4.glb',   size: 281152 },
+  { key: 'mercedes', label: 'Mercedes',             path: 'vehicules/mercedes.glb',    size: 1079384 }, // ?v=81 : Mercedes du pack de Naya, allégée web (décimation + textures 512), circulation + conduisible
   { key: 'population', label: 'Population de la ville', path: 'population-v44b.glb', size: 2795596 }, // ?v=44b : PNJ réalistes Grab3D CC0 + bancs
   { key: 'portes-bois', label: 'Portes en bois', path: 'portes-bois.glb', size: 248512 }, // ?v=46 : Wooden Interior Door Mint.gg CC0 0 $, toutes les portes sauf l'entrée maison
   { key: 'billard-maison', label: 'Billard de la maison', path: 'billard-maison.glb', size: 616384 }, // ?v=53 suite : Billiard Pool Table Mint.gg CC0 0 $ vérifié, recalé 2,24 x 1,27 x 0,82 m
@@ -1110,7 +1137,9 @@ var FILES = [
   { key: 'voilier', label: 'Voilier', path: 'voilier-voile-rouge.glb', size: 14396 }, // ?v=76 : modèle gratuit licence vérifiée (voir SOURCES bateaux)
   { key: 'peniche', label: 'Bateau du canal', path: 'bateau-canal-peniche.glb', size: 13556 }, // ?v=76 : Kenney Watercraft Kit CC0 0 $ vérifié
   { key: 'arbre-feuillu', label: 'Arbres feuillus', path: 'arbre-feuillu-kenney.glb', size: 5088 }, // ?v=76 : Kenney Nature Kit CC0 0 $ vérifié
-  { key: 'pin', label: 'Pins', path: 'pin-kenney.glb', size: 6140 } // ?v=76 : Kenney Nature Kit CC0 0 $ vérifié
+  { key: 'pin', label: 'Pins', path: 'pin-kenney.glb', size: 6140 }, // ?v=76 : Kenney Nature Kit CC0 0 $ vérifié
+  { key: 'decor-nyblock', label: 'Décor New York Block', path: 'decor-nyblock.glb', size: 2289260 }, // ?v=81 : poubelles/bornes/boîtes aux lettres/panneaux du pack acheté par Naya
+  { key: 'stade-foot', label: 'Stade de foot', path: 'stade-foot.glb', size: 2010760 } // ?v=81 : Football Stadium Mint.gg, gratuit CC0 1.0 vérifié sur la page du modèle
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
 var loaded = {};   // key -> { status, gltf, loadedBytes }
@@ -2212,7 +2241,7 @@ function buildCollidersAndSurfaces() {
      par le masque vegetation, emprises ajoutees a PACK_CARS_ON_ROAD). */
   /* ?v=54 : colliders des 18 fontaines ville (vasque 3,78 m,
      hauteur 5,29 m) — le trait cyan les contourne aussi. */
-  FOUNTAIN_CITY_SPOTS.forEach(function (sp) {
+  FOUNTAIN_PLACE81.forEach(function (sp) {
     addRect(sp[0] - 1.85, sp[1] - 1.85, sp[0] + 1.85, sp[1] + 1.85, 0, 5.3);
   });
   /* ?v=60 — HÔPITAL extérieur (nouveau modèle) : colliders aux
@@ -2220,8 +2249,8 @@ function buildCollidersAndSurfaces() {
      façade ailes z=276,4, tour centrale saillante z=275,1,
      dos z=292,6), auvent libre au-dessus du seuil (4,5 m),
      aucun blocage invisible sur le parking. */
-  addRect(135.7, 276.4, 164.3, 292.6, 0, 24.6);   // bloc principal
-  addRect(143.0, 275.0, 157.0, 276.4, 0, 24.6);   // tour centrale saillante
+  /* ?v=81 : hôpital gigantesque New York Block (36 x 24 m, 60 m). */
+  addRect(132, 272, 168, 296, 0, 60);
   /* ?v=57 — AIRE DE JEUX : collider = emprise visible du tapis de
      sécurité du modèle (6,9 x 6,2 m), clôture basse avec ouverture nord. */
   addRect(-43.45, 279.9, -36.55, 286.1, 0, 4.3);
@@ -2281,13 +2310,18 @@ function buildCollidersAndSurfaces() {
   addRect(SX72 + 5.0, -5.2, SX72 + 5.35, 5.2, SY72, SY72 + 3.9);      // mur est (sortie + hublot)
   addRect(SX72 - 5.35, -5.35, SX72 + 5.35, -5.0, SY72, SY72 + 3.9);   // mur nord
   addRect(SX72 - 5.35, 5.0, SX72 + 5.35, 5.35, SY72, SY72 + 3.9);     // mur sud
-  addRect(SX72 - 3.05, -3.04, SX72 + 3.55, 3.04, SY72, SY72 + 2.6);   // gradins + sièges
+  /* ?v=81 : sièges solides rangée par rangée (jamais traversables),
+     allées latérales sud/nord libres et montables en escaliers. */
+  [[-3.05,-1.95,0],[-1.95,-0.85,0.3],[-0.85,0.25,0.6],[0.25,1.35,0.9],[1.35,2.45,1.2],[2.45,3.55,1.5]].forEach(function (r81) {
+    addRect(SX72 + r81[0], -2.4, SX72 + r81[1], 2.4, SY72 + r81[2], SY72 + r81[2] + 1.05);
+  });
   addRect(SX72 - 5.1, -3.35, SX72 - 4.15, 3.35, SY72, SY72 + 3.4);    // écran + estrade
   addRect(SX72 + 5.0, -1.8, SX72 + 6.7, 1.8, SY72, SY72 + 3.9);       // cabine de projection (non accessible)
   addSurface(SX72 - 5.0, -5.0, SX72 + 5.0, 5.0, SALLE_CINEMA_FLOOR);
   [[-3.05, -1.95, 0], [-1.95, -0.85, 0.3], [-0.85, 0.25, 0.6], [0.25, 1.35, 0.9], [1.35, 2.45, 1.2], [2.45, 3.55, 1.5]].forEach(function (r72) {
-    addSurface(SX72 + r72[0], 3.0, SX72 + r72[1], 4.2, SALLE_CINEMA_FLOOR + r72[2]);   // marche d'allée sud
-    addSurface(SX72 + r72[0], -3.04, SX72 + r72[1], 3.04, SALLE_CINEMA_FLOOR + r72[2]); // gradin sous les sièges
+    addSurface(SX72 + r72[0], 2.4, SX72 + r72[1], 4.3, SALLE_CINEMA_FLOOR + r72[2]);   // ?v=81 marche allée sud
+    addSurface(SX72 + r72[0], -4.3, SX72 + r72[1], -2.4, SALLE_CINEMA_FLOOR + r72[2]); // ?v=81 marche allée nord
+    addSurface(SX72 + r72[0], -2.4, SX72 + r72[1], 2.4, SALLE_CINEMA_FLOOR + r72[2]); // gradin sous les sièges
   });
   buildSalleCinemaGrid();
   /* ?v=69 : colliders des 20 tours aux emprises VISUELLES réelles :
@@ -2581,7 +2615,7 @@ function buildSalleCinemaGrid() {
     for (var cz = cz0; cz <= cz1; cz++) for (var cx = cx0; cx <= cx1; cx++) setB(cx, cz, blocked);
   }
   fill(-4.85, -4.85, 4.85, 4.85, false);
-  fill(-3.05, -3.04, 3.55, 3.04, true, 0.2);    // gradins + sièges rabattables
+  fill(-3.05, -2.4, 3.55, 2.4, true, 0.2);    // ?v=81 sièges seuls, allées latérales libres
   fill(-5.2, -3.35, -4.15, 3.35, true, 0.2);    // écran + estrade
   fill(3.7, 3.1, 5.1, 4.9, false);              // palier porte de sortie : rien devant la porte
   IGRIDS[8].ox = ox; IGRIDS[8].oz = oz; IGRIDS[8].cell = 0.25;
@@ -2732,7 +2766,61 @@ function buildTowerGrids() {
    plus d'escalier — la rampe historique est neutralisée (coordonnées
    impossibles) pour que groundHeightAt ne l'applique plus jamais. */
 var STAIR_RECT = { x0: 1e7, x1: 1e7 + 1, z0: 1e7, z1: 1e7 + 1 };
+/* ?v=81 — ÉCHANGEUR CONDUISIBLE (photo PC Naya : voiture passe à
+   travers, rampe n'atteint pas la route). Courbes = mêmes Bézier
+   que les rubans visuels, extrémités prolongées JUSQU'AU CENTRE
+   des voies (boulevard x 82/88 z 200, route sud z 252 x 52/118).
+   Hauteur par distance à la ligne centrale échantillonnée. */
+/* ?v=81 (précision Naya, photo 1AD20A39) : VRAI GROS ÉCHANGEUR
+   AMÉRICAIN / GTA, CARRÉ, propre et grand — on monte par une
+   rampe droite, on roule sur le tablier carré surélevé
+   (x 55..115, z 222..282, y 7,4), on redescend ailleurs dans la
+   ville (boulevard nord, route sud est/ouest). Pas de rond. */
+var SQUARE81 = [
+  // tablier carré (4 côtés droits, coins à angle droit)
+  [{x:55,y:7.4,z:222},{x:115,y:7.4,z:222}],
+  [{x:115,y:7.4,z:222},{x:115,y:7.4,z:282}],
+  [{x:115,y:7.4,z:282},{x:55,y:7.4,z:282}],
+  [{x:55,y:7.4,z:282},{x:55,y:7.4,z:222}],
+  // rampes droites longues vers les vraies routes
+  [{x:82,y:7.4,z:222},{x:82,y:0.05,z:168}],    // nord -> boulevard
+  [{x:88,y:7.4,z:222},{x:88,y:0.05,z:168}],
+  [{x:115,y:7.4,z:249},{x:178,y:0.05,z:249}],  // est -> route sud
+  [{x:115,y:7.4,z:255},{x:178,y:0.05,z:255}],
+  [{x:55,y:7.4,z:249},{x:-8,y:0.05,z:249}],    // ouest -> route sud
+  [{x:55,y:7.4,z:255},{x:-8,y:0.05,z:255}]
+];
+var RAMP_PTS81 = SQUARE81.map(function (seg) {
+  var pts = [];
+  for (var i = 0; i <= 30; i++) {
+    var t = i / 30, e = t * t * (3 - 2 * t);
+    pts.push({ x: seg[0].x + (seg[1].x - seg[0].x) * t,
+               y: seg[0].y + (seg[1].y - seg[0].y) * e,
+               z: seg[0].z + (seg[1].z - seg[0].z) * t });
+  }
+  return pts;
+});
+function rampInfo81(x, z) {
+  if (x < -20 || x > 190 || z < 155 || z > 295) return null;
+  var best = null;
+  for (var r = 0; r < RAMP_PTS81.length; r++) {
+    var pts = RAMP_PTS81[r];
+    for (var i = 0; i < pts.length - 1; i++) {
+      var a = pts[i], b = pts[i + 1];
+      var dx = b.x - a.x, dz = b.z - a.z;
+      var len2 = dx * dx + dz * dz || 1;
+      var t = clamp(((x - a.x) * dx + (z - a.z) * dz) / len2, 0, 1);
+      var cx = a.x + dx * t, cz = a.z + dz * t;
+      var lat = Math.hypot(x - cx, z - cz);
+      if (lat < 3.6 && (!best || lat < best.lat))
+        best = { h: a.y + (b.y - a.y) * t, lat: lat, cx: cx, cz: cz, ring: r < 4 };
+    }
+  }
+  return best;
+}
 function groundHeightAt(x, z, py) {
+  if (typeof S !== 'undefined' && S.isInside === 'stade')
+    return Math.abs(z) < 22 && Math.abs(x - 1900) < 32 ? -59.9 : -56.6;   // ?v=81 : pelouse / tribune
   var g = py < -20 ? -Infinity : 0; // sous la ville (coques) : pas de sol à 0
   /* ?v=48 : le personnage MONTE sur le trottoir surélevé du pack
      (dessus mesuré y = 0,116 + voile pavés 0,004) au lieu d'y enfoncer
@@ -2741,6 +2829,12 @@ function groundHeightAt(x, z, py) {
   if (py > -20 && py < 2) {
     if (rectIndexHitV48(sidewalkIndexV48, x, z)) g = Math.max(g, 0.12);
     else if (rectIndexHitV48(roadIndexV48, x, z)) g = Math.max(g, 0.022);
+  }
+  /* ?v=81 : tablier/rampes échangeur — on monte dessus, on ne
+     traverse plus ; sous le tablier (py bas) le sol reste 0. */
+  if (py > -20) {
+    var ri81 = rampInfo81(x, z);
+    if (ri81 && ri81.h <= py + 1.05 && ri81.h > g) g = ri81.h;
   }
   for (var i = 0; i < SURFACES.length; i++) {
     var s = SURFACES[i];
@@ -2838,6 +2932,7 @@ function collisionScore(x, z, r, py, who) {
     score += blocked * 0.04;
   }
   if (circleHitsInterior(x, z, r, py)) score += 0.04;
+  if (who === 'player' && !S.isInside && isDeepWater81(x, z)) score += 1;   // ?v=81
   return score;
 }
 function circleHitsVehicles(x, z, r) {
@@ -2869,7 +2964,8 @@ function collideMove(px, pz, dx, dz, r, py, who) {
     return (!S.isInside && circleHitsGrid(x, z, r, py)) ||
            circleHitsRects(x, z, r, py, who) ||
            circleHitsInterior(x, z, r, py) ||
-           (who === 'player' && !S.isInside && circleHitsVehicles(x, z, r));
+           (who === 'player' && !S.isInside && circleHitsVehicles(x, z, r)) ||
+            (who === 'player' && !S.isInside && isDeepWater81(x, z));   // ?v=81 : patauge, ne traverse pas la mer/canal
   }
   /* ?v=48 : dépenetration — depuis une position déjà enfoncée, un pas
      qui n'augmente pas le score de pénétration passe (glissement le
@@ -2924,7 +3020,8 @@ var VEHICLE_SPOTS = {
   car2:      { x: 72.5, z: 44, ry: 0 },                      // ?v=53 suite : sur le trottoir est (chaussée x<=70,9), plus sur la route
   sportcar2: { x: 72.5, z: 52.5, ry: Math.PI },              // même trottoir, 8,5 m derrière car2
   jeep2:     { x: 110.35, z: -47, ry: Math.PI },            // ?v=53 suite : trottoir est rue est (chaussée x<=108,7), hors carrefour
-  microbus4: { x: 110.35, z: 52, ry: 0 }                    // ?v=53 suite : trottoir est rue est
+  microbus4: { x: 110.35, z: 52, ry: 0 },                   // ?v=53 suite : trottoir est rue est
+  mercedes:  { x: 91.3, z: 20, ry: Math.PI }   // ?v=81 : garée boulevard, conduisible
 };
 /* ?v=36 — enregistre un GLB de mobilier de coque : ombres, matrices
    figées, fondu d'occlusion (Wall Fade) dans l'espace donné. spaceFn /
@@ -3187,6 +3284,15 @@ var FOUNTAIN_CITY_SPOTS = [
   [154.27, 208.13], [154.27, 150.85], [185.93, -38.03], [185.93, 19.25],
   [154.27, -169.87], [154.27, -227.15]
 ];
+/* ?v=81 (photo PC Naya : fontaine en plein milieu de la route
+   devant le cinéma) : le spot (185,93 ; -38,03) tombe sur le
+   raccord banlieue z -43,3..-30,7. Placement décalé à droite
+   (sud) hors chaussée/trottoir, sur le parvis z -24 ; l'ancien
+   emplacement reste dans FOUNTAIN_CITY_SPOTS pour le retrait de
+   l'ancienne fontaine du pack et le dégagement de grille. */
+var FOUNTAIN_PLACE81 = FOUNTAIN_CITY_SPOTS.map(function (sp) {
+  return (Math.abs(sp[0] - 185.93) < 0.01 && Math.abs(sp[1] + 38.03) < 0.01) ? [182.5, -26] : sp;   // audit : hors chaussée ET hors tour (x>=185)
+});
 var fountainTemplate = null, fountainGroups = [], fountainWaterMats = null;
 var oldCityFountainsRemoved = false, fountainCullTimer = 0;
 function removeOldCityFountains(sc) {
@@ -3783,8 +3889,8 @@ function applyAsset(key, gltf) {
          au-delà), évite 350 000 requêtes hash ville entière. */
       var packHashNear55 = {};
       PACK_CARS_ON_ROAD.forEach(function (r, ri) {
-        for (var gx = Math.floor((r[0] - 2.65) / 20); gx <= Math.floor((r[2] + 2.65) / 20); gx++)
-          for (var gz = Math.floor((r[1] - 2.65) / 20); gz <= Math.floor((r[3] + 2.65) / 20); gz++)
+        for (var gx = Math.floor((r[0] - 4.5) / 20); gx <= Math.floor((r[2] + 4.5) / 20); gx++)
+          for (var gz = Math.floor((r[1] - 4.5) / 20); gz <= Math.floor((r[3] + 4.5) / 20); gz++)
             (packHashNear55[(gx + 64) * 256 + (gz + 64)] = packHashNear55[(gx + 64) * 256 + (gz + 64)] || []).push(ri);
       });
       function packCarNear55(x, z) {
@@ -3792,7 +3898,7 @@ function applyAsset(key, gltf) {
         if (!cell) return false;
         for (var i = 0; i < cell.length; i++) {
           var r = PACK_CARS_ON_ROAD[cell[i]];
-          if (x > r[0] - 2.65 && x < r[2] + 2.65 && z > r[1] - 2.65 && z < r[3] + 2.65) return true;
+          if (x > r[0] - 4.5 && x < r[2] + 4.5 && z > r[1] - 4.5 && z < r[3] + 4.5) return true;
         }
         return false;
       }
@@ -3988,8 +4094,12 @@ function applyAsset(key, gltf) {
              faces de bordure y -0,126 conservées, pas un dessus plat de trottoir/
              marquage (y <= 0,14 conservé), matériaux carrosserie
              uniquement (Routes/Tile/Grass/Sol jamais touchés). */
+          /* ?v=81 (photo PC Naya : roues + bouts de toit fantômes sur
+             la chaussée) : la garde « petit triangle <= 2,5 m » laissait
+             survivre les grands triangles de toit/coffre des voitures
+             pack retirées. Matériaux véhicule uniquement, recouvrement
+             réel de l'emprise : toute taille de triangle est retirée. */
           if (isCarMat55 && triMaxY > 0.02 && triMaxY < 2.8 && triMinY >= -0.10 &&
-              (triMaxX - triMinX) <= 2.5 && (triMaxZ - triMinZ) <= 2.5 &&
               !(triMaxY - triMinY <= 0.012 && triMaxY <= 0.14) &&
               packCarNear55(cx, cz) &&
               packCarOverlap55(vx0, vz0, vx1, vz1, vx2, vz2, triMinX, triMinZ, triMaxX, triMaxZ)) {
@@ -4432,11 +4542,11 @@ function applyAsset(key, gltf) {
        Échelle x15 : 28,6 x 21,3 m, haut. 24,6 m (étages ~3,6 m,
        personnage 2,10 m), façade nord face à la route, auvent
        au-dessus du seuil, intérieur ?v=57 conservé tel quel. */
-    sc.scale.setScalar(15);
-    sc.rotation.y = Math.PI;
-    sc.position.set(HOPITAL_POS.x, 0.829 * 15, HOPITAL_POS.z);
-    sc.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    scene.add(sc);
+    /* ?v=81 (demande Naya : hôpital actuel pas beau) : ancien
+       modèle retiré, remplacé par le Building 13 gigantesque du
+       pack New York Block acheté (branche batiments-nyblock),
+       enseigne HÔPITAL + croix + URGENCES. Intérieur conservé. */
+    sc.visible = false;
   } else if (key === 'mobilier-hopital') {
     sc.position.set(SHELL_HOPITAL_POS.x, HOPITAL_FLOOR, SHELL_HOPITAL_POS.z);
     scene.add(sc);
@@ -4558,12 +4668,134 @@ function applyAsset(key, gltf) {
     }
     /* Bâtiments NY sur les lots solides (banlieue/sud) ; la skyline
        lointaine reste en instancié léger (performance). */
+    /* ?v=81 (photo PC Naya 8B2AF891 : bâtiments colorés cheap) :
+       TOUTES les tours, skyline nord/ouest incluse, en vrais
+       bâtiments New York Block du pack acheté. */
     V74_TOWERS.forEach(function (t, i) {
-      if (!t.solid) return;
       var name = t.h >= 40 ? 'Building 13' : t.h >= 31 ? 'Building 10' :
         t.h >= 26 ? (i % 2 ? 'Building 7' : 'Building 9') : (i % 2 ? 'Building 8' : 'Building 14');
       place76(name, t.x, t.z, t.w, t.d, t.h, (i % 4) * Math.PI / 2);
+      if (!t.solid) { var last76 = grp76.children[grp76.children.length - 1];
+        if (last76) last76.traverse(function (o) { if (o.isMesh) o.castShadow = false; }); }
     });
+    /* ?v=81 : HÔPITAL GIGANTESQUE — Building 13 réaliste du pack
+       acheté, 36 x 24 m, 60 m de haut, face nord vers la route. */
+    place76('Building 13', HOPITAL_POS.x, 284, 36, 24, 60, 0);
+    var hospSign81 = signMesh('HÔPITAL', 16, 2.6, '#0b3d66', true);
+    hospSign81.position.set(HOPITAL_POS.x, 52, 271.6);
+    hospSign81.rotation.y = Math.PI; grp76.add(hospSign81);
+    var urg81 = signMesh('URGENCES', 10, 1.7, '#b00020', true);
+    urg81.position.set(HOPITAL_POS.x, 6.2, 270.8);
+    urg81.rotation.y = Math.PI; grp76.add(urg81);
+    var crossMat81 = new THREE.MeshStandardMaterial({ color: 0xd90429, roughness: 0.4, emissive: 0x660011 });
+    [[1.1,3.4],[3.4,1.1]].forEach(function (cb) {
+      var cross81 = new THREE.Mesh(new THREE.BoxGeometry(cb[0], cb[1], 0.35), crossMat81);
+      cross81.position.set(HOPITAL_POS.x, 46, 271.7); grp76.add(cross81);
+    });
+    var canopy81 = new THREE.Mesh(new THREE.BoxGeometry(18, 0.45, 5),
+      new THREE.MeshStandardMaterial({ color: 0xe8eef4, roughness: 0.5 }));
+    canopy81.position.set(HOPITAL_POS.x, 4.6, 269.8);
+    canopy81.castShadow = true; grp76.add(canopy81);
+    /* ?v=81 : NOUVEAU QUARTIER OUEST — ville agrandie, même base
+       (routes/bâtiments New York Block) mais dispositions
+       changées, pas un copier-coller : cafés, restaurants, clubs
+       de danse, grande salle de sport. */
+    (function () {
+      var T81 = ensureExtTex();
+      function road81(w, d, x, z) {
+        var m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d),
+          new THREE.MeshStandardMaterial({ map: T81.routeDiff, roughness: 1 }));
+        m.position.set(x, 0.04, z); m.receiveShadow = true;
+        m.name = 'RouteQuartierV81'; grp76.add(m);
+      }
+      function walk81(w, d, x, z) {
+        var m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, d),
+          new THREE.MeshStandardMaterial({ color: 0xb8c0c8, roughness: 0.95 }));
+        m.position.set(x, 0.07, z); m.receiveShadow = true; grp76.add(m);
+      }
+      // sol du quartier
+      var ground81 = new THREE.Mesh(new THREE.BoxGeometry(215, 0.05, 600),
+        new THREE.MeshStandardMaterial({ map: T81.herbeDiff, roughness: 1 }));
+      ground81.position.set(-345, 0.01, 0); ground81.receiveShadow = true; grp76.add(ground81);
+      road81(215, 13, -345, -104);          // avenue prolongée
+      road81(13, 580, -340, 0);             // boulevard ouest
+      road81(215, 11, -345, 40);
+      road81(215, 11, -345, 185);
+      road81(215, 11, -345, -225);
+      road81(11, 580, -425, 0);
+      walk81(215, 3, -345, -95.5); walk81(215, 3, -345, -112.5);
+      walk81(3, 580, -331.5, 0); walk81(3, 580, -348.5, 0);
+      var signs81 = ['CAFÉ', 'RESTAURANT', 'CLUB DE DANSE', 'CAFÉ', 'RESTAURANT',
+                     'CLUB', 'PIZZERIA', 'CAFÉ', 'RESTAURANT', 'CLUB DE DANSE'];
+      var names81 = ['Building 7','Building 8','Building 9','Building 10','Building 14','Building 13'];
+      var si81 = 0;
+      for (var gx = -415; gx <= -260; gx += 31) {
+        for (var gz = -265; gz <= 265; gz += 42) {
+          if (Math.abs(gx + 340) < 22 || Math.abs(gx + 425) < 16) continue;
+          if (Math.abs(gz + 104) < 24 || Math.abs(gz - 40) < 22 ||
+              Math.abs(gz - 185) < 22 || Math.abs(gz + 225) < 22) continue;
+          var h81 = 18 + ((gx * 7 + gz * 13) % 5 + 5) % 5 * 9;
+          var nm81 = names81[Math.abs(gx + gz) % names81.length];
+          place76(nm81, gx, gz, 22, 18, h81, ((gx + gz) % 4) * Math.PI / 2);
+          if (typeof addRect === 'function') addRect(gx - 11, gz - 9, gx + 11, gz + 9, 0, h81);
+          if (si81 < signs81.length && Math.abs(gz + 104) < 70) {
+            var sg = signMesh(signs81[si81], 11, 2.0,
+              si81 % 3 === 0 ? '#7a3b12' : si81 % 3 === 1 ? '#8c1d40' : '#3b1d8c', true);
+            sg.position.set(gx, 6.5, gz + (gz < -104 ? 9.4 : -9.4));
+            if (gz >= -104) sg.rotation.y = Math.PI;
+            grp76.add(sg); si81++;
+          }
+        }
+      }
+      // grande salle de sport au croisement boulevard ouest / rue 40
+      place76('Building 10', -368, 68, 34, 26, 26, 0);
+      if (typeof addRect === 'function') addRect(-385, 55, -351, 81, 0, 26);
+      var gymSign81 = signMesh('SALLE DE SPORT', 18, 2.8, '#0b5e2a', true);
+      gymSign81.position.set(-368, 14, 54.4); gymSign81.rotation.y = Math.PI; grp76.add(gymSign81);
+      /* ?v=81 : GRAND CIRCUIT OVALE entre les deux maps (sud),
+         praticable en voiture — en attendant le téléchargement
+         Fab Cartoon Race Track Oval (0 USD, compte requis :
+         parent à télécharger), circuit ovale construit à la
+         même échelle : 300 x 124 m, tribunes, grille de départ. */
+      (function () {
+        var cx = -160, cz = 370;
+        var infield = new THREE.Mesh(new THREE.CircleGeometry(1, 48),
+          new THREE.MeshStandardMaterial({ map: T81.herbeDiff, roughness: 1 }));
+        infield.rotation.x = -Math.PI / 2; infield.scale.set(138, 50, 1);
+        infield.position.set(cx, 0.03, cz); infield.receiveShadow = true; grp76.add(infield);
+        var track = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 64),
+          new THREE.MeshStandardMaterial({ map: T81.routeDiff, roughness: 1, side: THREE.DoubleSide }));
+        track.rotation.x = -Math.PI / 2; track.scale.set(150, 62, 1);
+        track.position.set(cx, 0.09, cz); track.receiveShadow = true;
+        track.name = 'CircuitOvaleV81'; grp76.add(track);
+        [0.82, 1.0].forEach(function (rr) {
+          var barrier = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.006, 6, 72),
+            new THREE.MeshStandardMaterial({ color: rr < 0.9 ? 0xe63946 : 0xf8fafc, roughness: 0.6 }));
+          barrier.rotation.x = Math.PI / 2; barrier.scale.set(150, 62, 90);
+          barrier.position.set(cx, 0.55, cz); grp76.add(barrier);
+        });
+        var start = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.06, 13),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 }));
+        start.position.set(cx, 0.14, cz + 56); grp76.add(start);
+        for (var gi = 0; gi < 8; gi++) {
+          var slot = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.05, 6),
+            new THREE.MeshStandardMaterial({ color: 0xffc24d, roughness: 0.7 }));
+          slot.position.set(cx - 14 + gi * 4, 0.13, cz + 56); grp76.add(slot);
+        }
+        for (var tr = 0; tr < 3; tr++) {
+          var stand = new THREE.Mesh(new THREE.BoxGeometry(70, 2.2, 4),
+            new THREE.MeshStandardMaterial({ color: [0xe63946,0x1d7fd1,0xffc24d][tr], roughness: 0.7 }));
+          stand.position.set(cx, 1.4 + tr * 2.1, cz + 72 + tr * 4.2);
+          stand.castShadow = true; grp76.add(stand);
+        }
+        var circSign = signMesh('CIRCUIT SHADE RADIO', 26, 3.2, '#111318', true);
+        circSign.position.set(cx, 12, cz + 78); circSign.rotation.y = Math.PI; grp76.add(circSign);
+        road81(13, 90, -85, 330);   // liaison route sud -> circuit
+        road81(13, 90, -340, 330);  // liaison quartier ouest -> circuit
+      })();
+      var clubSign81 = signMesh('CLUB SHADE', 14, 2.4, '#5e0b4d', true);
+      clubSign81.position.set(-312, 12, -80); clubSign81.rotation.y = Math.PI; grp76.add(clubSign81);
+    })();
     V75_BEACHFRONT.forEach(function (b, i) {
       var name = i % 3 === 0 ? 'Building 7' : (i % 3 === 1 ? 'Building 14' : 'Building 8');
       place76(name, b[0], b[1], 14.4, 7.2, b[2], Math.PI / 2);
@@ -4579,14 +4811,53 @@ function applyAsset(key, gltf) {
         cls76.forEach(function (cls) {
           var list = V74_TOWERS.filter(function (t) { return t.h >= cls[0] && t.h < cls[1]; });
           if (list.length !== o.count) return;
-          list.forEach(function (t, i) { if (t.solid) o.setMatrixAt(i, zero76); });
+          list.forEach(function (t, i) { o.setMatrixAt(i, zero76); });   // ?v=81 : toutes les boîtes masquées
           o.instanceMatrix.needsUpdate = true;
         });
       }
       if (o.name === 'ToitsToursV74' && o.isInstancedMesh) {
-        V74_TOWERS.forEach(function (t, i) { if (t.solid) o.setMatrixAt(i, zero76); });
+        V74_TOWERS.forEach(function (t, i) { o.setMatrixAt(i, zero76); });   // ?v=81
         o.instanceMatrix.needsUpdate = true;
       }
+    });
+  } else if (key === 'stade-foot') {
+    /* ?v=81 : vrai grand stade de foot (Mint.gg CC0 1.0, gratuit
+       vérifié), remplace le dôme coloré. 92 x 70 m, 18 m de haut. */
+    var dome74 = scene.getObjectByName('StadeDomeV74');
+    if (dome74) dome74.visible = false;
+    sc.name = 'StadeFootV81';
+    sc.scale.set(48, 48, 48);
+    sc.position.set(-165, 0, 282);
+    sc.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+    scene.add(sc);
+    buildStadeInterieur81();
+  } else if (key === 'decor-nyblock') {
+    /* ?v=81 : décor urbain du pack New York Block acheté par Naya. */
+    var grp81 = new THREE.Group(); grp81.name = 'DecorNYBlockV81';
+    grp81.userData.srtZone60 = 'out'; scene.add(grp81);
+    var tpl81 = {};
+    ['Modern_Trash_can','Nyc_trash_can','Fire_hydrants_old','Mail_box_Blue','Mail_box_Green','Noparking_signs','Traffic signal']
+      .forEach(function (nm) { tpl81[nm] = findNode(sc, nm); });
+    DECOR_NY81.forEach(function (d) {
+      var tpl = tpl81[d[0]]; if (!tpl) return;
+      var c = tpl.clone(true);
+      var sc81 = d[0] === 'Fire_hydrants_old' ? 2.0 : 1.25;
+      c.scale.setScalar(sc81);
+      c.position.set(d[1], groundHeightAt(d[1], d[2], 0), d[2]);
+      c.rotation.y = d[3];
+      c.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+      grp81.add(c);
+    });
+    /* ?v=81 : feux tricolores du pack New York (Traffic signal,
+       poteau inclus, base au sol, aucune lévitation). */
+    var feuTpl81 = tpl81['Traffic signal'];
+    if (feuTpl81) FEUX81.forEach(function (sp) {
+      var f = feuTpl81.clone(true);
+      f.name = 'FeuNY81'; f.scale.setScalar(1.25);
+      f.position.set(sp[0], groundHeightAt(sp[0], sp[1], 0), sp[1]);
+      f.rotation.y = sp[3];
+      f.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+      grp81.add(f);
     });
   } else if (key === 'montagne') {
     /* ?v=76 : vraie montagne Kenney CC0 en chaîne d'arrière-plan,
@@ -4654,7 +4925,7 @@ function applyAsset(key, gltf) {
         tree76(199.2, z, 0.95 + (i % 3) * 0.12, i * 0.8);
         tree76(216.8, z + 12, 1.0 + (i % 2) * 0.15, i * 1.1);
       });
-      V74_PARK_TREES.forEach(function (tr, i) { tree76(tr[0], tr[1], 1.05, i * 0.6); });
+      /* ?v=81 : feuillus Kenney du parc retirés (palmiers à la place). */
       [-230, -100, 40, 130, 240].forEach(function (x, i) { tree76(x, 296, 1.1, i); });
     } else {
       [-245, -205, -120, -20, 55, 155, 245].forEach(function (x, i) {
@@ -4727,7 +4998,7 @@ function applyAsset(key, gltf) {
     fountainTemplate = sc;
     if (citySceneRef) removeOldCityFountains(citySceneRef);
     if (houseGroup) { var ogf = findNode(houseGroup, 'Fontaine_Jardin'); if (ogf) permanentHide(ogf); }
-    FOUNTAIN_CITY_SPOTS.forEach(function (sp, i) {
+    FOUNTAIN_PLACE81.forEach(function (sp, i) {
       placeFountain(sp[0], sp[1], 2.8, 'FontainePierreVille' + i);
     });
     placeFountain(HOUSE_POS.x + 10.6, HOUSE_POS.z + 3.2, 1.1, 'FontainePierreJardin');
@@ -4862,6 +5133,47 @@ function applyAsset(key, gltf) {
       if (/^MadRidazFacade_Totem(Mat|Socle|EnseigneA|EnseigneB)$/.test(o.name || '')) o.position.z = 11.5;
     });
     scene.add(sc);
+    /* ?v=81 (photo PC Naya E27A51E9 : logo MadRidaz magnifique et
+       bien placé, mais flottant) : vrai panneau rectangle noir
+       derrière le logo, faces du logo repoussées sur les deux
+       faces du panneau. */
+    (function () {
+      sc.updateMatrixWorld(true);
+      var faces81 = [];
+      sc.traverse(function (o) {
+        if (/^MadRidazFacade_TotemEnseigne[AB]$/.test(o.name || '')) faces81.push(o);
+      });
+      if (!faces81.length) return;
+      var box81 = new THREE.Box3();
+      faces81.forEach(function (f) { box81.expandByObject(f); });
+      var size81 = box81.getSize(new THREE.Vector3());
+      var center81 = box81.getCenter(new THREE.Vector3());
+      var thin81 = size81.x < size81.z ? 'x' : 'z';
+      var panel81 = new THREE.Mesh(
+        new THREE.BoxGeometry(size81.x + 0.45, size81.y + 0.45, size81.z + 0.45),
+        new THREE.MeshStandardMaterial({ color: 0x0a0a0c, roughness: 0.32, metalness: 0.25 }));
+      if (thin81 === 'x') panel81.scale.x = 0.20 / (size81.x + 0.45);
+      else panel81.scale.z = 0.20 / (size81.z + 0.45);
+      panel81.position.copy(center81);
+      panel81.name = 'PanneauNoirMadRidaz81';
+      panel81.castShadow = true; panel81.receiveShadow = true;
+      panel81.userData.srtZone60 = 'out';
+      scene.add(panel81);
+      faces81.forEach(function (f, i) {
+        var fb = new THREE.Box3().setFromObject(f);
+        var fc = fb.getCenter(new THREE.Vector3());
+        var sign81 = (fc[thin81] >= center81[thin81]) ? 1 : -1;
+        if (faces81.length === 2 && Math.abs(fc[thin81] - center81[thin81]) < 0.03)
+          sign81 = i === 0 ? 1 : -1;
+        var target81 = center81[thin81] + sign81 * 0.13;
+        /* déplacement en espace monde converti en local parent */
+        var wp = new THREE.Vector3(); f.getWorldPosition(wp);
+        wp[thin81] += target81 - fc[thin81];
+        if (f.parent) f.position.copy(f.parent.worldToLocal(wp.clone()));
+        f.castShadow = false;
+      });
+      sc.updateMatrixWorld(true);
+    })();
     if (portesBoisReady) hideOldDoors();   // ?v=46 : portes vitrées façade -> bois
     var envF = ensureSkyEnv();
     /* ?v=48 — CAUSE DU « GROS CARRÉ NOIR » : les matrices locales
@@ -7578,6 +7890,9 @@ function buildAllRoadOverlays(cityScene) {
     return 0.16 + ph * 0.24;
   }
   pieces.forEach(function (pc) {
+    /* ?v=81 (photo PC Naya E29D7AEB : morceau de route dans le sol
+       du Local MadRidaz) : aucune pièce de route dans le showroom. */
+    if (pc.x1 > 122 && pc.x0 < 142 && pc.z1 > -242 && pc.z0 < -210) return;
     var w = pc.x1 - pc.x0, d = pc.z1 - pc.z0;
     if (pc.kind === 'marked-v') {
       /* ?v=76 : phase texture continue (tuile fixe 12,60 m dans le
@@ -7637,6 +7952,7 @@ function buildAllRoadOverlays(cityScene) {
      long des tuiles entières ; hauteur posée sur le trottoir quand il
      y en a un (0,122), sinon au sol (0,026). */
   pieces.forEach(function (pc) {
+    if (pc.x1 > 122 && pc.x0 < 142 && pc.z1 > -242 && pc.z0 < -210) return;   // ?v=81 showroom
     if (pc.kind === 'plain') return;   // ?v=50 : pas de bordure en travers des carrefours
     /* ?v=52 : bordures LATÉRALES uniquement (jamais en bout de
        pièce, en travers d'une bouche/desserte). */
@@ -7897,6 +8213,33 @@ function buildAllRoadOverlays(cityScene) {
   stats.parasitesRemoved64 = audit64.removedTris;
   stats.parasiteComponents64 = audit64.components;
   stats.parasitesAfter64 = audit64.after;   // ?v=71 : rejetes par garde (bancs/batiments), les bus/vans sont retires par classe dediee
+  /* ?v=81 : triangles bas du pack ville (route/trottoir) retirés
+     dans l'emprise du showroom MadRidaz — sol propre. */
+  var removedMad81 = 0;
+  cityScene.traverse(function (o) {
+    if (!o.isMesh || !o.geometry || !o.geometry.index || !o.geometry.attributes.position) return;
+    o.updateWorldMatrix(true, false);
+    var mpos = o.geometry.attributes.position.array;
+    var midx = o.geometry.index.array;
+    var me = o.matrixWorld.elements;
+    for (var mt = 0; mt < midx.length; mt += 3) {
+      var mxs = [], mys = [], mzs = [];
+      for (var mk = 0; mk < 3; mk++) {
+        var mvi = midx[mt + mk];
+        var mlx = mpos[mvi * 3], mly = mpos[mvi * 3 + 1], mlz = mpos[mvi * 3 + 2];
+        mxs.push(me[0] * mlx + me[4] * mly + me[8] * mlz + me[12]);
+        mys.push(me[1] * mlx + me[5] * mly + me[9] * mlz + me[13]);
+        mzs.push(me[2] * mlx + me[6] * mly + me[10] * mlz + me[14]);
+      }
+      if (Math.max(mys[0], mys[1], mys[2]) > 0.35) continue;
+      if (!triRectOverlap55(mxs[0], mzs[0], mxs[1], mzs[1], mxs[2], mzs[2],
+                            122, -242, 142, -210)) continue;
+      var mkey = o.uuid;
+      if (!removals[mkey]) removals[mkey] = { mesh: o, tris: {} };
+      if (!removals[mkey].tris[mt]) { removals[mkey].tris[mt] = true; removedMad81++; }
+    }
+  });
+  stats.removedMadRidazFloor81 = removedMad81;
   Object.keys(removals).forEach(function (key) {
     var rem = removals[key], geo = rem.mesh.geometry;
     var idx = geo.index.array, kept = [];
@@ -8119,7 +8462,10 @@ function buildVegetation(root) {
     return !vegExcluded71(v);   // ?v=71 : predicat unique instances/colliders/grille
   });
   var bySpecies = VEGETATION_SPECIES.map(function () { return []; });
-  all.forEach(function (v) { bySpecies[v[0]].push(v); });
+  /* ?v=81 (photo PC Naya : arbres ronds bloquant les palmiers,
+     « mets que des palmiers à la place ») : l'espèce ArbreRond
+     (code 1) est instanciée avec le modèle palmier du pack. */
+  all.forEach(function (v) { bySpecies[v[0] === 1 ? 3 : v[0]].push(v); });
   var totalInstances = 0, drawCalls = 0;
   VEGETATION_SPECIES.forEach(function (name, code) {
     var list = bySpecies[code];
@@ -8935,8 +9281,23 @@ function buildSasSignage() {
    s'arrête tout seul à l'arrivée. */
 function placeVehicle(key, sc) {
   var spot = VEHICLE_SPOTS[key];
+  if (key === 'mercedes') sc.scale.setScalar(1.18);   // ?v=81 : échelle monde 6,1 m
   sc.position.set(spot.x, groundHeightAt(spot.x, spot.z, 0), spot.z);   // ?v=48
   sc.rotation.y = spot.ry;
+  sc.traverse(function (o) {
+    if (!o.isMesh) return;
+    o.frustumCulled = false; o.visible = true;   // ?v=81 : carrosserie/roues jamais cullées ni masquées
+    /* ?v=81 (photo E8BE9D58 : microbus moitié béton sans roues) :
+       audit textures véhicules — l'atlas PixelColors d'origine ne
+       doit jamais recevoir un shader/texture extérieur. */
+    (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
+      if (mt && /^PixelColors/.test(mt.name || '')) {
+        mt.onBeforeCompile = function () {};
+        mt.customProgramCacheKey = function () { return 'vehicle81'; };
+        mt.roughness = 0.55; mt.metalness = 0; mt.needsUpdate = true;
+      }
+    });
+  });
   setShadow(sc, true, true);
   scene.add(sc);
   var v = { group: sc, heading: spot.ry, speed: 0, steer: 0, wheels: {}, door: null, wheelRadius: 0.44 };
@@ -9521,7 +9882,26 @@ var V75_BEACHFRONT = [
   [236, 14, 18], [236, 70, 26], [236, 98, 16], [236, 140, 30],
   [236, 168, 20], [236, 196, 24], [236, 224, 17], [236, 276, 22]
 ];
+/* ?v=81 — DÉCOR NEW YORK (pack acheté) : poubelles, bornes
+   incendie, boîtes aux lettres, panneaux, placements logiques sur
+   trottoirs/promenade/parvis, jamais route/porte/ancre. */
+var DECOR_NY81 = [];
+(function () {
+  var kinds = ['Modern_Trash_can', 'Nyc_trash_can', 'Fire_hydrants_old',
+               'Mail_box_Blue', 'Noparking_signs', 'Mail_box_Green'];
+  var n = 0;
+  function put(x, z, ry) { DECOR_NY81.push([kinds[n++ % kinds.length], x, z, ry || 0]); }
+  for (var z = -220; z <= 200; z += 42) { put(78.6, z, Math.PI / 2); put(91.5, z + 21, -Math.PI / 2); }
+  for (var x = -180; x <= 200; x += 44) { put(x, -97.4, 0); put(x + 22, -110.5, Math.PI); }
+  for (var z2 = -170; z2 <= 170; z2 += 40) { put(199.6, z2 + 12, Math.PI / 2); put(216.4, z2 - 8, -Math.PI / 2); }
+  [-260, -205, -150, -80, -25, 30, 85, 140, 195, 275].forEach(function (pz) { put(252.8, pz, -Math.PI / 2); });
+  [[-140,262],[-92,262],[-86,266],[-54,266],[112,-212],[108,-240],[118,-47],[118,-31],
+   [62,-47],[62,-31],[144,262],[156,262],[-148,262],[-182,262]].forEach(function (q) { put(q[0], q[1], 0); });
+})();
 function addV74Colliders() {
+  DECOR_NY81.forEach(function (d) {
+    addRect(d[1] - 0.42, d[2] - 0.42, d[1] + 0.42, d[2] + 0.42, 0, 1.3);
+  });
   V74_TOWERS.forEach(function (t) {
     if (t.solid) addRect(t.x - t.w / 2, t.z - t.d / 2, t.x + t.w / 2, t.z + t.d / 2, 0, t.h);
   });
@@ -9530,17 +9910,15 @@ function addV74Colliders() {
   addRect(-178, 268, -152, 296, 0, 12);
   addRect(-182, 274, -178, 290, 0, 12); addRect(-152, 274, -148, 290, 0, 12);
   addRect(-174, 296, -156, 299, 0, 12);
-  /* Parking : voitures garées (2 rangées), haie sud, entrée nord libre. */
-  for (var pi = 0; pi < 7; pi++) {
-    addRect(-136 + pi * 6.4 - 1.1, 272.5, -136 + pi * 6.4 + 1.1, 277.5, 0, 1.6);
-    addRect(-136 + pi * 6.4 - 1.1, 286.5, -136 + pi * 6.4 + 1.1, 291.5, 0, 1.6);
-  }
+  /* Parking : haie sud, entrée nord libre. ?v=81 : plus de RECTS
+     voitures (collisions par l'emprise réelle des vraies voitures
+     garées, entrée conduisible sans mur invisible). */
   addRect(-139, 294.6, -93, 295.2, 0, 0.9);
   /* Parc : troncs des arbres d'alignement. */
   V74_PARK_TREES.forEach(function (tr) { addRect(tr[0] - 0.3, tr[1] - 0.3, tr[0] + 0.3, tr[1] + 0.3, 0, 2.6); });
   /* Échangeur : 4 piliers hors chaussées (boulevard x 80,3..89,8). */
   [[74, 241], [96, 241], [74, 263], [96, 263]].forEach(function (p) {
-    addRect(p[0] - 0.7, p[1] - 0.7, p[0] + 0.7, p[1] + 0.7, 0, 7.4);
+    addRect(p[0] - 0.7, p[1] - 0.7, p[0] + 0.7, p[1] + 0.7, 0, 6.4);   // ?v=81 : sous le tablier conduisible
   });
   /* Jardinières fleuries le long de la route sud (hors ancres/portes). */
   V74_PLANTERS.forEach(function (p) { addRect(p - 1.2, 262.9, p + 1.2, 263.9, 0, 0.6); });
@@ -9550,6 +9928,13 @@ function addV74Colliders() {
   V75_BEACHFRONT.forEach(function (b) {
     addRect(b[0] - 3.6, b[1] - 7.2, b[0] + 3.6, b[1] + 7.2, 0, b[2]);
   });
+  /* ?v=81 : garde-corps des ponts solides (on ne tombe dans le
+     canal qu'aux extrémités, jamais à travers la rambarde). */
+  BRIDGE_Z81.forEach(function (bz81) {
+    [-1, 1].forEach(function (sd81) {
+      addRect(240.5, bz81 + sd81 * 9.27 - 0.18, 251.2, bz81 + sd81 * 9.27 + 0.18, 0, 0.62);
+    });
+  });
   /* Phare de la plage (bord de map, hors grille mais solide au cas où). */
   addRect(258.5, 236.5, 261.5, 239.5, 0, 14);
 }
@@ -9557,6 +9942,10 @@ var V74_PARK_TREES = [];
 (function () {
   var xs = [-84, -76, -64, -56], zs = [270, 278, 286, 294];
   xs.forEach(function (x) { zs.forEach(function (z) { if (!((x === -76 || x === -64) && (z === 278 || z === 286))) V74_PARK_TREES.push([x, z]); }); });
+  /* ?v=81 : parc + avenue banlieue en palmiers réels du pack
+     (plus d'arbres ronds sphères/Kenney à ces emplacements). */
+  V74_PARK_TREES.forEach(function (tr, i) { V74_PALMS.push([tr[0], tr[1], 0.95, i * 0.6]); });
+  BANLIEUE_TREES69.forEach(function (tr, i) { V74_PALMS.push([tr[0], tr[1], 0.9, i * 0.8]); });
 })();
 var V74_PLANTERS = [];
 (function () {
@@ -9726,9 +10115,9 @@ function buildVilleCouleur74() {
     });
   }
   instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, 0.9), marks, 'MarquagesParkingV74', false);
-  instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, 0.35, 0.25), carBodies, 'VoituresParkingV74', true);
-  instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, 0.2, 0.3), carCabins, 'HabitaclesParkingV74', false);
-  instanced(new THREE.CylinderGeometry(0.36, 0.36, 0.28, 12), mat(0x16181c, 0.9), carWheels, 'RouesParkingV74', false);
+  /* ?v=81 (photo PC Naya : voitures carrées du parking) : boîtes
+     retirées, vraies voitures du pack garées aux mêmes places
+     (maybeBuildTraffic, conduisibles comme toutes les autres). */
   box(46, 0.9, 0.6, mat(0x3f8f4f, 1), -116, 0.45, 294.9, 'HaieParkingV74', false);
   var parkSign = signMesh('PARKING', 7, 1.4, '#14508c', true);
   parkSign.position.set(-116, 4.4, 268.2); parkSign.rotation.y = Math.PI; G.add(parkSign);
@@ -9740,11 +10129,8 @@ function buildVilleCouleur74() {
     new THREE.MeshStandardMaterial({ color: 0x27b6d9, roughness: 0.15, metalness: 0.1 }));
   pond.rotation.x = -Math.PI / 2; pond.scale.y = 0.72; pond.position.set(-70, 0.1, 282);
   pond.name = 'EtangParcV74'; G.add(pond);
-  instanced(new THREE.CylinderGeometry(0.2, 0.3, 2.6, 7), mat(0x7a5230, 1),
-    V74_PARK_TREES.map(function (t) { return { x: t[0], y: 1.3, z: t[1] }; }), 'TroncsParcV74', true);
-  instanced(new THREE.SphereGeometry(2.15, 10, 8), mat(0xffffff, 1),
-    V74_PARK_TREES.map(function (t, i) { return { x: t[0], y: 4.2, z: t[1], color: i % 3 === 0 ? 0x8fd35f : 0x4da653 }; }),
-    'CanopeesParcV74', true);
+  /* ?v=81 : arbres ronds du parc retirés, palmiers réels à la place
+     (V74_PALMS, instanciés au chargement végétation). */
   var benches = [], flowers = [];
   [[-78, 279], [-62, 279], [-78, 285], [-62, 285]].forEach(function (b) {
     benches.push({ x: b[0], y: 0.5, z: b[1], sx: 2.2, sy: 0.18, sz: 0.65, color: 0xa9743f });
@@ -9777,64 +10163,73 @@ function buildVilleCouleur74() {
     m.side = THREE.DoubleSide;
     return m;
   })();
-  var deck = new THREE.Mesh(new THREE.RingGeometry(12.5, 19, 56), deckMat);
-  deck.rotation.x = -Math.PI / 2; deck.position.set(85, 7.4, 252);
-  deck.name = 'EchangeurAnneauV74'; deck.castShadow = true; deck.receiveShadow = true; G.add(deck);
-  [19, 12.5].forEach(function (r) {
-    var skirt = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.9, 56, 1, true), mat(0xd7dde3, 0.7));
-    skirt.material.side = THREE.DoubleSide;
-    skirt.position.set(85, 6.95, 252); G.add(skirt);
-    var rail = new THREE.Mesh(new THREE.TorusGeometry(r - 0.25, 0.16, 8, 56), mat(0xffc24d, 0.5, 0.3));
-    rail.rotation.x = Math.PI / 2; rail.position.set(85, 8.25, 252); G.add(rail);
-  });
+  /* ?v=81 : tablier CARRÉ américain/GTA — 4 côtés droits, coins
+     à angle droit, garde-corps jaunes, piliers, rampes droites
+     longues vers boulevard nord et route sud est/ouest. */
+  var sq81 = new THREE.Group(); sq81.name = 'EchangeurCarreV81'; G.add(sq81);
+  function deckBox81(w, d, x, z) {
+    var m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.7, d), deckMat);
+    m.position.set(x, 7.05, z); m.castShadow = true; m.receiveShadow = true;
+    m.name = 'TablierCarreV81'; sq81.add(m);
+    var skirt = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.5, d + 0.3), mat(0xd7dde3, 0.7));
+    skirt.position.set(x, 6.55, z); sq81.add(skirt);
+  }
+  deckBox81(67, 7, 85, 222); deckBox81(67, 7, 85, 282);
+  deckBox81(7, 53, 55, 252); deckBox81(7, 53, 115, 252);
+  // garde-corps jaunes sur les deux bords de chaque côté
+  function rail81(w, d, x, z) {
+    var m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.55, d), mat(0xffc24d, 0.5, 0.3));
+    m.position.set(x, 7.95, z); m.castShadow = true; sq81.add(m);
+  }
+  rail81(67, 0.35, 85, 218.7); rail81(67, 0.35, 85, 225.3);
+  rail81(67, 0.35, 85, 278.7); rail81(67, 0.35, 85, 285.3);
+  rail81(0.35, 60, 51.7, 252); rail81(0.35, 53, 58.3, 252);
+  rail81(0.35, 60, 118.3, 252); rail81(0.35, 53, 111.7, 252);
+  // marquages centraux droits
   var dashes = [];
-  for (var da = 0; da < 28; da++) {
-    var ang = da / 28 * Math.PI * 2;
-    dashes.push({ x: 85 + Math.cos(ang) * 15.75, y: 7.46, z: 252 + Math.sin(ang) * 15.75,
-      ry: -ang, sx: 2.2, sy: 0.03, sz: 0.28, color: 0xffffff });
+  for (var dx81 = 58; dx81 <= 112; dx81 += 6) {
+    dashes.push({ x: dx81, y: 7.46, z: 222, sx: 2.4, sy: 0.03, sz: 0.3, color: 0xffffff });
+    dashes.push({ x: dx81, y: 7.46, z: 282, sx: 2.4, sy: 0.03, sz: 0.3, color: 0xffffff });
   }
-  instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, 0.9), dashes, 'MarquagesEchangeurV74', false);
-  [[74, 241], [96, 241], [74, 263], [96, 263]].forEach(function (p) {
-    var pil = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.85, 7.4, 12), mat(0xcbd5de, 0.7));
-    pil.position.set(p[0], 3.7, p[1]); pil.castShadow = true; pil.name = 'PilierEchangeurV74'; G.add(pil);
+  for (var dz81 = 228; dz81 <= 276; dz81 += 6) {
+    dashes.push({ x: 55, y: 7.46, z: dz81, sx: 0.3, sy: 0.03, sz: 2.4, color: 0xffffff });
+    dashes.push({ x: 115, y: 7.46, z: dz81, sx: 0.3, sy: 0.03, sz: 2.4, color: 0xffffff });
+  }
+  instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, 0.9), dashes, 'MarquagesEchangeurV81', false);
+  // piliers massifs aux coins et le long des côtés
+  [[55,222],[115,222],[115,282],[55,282],[85,222],[85,282],[55,252],[115,252]].forEach(function (pp) {
+    var pil = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.35, 7.0, 14), mat(0xcbd5de, 0.7));
+    pil.position.set(pp[0], 3.5, pp[1]); pil.castShadow = true;
+    pil.name = 'PilierEchangeurV81'; sq81.add(pil);
   });
-  function rampArc(cx, cz, r0, r1, a0, a1, y0, y1, name) {
+  // rampes droites (rubans inclinés, texture route complète)
+  function rampStraight81(x0, z0, x1, z1, name) {
     var pts = [];
-    for (var i = 0; i <= 22; i++) {
-      var t = i / 22, a = a0 + (a1 - a0) * t, r = r0 + (r1 - r0) * t;
-      pts.push({ x: cx + Math.cos(a) * r, y: y0 + (y1 - y0) * (t * t * (3 - 2 * t)), z: cz + Math.sin(a) * r });
+    for (var i = 0; i <= 24; i++) {
+      var t = i / 24, e = t * t * (3 - 2 * t);
+      pts.push({ x: x0 + (x1 - x0) * t, y: 7.4 + (0.05 - 7.4) * e, z: z0 + (z1 - z0) * t });
     }
-    var rib = v74Ribbon(pts, 6, rampMat76, name); rib.castShadow = true; G.add(rib); stats.meshes++;
+    var rib = v74Ribbon(pts, 6.4, rampMat76, name);
+    rib.castShadow = true; rib.receiveShadow = true; sq81.add(rib); stats.meshes++;
+    // piliers sous la rampe
+    [0.25, 0.55, 0.85].forEach(function (tt) {
+      var px = x0 + (x1 - x0) * tt, pz = z0 + (z1 - z0) * tt;
+      var py = 7.4 + (0.05 - 7.4) * (tt * tt * (3 - 2 * tt));
+      if (py < 1.2) return;
+      var pil = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, py, 10), mat(0xcbd5de, 0.7));
+      pil.position.set(px, py / 2, pz); pil.castShadow = true; sq81.add(pil);
+    });
   }
-  /* ?v=76 : boucles sud raccordées à la route sud (elles finissaient
-     sur la pelouse), tangentes dans les voies z 258. */
-  function rampCurve76(p0, p1, p2, name) {
-    var pts = [];
-    for (var i = 0; i <= 20; i++) {
-      var t = i / 20, u = 1 - t;
-      pts.push({ x: u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x,
-        y: u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y,
-        z: u * u * p0.z + 2 * u * t * p1.z + t * t * p2.z });
-    }
-    var rib = v74Ribbon(pts, 5.6, rampMat76, name); rib.castShadow = true; G.add(rib); stats.meshes++;
-  }
-  rampCurve76({ x: 74, y: 7.4, z: 263 }, { x: 65, y: 3.4, z: 271 }, { x: 56, y: 0.12, z: 258 }, 'BoucleEchangeurSOV74');
-  rampCurve76({ x: 96, y: 7.4, z: 263 }, { x: 105, y: 3.4, z: 271 }, { x: 114, y: 0.12, z: 258 }, 'BoucleEchangeurSEV74');
-  /* Rampes nord : courbes descendantes le long des trottoirs du boulevard. */
-  function rampCurve(p0, p1, p2, name) {
-    var pts = [];
-    for (var i = 0; i <= 20; i++) {
-      var t = i / 20, u = 1 - t;
-      pts.push({ x: u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x,
-        y: u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y,
-        z: u * u * p0.z + 2 * u * t * p1.z + t * t * p2.z });
-    }
-    var rib = v74Ribbon(pts, 5.6, rampMat76, name); rib.castShadow = true; G.add(rib); stats.meshes++;
-  }
-  /* ?v=76 : insertion dans les voies du boulevard (x 82 / 88,
-     tangente nord-sud), plus d'atterrissage sur les trottoirs. */
-  rampCurve({ x: 74, y: 7.4, z: 241 }, { x: 76, y: 3.6, z: 226 }, { x: 82, y: 0.12, z: 208 }, 'RampeEchangeurNOV74');
-  rampCurve({ x: 96, y: 7.4, z: 241 }, { x: 94, y: 3.6, z: 226 }, { x: 88, y: 0.12, z: 208 }, 'RampeEchangeurNEV74');
+  rampStraight81(82, 222, 82, 168, 'RampeNordOuestV81');
+  rampStraight81(88, 222, 88, 168, 'RampeNordEstV81');
+  rampStraight81(115, 249, 178, 249, 'RampeEstNordV81');
+  rampStraight81(115, 255, 178, 255, 'RampeEstSudV81');
+  rampStraight81(55, 249, -8, 249, 'RampeOuestNordV81');
+  rampStraight81(55, 255, -8, 255, 'RampeOuestSudV81');
+  var echSign81 = signMesh('ÉCHANGEUR', 12, 2.2, '#14508c', true);
+  echSign81.position.set(85, 11.5, 217); echSign81.rotation.y = Math.PI; sq81.add(echSign81);
+  var echSign2_81 = signMesh('QUARTIER OUEST · CIRCUIT', 16, 2.2, '#0b5e2a', true);
+  echSign2_81.position.set(55, 11.5, 252); echSign2_81.rotation.y = -Math.PI / 2; sq81.add(echSign2_81);
   /* ---- Canal, plage, mer, bateau, phare, montagnes (bord est) ---- */
   v74Anim.canalTex = v74WaterTexture(); v74Anim.canalTex.repeat.set(1.2, 46);
   /* ?v=78 : eau resserrée entre les berges (x 243,5..250,5),
@@ -9943,6 +10338,13 @@ function buildVilleCouleur74() {
   v74Anim.seaTex = v75SeaTexture();
   /* ?v=76 mer vivante : géométrie segmentée, sommets animés en
      vagues douces (updateVilleCouleur74), texture/reflets animés. */
+  /* ?v=81 (photo PC Naya : herbe sous la mer) : sous-couche d'eau
+     profonde opaque sous les vagues, l'herbe du Sol ne perce plus
+     dans les creux ni à l'horizon. */
+  var deep81 = new THREE.Mesh(new THREE.PlaneGeometry(470, 780),
+    new THREE.MeshBasicMaterial({ color: 0x0a6f9e, fog: false }));
+  deep81.rotation.x = -Math.PI / 2; deep81.position.set(487, 0.005, 0);
+  deep81.name = 'MerProfondeV81'; G.add(deep81);
   var seaGeo76 = new THREE.PlaneGeometry(300, 680, 42, 96);
   var sea = new THREE.Mesh(seaGeo76,
     new THREE.MeshBasicMaterial({ map: v74Anim.seaTex, fog: false }));
@@ -10280,17 +10682,15 @@ function buildBanlieue67() {
      posés dans buildCollidersAndSurfaces via BANLIEUE_TREES69). */
   var trunkMat67 = new THREE.MeshStandardMaterial({ map: T.boisDiff, roughness: 1 });
   var leafMat67 = new THREE.MeshStandardMaterial({ map: T.herbeDiff, color: 0x7fae56, roughness: 1 });
-  BANLIEUE_TREES69.forEach(function (tr69) {
-    var trunk67 = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 2.6, 7), trunkMat67);
-    trunk67.position.set(tr69[0], 1.3, tr69[1]); trunk67.castShadow = true; scene.add(trunk67);
-    var can67 = new THREE.Mesh(new THREE.SphereGeometry(2.3, 10, 8), leafMat67);
-    can67.position.set(tr69[0], 4.4, tr69[1]); can67.castShadow = true; scene.add(can67);
-  });
+  /* ?v=81 : arbres ronds sphères de l'avenue retirés, palmiers
+     réels aux mêmes emplacements (V74_PALMS). */
   var signB67 = signMesh('BANLIEUE', 7, 1.4, '#274b73', true);
-  signB67.position.set(199, 4.2, -98); signB67.rotation.y = -Math.PI / 2; scene.add(signB67);   // ?v=69 : hors du raccord z -118..-106
+  /* ?v=81 (photo PC Naya : panneau dans l'arbre) : décalé en arrière
+     et entre deux palmiers (z -97 et -75), plus aucun tronc devant. */
+  signB67.position.set(199, 4.2, -86); signB67.rotation.y = -Math.PI / 2; scene.add(signB67);   // audit : x trottoir, hors tour/palmier
   [-1, 1].forEach(function (s67) {
     var p67 = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 4.2, 8), poleMat67);
-    p67.position.set(199, 2.1, -98 + s67 * 3.2); scene.add(p67);
+    p67.position.set(199, 2.1, -86 + s67 * 3.2); scene.add(p67);
   });
 }
 function buildHopital57() {
@@ -10682,6 +11082,15 @@ function buildSalleCinema72() {
      porte éclairée (rien devant la porte). */
   var lab72 = signMesh('SALLE 1', 1.9, 0.5, '#2a0a3a', true);
   lab72.position.set(4.88, 3.30, 0); lab72.rotation.y = -Math.PI / 2; G72.add(lab72);
+  /* ?v=81 : marches visibles des allées latérales (montables). */
+  [[-2.5,0],[-1.4,0.3],[-0.3,0.6],[0.8,0.9],[1.9,1.2],[3.0,1.5]].forEach(function (st81) {
+    [3.35, -3.35].forEach(function (sz81) {
+      var step81 = box72(1.08, Math.max(0.04, st81[1]), 1.85,
+        pbr72('madridaz-tapis-velours-naya', 2, 2, 0x4a2a6a, 0.95),
+        st81[0], Math.max(0.04, st81[1]) / 2, sz81);
+      step81.name = 'MarcheAlleeCinema81';
+    });
+  });
   var sort72 = signMesh('SORTIE', 1.6, 0.45, '#137333', true);
   sort72.name = 'SalleCinemaSortie72';
   sort72.position.set(4.88, 2.62, 4.0); sort72.rotation.y = -Math.PI / 2; G72.add(sort72);
@@ -12053,6 +12462,62 @@ function updatePopulation(dt) {
         new THREE.Euler(0.42 + Math.sin(performance.now() * 0.0011 + npc.phase) * 0.05, 0, 0));
       npc.headBone.quaternion.copy(npc.headBaseQ).multiply(tilt);
     }
+    /* ?v=81 (demande Naya : collisions PNJ — à pied bousculer, en
+       voiture percuter envoie sur le côté, jamais traverser). */
+    if (dist < 30) {
+      if (!npc.knock81) npc.knock81 = { ox: 0, oz: 0, oy: 0, vx: 0, vz: 0, vy: 0, fall: 0, spin: 0 };
+      var kn81 = npc.knock81;
+      if (npc.behavior !== 'walk' && npc.base81 === undefined)
+        npc.base81 = { x: gp.x, y: gp.y, z: gp.z };
+      var baseX81 = npc.behavior === 'walk' ? gp.x : npc.base81.x;
+      var baseZ81 = npc.behavior === 'walk' ? gp.z : npc.base81.z;
+      var baseY81 = npc.behavior === 'walk' ? gp.y : npc.base81.y;
+      var curX81 = baseX81 + kn81.ox, curZ81 = baseZ81 + kn81.oz;
+      if (S.mode === 'foot' && !S.isInside) {
+        var ddx81 = curX81 - px, ddz81 = curZ81 - pz;
+        var dd81 = Math.hypot(ddx81, ddz81);
+        if (dd81 < 0.92) {
+          var nx81 = dd81 > 0.01 ? ddx81 / dd81 : Math.sin(playerHeading);
+          var nz81 = dd81 > 0.01 ? ddz81 / dd81 : Math.cos(playerHeading);
+          kn81.ox += nx81 * (0.92 - dd81); kn81.oz += nz81 * (0.92 - dd81);
+          kn81.vx += nx81 * 1.7; kn81.vz += nz81 * 1.7;
+          kn81.spin += (nx81 * Math.cos(npc.heading) - nz81 * Math.sin(npc.heading)) * 1.4;
+        }
+      }
+      if (S.mode === 'car' && sedan && sedan.group.position.y < 2.6) {
+        var car81 = sedan, th81 = car81.heading;
+        var rx81 = curX81 - car81.group.position.x, rz81 = curZ81 - car81.group.position.z;
+        var lx81 = rx81 * Math.cos(th81) - rz81 * Math.sin(th81);
+        var lz81 = rx81 * Math.sin(th81) + rz81 * Math.cos(th81);
+        var hx81 = (car81.hit ? car81.hit.hx : 1.05) + 0.5;
+        var hz81 = (car81.hit ? car81.hit.hz : 3.0) + 0.5;
+        if (Math.abs(lx81) < hx81 && Math.abs(lz81) < hz81) {
+          var side81 = lx81 >= 0 ? 1 : -1;
+          var push81 = hx81 - Math.abs(lx81);
+          /* sortie latérale immédiate + projection sur le côté */
+          kn81.ox += Math.cos(th81) * side81 * push81;
+          kn81.oz += -Math.sin(th81) * side81 * push81;
+          var force81 = 3.2 + Math.abs(car81.speed || 0) * 0.55;
+          kn81.vx += Math.cos(th81) * side81 * force81 + Math.sin(th81) * (car81.speed || 0) * 0.25;
+          kn81.vz += -Math.sin(th81) * side81 * force81 + Math.cos(th81) * (car81.speed || 0) * 0.25;
+          kn81.vy = Math.max(kn81.vy, 1.6 + Math.abs(car81.speed || 0) * 0.12);
+          kn81.fall = 1; kn81.spin += side81 * 2.2;
+        }
+      }
+      kn81.ox += kn81.vx * dt; kn81.oz += kn81.vz * dt;
+      var damp81 = Math.exp(-3.2 * dt);
+      kn81.vx *= damp81; kn81.vz *= damp81;
+      kn81.ox += -kn81.ox * Math.min(1, dt * 0.9);   // retour doux à sa place/route
+      kn81.oz += -kn81.oz * Math.min(1, dt * 0.9);
+      if (kn81.oy > 0 || kn81.vy > 0) {
+        kn81.oy += kn81.vy * dt; kn81.vy -= 9.8 * dt;
+        if (kn81.oy <= 0) { kn81.oy = 0; kn81.vy = 0; }
+      }
+      kn81.fall = Math.max(0, kn81.fall - dt * 0.55);
+      kn81.spin *= Math.exp(-2.5 * dt);
+      gp.set(baseX81 + kn81.ox, baseY81 + kn81.oy, baseZ81 + kn81.oz);
+      npc.group.rotation.set(-kn81.fall * 1.15, npc.heading + kn81.spin, kn81.fall * 0.35);
+    }
     if (dist < 55) npc.mixer.update(dt);
   }
 }
@@ -12089,7 +12554,7 @@ function updatePopulation(dt) {
    Performances : masquées > 170 m, ombres < 60 m, animation des
    conducteurs < 55 m, comme la population ?v=44.
    ===================================================================== */
-var VEHICLE_KEYS = ['sedan1', 'car2', 'sportcar2', 'jeep2', 'microbus4'];
+var VEHICLE_KEYS = ['sedan1', 'car2', 'sportcar2', 'jeep2', 'microbus4', 'mercedes'];   // ?v=81
 var vehicleTemplates = {};    // key -> scène GLB placée (source de clones)
 var vehicleSettled = {};      // key -> true (chargé ou échec)
 var trafficCars = [];         // voitures qui roulent
@@ -12102,7 +12567,8 @@ var DRIVER_SEATS = {
   car2:      { x: 0.59, y: 0.42, z: -0.20, npcY: 0.49 },
   sportcar2: { x: 0.63, y: 0.20, z: 0.12, npcY: 0.27 },
   jeep2:     { x: 0.59, y: 0.72, z: -0.05, npcY: 0.79 },
-  microbus4: { x: 0.73, y: 0.92, z: 1.75, npcY: 0.99 }
+  microbus4: { x: 0.73, y: 0.92, z: 1.75, npcY: 0.99 },
+  mercedes:  { x: 0.55, y: 0.28, z: 0.25, npcY: 0.30 }   // ?v=81
 };
 function vehicleKeySettled(key) {
   vehicleSettled[key] = true;
@@ -12132,7 +12598,20 @@ function trafficSample(route, s) {
     var dx = b[0] - a[0], dz = b[1] - a[1];
   /* ?v=74 : y optionnel (boucle élevée de l'échangeur). */
   var ya = (a.length > 2 ? a[2] : 0.022), yb = (b.length > 2 ? b[2] : 0.022);
-  return { x: a[0] + dx * f, z: a[1] + dz * f, y: ya + (yb - ya) * f, heading: Math.atan2(dx, dz) };
+  var px81 = a[0] + dx * f, pz81 = a[1] + dz * f;
+  /* ?v=81 : cap = dérivée lissée sur ±2,5 m (virages/demi-tours
+     courbes fluides, plus de cap par segment qui claque). */
+  function posAt81(ss) {
+    ss = ((ss % route.total) + route.total) % route.total;
+    var l2 = 0, h2 = pts.length - 1;
+    while (l2 < h2) { var m2 = (l2 + h2 + 1) >> 1; if (cum[m2] <= ss) l2 = m2; else h2 = m2 - 1; }
+    var aa = pts[l2], bb = pts[(l2 + 1) % pts.length];
+    var ff = (ss - cum[l2]) / ((cum[l2 + 1] - cum[l2]) || 1);
+    return [aa[0] + (bb[0] - aa[0]) * ff, aa[1] + (bb[1] - aa[1]) * ff];
+  }
+  var pa81 = posAt81(s - 2.5), pb81 = posAt81(s + 2.5);
+  return { x: px81, z: pz81, y: ya + (yb - ya) * f,
+           heading: Math.atan2(pb81[0] - pa81[0], pb81[1] - pa81[1]) };
 }
 /* Boucle allongée : aller sur une voie, demi-tour en arc (rayon =
    demi-écart des voies), retour sur l'autre voie. Axe vertical
@@ -12144,13 +12623,13 @@ function shuttleRoute(vertical, center, lo, hi, laneOff) {
   var goAcross = vertical ? -laneOff : laneOff;
   var backAcross = -goAcross;
   for (i = 0; i <= 10; i++) pts.push(P(lo + (hi - lo) * i / 10, goAcross));
-  for (i = 1; i < 8; i++) {           // demi-tour au bout hi
-    a = Math.PI * i / 8;
+  for (i = 1; i < 28; i++) {          // ?v=81 : demi-tour courbe fine (pas carré/saccadé)
+    a = Math.PI * i / 28;
     pts.push(P(hi + Math.sin(a) * laneOff, goAcross * Math.cos(a)));
   }
   for (i = 0; i <= 10; i++) pts.push(P(hi - (hi - lo) * i / 10, backAcross));
-  for (i = 1; i < 8; i++) {           // demi-tour au bout lo
-    a = Math.PI * i / 8;
+  for (i = 1; i < 28; i++) {          // ?v=81 : demi-tour courbe fine
+    a = Math.PI * i / 28;
     pts.push(P(lo - Math.sin(a) * laneOff, backAcross * Math.cos(a)));
   }
   return trafficRoute(pts);
@@ -12167,6 +12646,26 @@ function cloneVehicle(key) {
   var tpl = vehicleTemplates[key];
   if (!tpl) return null;
   var grp = tpl.clone(true);
+  /* ?v=81 (dernier ajout Naya) : couleurs variées sur TOUS les
+     modèles — vert, jaune, blanc, violet, bleu, rouge, orange,
+     rose, turquoise, noir — façon Bugatti colorée, idem autres
+     voitures. Teinte par clone, matériau cloné (jamais partagé). */
+  cloneVehicle.colorIdx81 = (cloneVehicle.colorIdx81 || 0) + 1;
+  var palette81 = [0x22c55e, 0xfacc15, 0xffffff, 0x8b5cf6, 0x2563eb, 0xdc2626,
+                   0xf97316, 0xec4899, 0x14b8a6, 0x111827, 0x84cc16, 0x06b6d4];
+  var tint81 = palette81[cloneVehicle.colorIdx81 % palette81.length];
+  grp.traverse(function (o) {
+    if (!o.isMesh || !o.material) return;
+    var mats81 = Array.isArray(o.material) ? o.material : [o.material];
+    var cloned81 = mats81.map(function (mt) {
+      if (!mt || !/^(PixelColors|PeintureCarrosserie)/.test(mt.name || '')) return mt;
+      var c81 = mt.clone();
+      c81.color = new THREE.Color(tint81);
+      c81.roughness = 0.32; c81.metalness = 0.25;
+      return c81;
+    });
+    o.material = Array.isArray(o.material) ? cloned81 : cloned81[0];
+  });
   grp.position.set(0, 0, 0);
   grp.rotation.set(0, 0, 0);
   grp.visible = true;
@@ -12187,7 +12686,11 @@ function cloneVehicle(key) {
   v.len = v.hit ? v.hit.hz * 2 : 6.0;
   setShadow(grp, true, true);
   v.meshes = [];   // ?v=48 : cache pour le culling d'ombres (plus de traverse)
-  grp.traverse(function (o) { if (o.isMesh) v.meshes.push(o); });
+  /* ?v=81 (photo PC Naya : roues/feux sans carrosserie) : les
+     maillages carrosserie clonés étaient frustum-cullés alors que
+     roues/feux (nœuds séparés) restaient visibles. Véhicules jamais
+     cullés, comme les intérieurs. */
+  grp.traverse(function (o) { if (o.isMesh) { o.frustumCulled = false; v.meshes.push(o); } });
   scene.add(grp);
   return v;
 }
@@ -12202,18 +12705,20 @@ function maybeBuildTraffic() {
   TRAFFIC_ROUTES = [
     shuttleRoute(true, 85.05, -235, 215, 2.10),    // boulevard nord-sud (voies à 2,10 m : empreinte sur chaussée même en demi-tour, prouvé en simulation)
     shuttleRoute(false, -103.95, -185, 205, 2.10), // avenue est-ouest
-    /* ?v=74 : anneau surélevé de l'échangeur sud (centre 85,252, r 15,75,
+    /* ?v=81 : tablier CARRÉ de l'échangeur sud (x55..115, z222..282,
        tablier y 7,4) — circulation séparée, jamais au niveau du joueur. */
     trafficRoute((function () {
-      var pts = [];
-      for (var i = 0; i < 36; i++) {
-        var a = i / 36 * Math.PI * 2;
-        pts.push([85 + Math.cos(a) * 15.75, 252 + Math.sin(a) * 15.75, 7.46]);
+      /* ?v=81 : circulation sur le tablier CARRÉ, coins droits. */
+      var pts = [], corners = [[55,222],[115,222],[115,282],[55,282]];
+      for (var c = 0; c < 4; c++) {
+        var a = corners[c], b = corners[(c + 1) % 4];
+        for (var i = 0; i < 12; i++)
+          pts.push([a[0] + (b[0] - a[0]) * i / 12, a[1] + (b[1] - a[1]) * i / 12, 7.46]);
       }
       return pts;
     })())
   ];
-  var models = ['car2', 'sedan1', 'jeep2', 'sportcar2', 'microbus4', 'car2', 'sportcar2', 'sedan1'];
+  var models = ['mercedes', 'car2', 'mercedes', 'sedan1', 'jeep2', 'mercedes', 'sportcar2', 'microbus4', 'mercedes', 'car2', 'sportcar2', 'sedan1'];   // ?v=81 : plein de Mercedes en circulation
   function pickModel(n) {
     var k = models[n % models.length];
     return vehicleTemplates[k] ? k : avail[n % avail.length];
@@ -12260,6 +12765,12 @@ function maybeBuildTraffic() {
     ['car2', -100, -97.75, Math.PI / 2], ['jeep2', 140, -97.5, Math.PI / 2],
     ['sedan1', -40, -110.15, -Math.PI / 2], ['sportcar2', 40, -110.4, -Math.PI / 2]
   ];
+  /* ?v=81 : parking sud — vraies voitures du pack aux 14 places
+     (modèles variés, conduisibles), à la place des boîtes. */
+  for (var pk81 = 0; pk81 < 7; pk81++) {
+    parkedSpots.push([models[(pk81 * 2) % models.length], -136 + pk81 * 6.4, 275, 0]);
+    parkedSpots.push([models[(pk81 * 2 + 3) % models.length], -136 + pk81 * 6.4, 289, Math.PI]);
+  }
   parkedSpots.forEach(function (sp, i) {
     var key = vehicleTemplates[sp[0]] ? sp[0] : avail[i % avail.length];
     var v = cloneVehicle(key);
@@ -12316,11 +12827,14 @@ function recolorSedanBlue64(v) {
        d'origine roughness 0,55 metalness 0 SANS envMap. On reprend
        teinte moyenne + memes parametres, sans le reflet ciel/metal
        des passes precedentes qui changeaient le rendu en jeu. */
-    var blueMat = new THREE.MeshStandardMaterial({ name: 'SedanBleuSportive70', color: 0x255386, roughness: 0.55, metalness: 0 });
-    var whiteMat = new THREE.MeshStandardMaterial({ name: 'SedanToitBlanc64', color: 0xf3efe4, roughness: 0.35, metalness: 0.1 });
+    /* ?v=81 (retour Naya : bleu clair pas bon) : bleu roi TRÈS
+       foncé comme la Mustang du jeu / bleu intérieur MadRidaz,
+       toit crème conservé. */
+    var blueMat = new THREE.MeshStandardMaterial({ name: 'SedanBleuRoi81', color: 0x061a5e, roughness: 0.28, metalness: 0.15 });
+    var whiteMat = new THREE.MeshStandardMaterial({ name: 'SedanToitCreme81', color: 0xf3ead2, roughness: 0.35, metalness: 0.1 });
     var chromeMat69 = new THREE.MeshStandardMaterial({ name: 'SedanJantesChrome69', color: 0xf2f5f8, roughness: 0.12, metalness: 1.0 });
     var skyEnv = ensureSkyEnv();
-    if (skyEnv) { whiteMat.envMap = skyEnv; whiteMat.envMapIntensity = 0.6; chromeMat69.envMap = skyEnv; chromeMat69.envMapIntensity = 1.4; }
+    if (skyEnv) { blueMat.envMap = skyEnv; blueMat.envMapIntensity = 0.35; whiteMat.envMap = skyEnv; whiteMat.envMapIntensity = 0.6; chromeMat69.envMap = skyEnv; chromeMat69.envMapIntensity = 1.4; }
     /* ?v=66 — CAUSE PROUVÉE du beige persistant : dans sedan1.glb
        réel, les MAILLAGES s'appellent Plane.026/Plane.018/... et
        seuls les NŒUDS parents portent Carrosserie/Porte_* (groupes
@@ -12474,6 +12988,11 @@ function recolorSedanBlue64(v) {
 }
 /* Feux tricolores visibles aux 4 coins du carrefour boulevard x
    avenue, synchronisés sur le cycle de updateTraffic. */
+var FEUX81 = [[79.6,-98.6,0,Math.PI],[90.5,-109.3,0,0],[90.5,-98.6,1,-Math.PI/2],[79.6,-109.3,1,Math.PI/2],
+  [79.6,-174,0,Math.PI],[90.5,-186,0,0],[79.6,6,0,Math.PI],[90.5,-6,0,0],
+  [79.6,96,0,Math.PI],[90.5,84,0,0],[79.6,186,0,Math.PI],[90.5,174,0,0],
+  [-34,-98.6,1,-Math.PI/2],[-46,-109.3,1,Math.PI/2],[166,-98.6,1,-Math.PI/2],[154,-109.3,1,Math.PI/2],
+  [79.6,258,0,Math.PI],[90.5,246,0,0]];
 var trafficLightMats = null;
 function buildTrafficLights() {
   if (trafficLightMats || !scene) return;
@@ -12481,18 +13000,24 @@ function buildTrafficLights() {
   var poleMat = new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.6, metalness: 0.4 });
   var boxMat = new THREE.MeshStandardMaterial({ color: 0x1c1e22, roughness: 0.7 });
   // [x, z, axe desservi (0 boulevard, 1 avenue), cap face aux voitures]
-  var spots = [[79.6, -98.6, 0, Math.PI], [90.5, -109.3, 0, 0],
-               [90.5, -98.6, 1, -Math.PI / 2], [79.6, -109.3, 1, Math.PI / 2]];
+  var spots = FEUX81;   // ?v=81 : tous les carrefours, poteau NY + panneau piétons + passage piéton
   spots.forEach(function (sp) {
     var g = new THREE.Group();
-    var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 4.2, 10), poleMat);
-    pole.position.y = 2.1; pole.castShadow = true; g.add(pole);
-    var head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.15, 0.30), boxMat);
-    head.position.y = 4.35; head.castShadow = true; g.add(head);
-    [['r', 0xff2a1a, 4.72], ['y', 0xffb300, 4.35], ['g', 0x2aff5a, 3.98]].forEach(function (L) {
+    /* Poteau + tête = modèle Traffic signal du pack New York
+       (branche decor-nyblock) ; ici : ampoules synchronisées,
+       panneau PIÉTONS sur le poteau, passage piéton au sol. */
+    var ped81 = signMesh('PIÉTONS', 1.15, 0.4, '#0b3d66', true);
+    ped81.position.set(0, 2.55, 0.22); g.add(ped81);
+    var stripeMat81 = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.8 });
+    for (var si81 = 0; si81 < 5; si81++) {
+      var stripe81 = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.03, 3.2), stripeMat81);
+      stripe81.position.set(-2.4 + si81 * 1.2, 0.035, 2.6);
+      stripe81.receiveShadow = true; g.add(stripe81);
+    }
+    [['r', 0xff2a1a, 4.05], ['y', 0xffb300, 3.68], ['g', 0x2aff5a, 3.31]].forEach(function (L) {
       var mt = new THREE.MeshStandardMaterial({ color: 0x222222, emissive: L[1], emissiveIntensity: 0.05, roughness: 0.4 });
       var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), mt);
-      bulb.position.set(0, L[2], 0.16);
+      bulb.position.set(0, L[2], 0.30);
       g.add(bulb);
       (trafficLightMats[sp[2]][L[0]] = trafficLightMats[sp[2]][L[0]] || []).push(mt);
     });
@@ -12557,7 +13082,7 @@ function attachTrafficDrivers() {
       act.time = trafficRand() * (clip.duration || 1);
       act.play();
     }
-    v.driver = { inner: inner, mixer: mixer };
+    v.driver = { inner: inner, mixer: mixer, group: holder, variant: variant[0] };   // ?v=81
   });
 }
 function trafficPlace(v) {
@@ -12658,9 +13183,13 @@ function updateTraffic(dt) {
         }
       }
     }
-    // accélération / freinage progressifs
-    if (v.speed < desired) v.speed = Math.min(desired, v.speed + 2.4 * dt);
-    else v.speed = Math.max(desired, v.speed - 9.0 * dt);   // ?v=48 : freinage franc
+    /* ?v=81 : ralentissement en courbe/demi-tour (cap dans 14 m). */
+    var hAhead81 = trafficSample(v.route, v.s + 14).heading;
+    var dh81 = Math.abs(((hAhead81 - v.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    if (dh81 > 0.35) desired = Math.min(desired, Math.max(2.6, 9.5 - dh81 * 4.2));
+    // accélération / freinage progressifs fluides ?v=81
+    if (v.speed < desired) v.speed = Math.min(desired, v.speed + 1.9 * dt);
+    else v.speed = Math.max(desired, v.speed - 6.5 * dt);
     var prevHeading = v.heading;
     v.s += v.speed * dt;
     trafficPlace(v);
@@ -12893,6 +13422,11 @@ function updatePlayer(dt) {
       var res2 = collideMove(player.position.x, player.position.z, moveVel.x * dt, moveVel.z * dt, 0.45, player.position.y, 'player');
       player.position.x = res2.x; player.position.z = res2.z;
       moving = true;
+    }
+    /* ?v=81 : limites de map dures à pied (jamais hors map/dessous). */
+    if (!S.isInside) {
+      player.position.x = clamp(player.position.x, -445, 308);   // ?v=81 : ville agrandie
+      player.position.z = clamp(player.position.z, -297, 297);
     }
   } else {
     // Entrée verrouillée / action en cours : la vitesse retombe à zéro
@@ -13987,8 +14521,8 @@ function updateCamera(dt) {
        de fluidité en intérieur, là où le lag faisait « ne pas
        fonctionner » l'ascenseur). La bascule d'ombre tombe pendant
        le fondu de seuil, invisible. */
-    var sunWant = S.inCinemaSalle ? 0.10 : (S.isInside ? 0.45 : 1.25);   // ?v=72 : salle sombre
-    if (hemiLight72) hemiLight72.intensity = dampTo(hemiLight72.intensity, S.inCinemaSalle ? 0.28 : 0.75, 4, dt || 0.016);
+    var sunWant = (S.inCinemaSalle ? 0.10 : (S.isInside ? 0.45 : 1.25)) * (window.dayFactor81 === undefined ? 1 : window.dayFactor81);   // ?v=81 : cycle jour/nuit
+    if (hemiLight72) hemiLight72.intensity = dampTo(hemiLight72.intensity, (S.inCinemaSalle ? 0.28 : 0.75) * (window.hemiFactor81 === undefined ? 1 : window.hemiFactor81), 4, dt || 0.016);
     sunLight.intensity = dampTo(sunLight.intensity, sunWant, 4, dt || 0.016);
     var sunShadowWant = !S.isInside;
     if (sunLight.castShadow !== sunShadowWant) sunLight.castShadow = sunShadowWant;
@@ -14054,6 +14588,14 @@ function defineInteractables() {
   function consumeAction(cfg) {
     return function () {
       if (cdLeft(cfg.id) > 0 || S.busyAction) return;
+      /* ?v=81 économie (Naya) : boire 2 €, manger 5 €, solde
+         affiché, fonds insuffisants = rien ne se passe. */
+      var price81 = cfg.price || 0;
+      if (price81 > 0 && S.money < price81) {
+        toast('Fonds insuffisants : il te faut ' + price81 + ' €, solde ' + fmt(S.money) + ' €.', 3600);
+        floater('Solde : ' + fmt(S.money) + ' €', '#ff6b6b');
+        return;
+      }
       S.inputLocked = true; S.busyAction = true; S.poseAction = cfg.id;
       /* ?v=52 — approche par A* intérieur depuis la position RÉELLE
          jusqu'au point exact (fini la boucle de 22 m par les via
@@ -14100,9 +14642,12 @@ function defineInteractables() {
         if (waited52 === null) return;   // échec d'approche : pas de récompense, pas de cooldown
         playClip('idle');
         S.gauges[cfg.gauge] = clamp(S.gauges[cfg.gauge] + cfg.gain, 0, 100);
+        if (price81 > 0) { S.money -= price81; refreshStats(); }
         refreshGauges(); saveGame();
         floater('+' + cfg.gain + ' ' + cfg.gauge, cfg.color);
-        toast(cfg.toast + ' : ' + cfg.gauge + ' ' + Math.round(S.gauges[cfg.gauge]) + ' %');
+        if (price81 > 0) floater('-' + price81 + ' € · Solde ' + fmt(S.money) + ' €', '#ffd166');
+        toast(cfg.toast + ' : ' + cfg.gauge + ' ' + Math.round(S.gauges[cfg.gauge]) + ' %' +
+          (price81 > 0 ? ' · -' + price81 + ' € · Solde ' + fmt(S.money) + ' €' : ''));
         setCd(cfg.id, 20);
         S.busyAction = false; S.inputLocked = false; S.poseAction = null;
       }).catch(function () {
@@ -14117,7 +14662,7 @@ function defineInteractables() {
       pos: function () { return { x: cfg.x, z: cfg.z }; },
       available: cfg.available,
       label: function () { return cdLeft(cfg.id) ? cfg.label + ' — repos ' + cdLeft(cfg.id) + ' s' : cfg.label; },
-      sub: function () { return '+' + cfg.gain + ' ' + cfg.gauge; },
+      sub: function () { return '+' + cfg.gain + ' ' + cfg.gauge + (cfg.price ? ' · ' + cfg.price + ' € · Solde ' + fmt(S.money) + ' €' : ' · Gratuit'); },
       disabled: function () { return cdLeft(cfg.id) > 0; },
       action: consumeAction(cfg)
     });
@@ -14131,25 +14676,32 @@ function defineInteractables() {
     available: function () { return footFree() && S.isInside === 'maison'; }
   });
   consumeInteractable({
-    id: 'gaziniere-maison', radius: 2.6, label: 'Faire à manger', clip: 'search_high', dur: 4,
+    id: 'gaziniere-maison', radius: 2.6, label: 'Faire à manger (5 €)', price: 5, clip: 'search_high', dur: 4,
     gauge: 'faim', gain: 40, color: '#ffb37a', toast: 'Tu te fais à manger',
     x: HX(-2.35), y: HOUSE_FLOOR_RDC, z: HZ(6.95), h: 0,   // approche manifeste, face à la gazinière (sud)
     via: [[HX(-2.35), HZ(5.3)]],
     available: function () { return footFree() && S.isInside === 'maison'; }
   });
   consumeInteractable({
-    id: 'distributeur-hall', radius: 2.6, label: 'Boire un coup', clip: 'drink', dur: 3,
+    id: 'distributeur-hall', radius: 2.6, label: 'Boire un coup (2 €)', price: 2, clip: 'drink', dur: 3,
     gauge: 'soif', gain: 35, color: '#8fd0ff', toast: 'Tu bois un coup au distributeur',
     x: SX(5.45), y: STUDIO_FLOOR_RDC, z: SZ(11.15), h: -Math.PI / 2,   // approche manifeste, cap ouest
     via: [[SX(6.4), SZ(11.15)]],
     available: function () { return footFree() && S.isInside === 'studio' && !S.inStudioCell; }
   });
   consumeInteractable({
-    id: 'distributeur-madridaz', radius: 2.6, label: 'Boire un coup', clip: 'drink', dur: 3,
+    id: 'distributeur-madridaz', radius: 2.6, label: 'Boire un coup (2 €)', price: 2, clip: 'drink', dur: 3,
     gauge: 'soif', gain: 35, color: '#8fd0ff', toast: 'Tu bois un coup au distributeur',
     x: mX(-9, -7.1), y: MADRIDAZ_FLOOR, z: mZ(-9, -7.1), h: Math.PI / 2,   // ?v=53 devant le distributeur, face est locale
     via: [[mX(0, 0.6), mZ(0, 0.6)], [mX(-7.2, 0.1), mZ(-7.2, 0.1)], [mX(-7.6, -2.4), mZ(-7.6, -2.4)], [mX(-9, -4.5), mZ(-9, -4.5)]],
     available: function () { return footFree() && S.isInside === 'madridaz'; }
+  });
+  consumeInteractable({
+    id: 'friandises-hall', radius: 2.6, label: 'Manger une friandise (5 €)', price: 5, clip: 'drink', dur: 3,
+    gauge: 'faim', gain: 40, color: '#ffb37a', toast: 'Tu manges une friandise au distributeur',
+    x: SX(5.45), y: STUDIO_FLOOR_RDC, z: SZ(13.15), h: -Math.PI / 2,
+    via: [[SX(6.4), SZ(13.15)]],
+    available: function () { return footFree() && S.isInside === 'studio' && !S.inStudioCell; }
   });
   SRT2.registerInteractable({
     id: 'bureau-maison', radius: 3.0,
@@ -14431,13 +14983,24 @@ function defineInteractables() {
       });
     }
   });
+  /* ?v=81 — JINGLE / VOCALES : emplacement prévu, fichiers MP3 à
+     fournir par Naya plus tard. Aucun fichier inventé : tant que
+     ces variables sont nulles/vides, aucun son n'est joué. */
+  var JINGLE_MP3_81 = null;        // ex. 'audio/jingle-shade-radio.mp3' quand Naya l'enverra
+  var VOCALES_MP3_81 = [];         // ex. ['audio/vocale-1.mp3', ...]
+  window.SRT_JINGLE81 = { jingle: JINGLE_MP3_81, vocales: VOCALES_MP3_81 };
+  function playJingle81() {
+    if (!JINGLE_MP3_81) return false;
+    try { var a = new Audio(JINGLE_MP3_81); a.volume = 0.8; a.play(); return true; }
+    catch (e) { return false; }
+  }
   SRT2.registerInteractable({
     id: 'poste-emission', radius: 3.0,   // ?v=27 : bureau contre le mur est de la cellule 50 m² ; approche (2,55 ; -0,55) derrière la chaise, spawn cellule à 2,40 m
     pos: function () { return { x: cellX(4.38), z: cellZ(-0.55) }; },  // ?v=30 : centre du bureau streamer
-    available: function () { return S.mode === 'foot' && !S.lying && !S.sitting && S.inStudioCell; },
-    label: function () { return cdLeft('poste-emission') ? 'Micro — repos ' + cdLeft('poste-emission') + ' s' : 'Émettre au micro'; },
-    sub: function () { return '+20 $ · +30 auditeurs'; },
-    disabled: function () { return cdLeft('poste-emission') > 0; },
+    available: function () { return S.mode === 'foot' && !S.lying && (!S.sitting || S.sitting === 'emission') && S.inStudioCell; },
+    label: function () { return S.emitting81 ? 'Arrêter l\'émission' : 'Émettre au micro'; },
+    sub: function () { return S.emitting81 ? 'En direct — tu décides quand ça s\'arrête' : 'Durée libre, arrêt manuel'; },
+    disabled: function () { return false; },
     action: function () {
       /* PASSE ?v=23 (point 2, photo de Naya : assis DANS LE VIDE à
          côté de la chaise, chaise vide) — double cause mesurée dans
@@ -14465,49 +15028,43 @@ function defineInteractables() {
          émission), calibré comme « sit ». S.poseAction pose
          l'exemption de fondu du poste (point 3b). Preuve : rendu
          Blender preuve-poste.png. */
-      S.inputLocked = true; S.busyAction = true; S.poseAction = 'poste-emission';
-      walkTo(cellX(2.55), cellZ(-0.55), WALK_SPEED).then(function () {
-        player.position.set(cellX(3.55), STUDIO_FLOOR_RDC + 0.17, cellZ(-0.55));   // ?v=30 : chaise d'émission mesurée (centre 3,55;-0,55, assise 0,54 m ; origine = assise - 0,372)
-        playerHeading = Math.PI / 2;   // face au poste d'antenne (+X) : micro et console devant lui
-        player.rotation.y = playerHeading;
-        snapInteriorCamera();
-        playClip('sit_talk');
-        return wait(4);
-      }).then(function () {
+      /* ?v=81 (demande Naya) : émission à durée LIBRE, arrêt
+         manuel par le joueur — plus d'arrêt automatique. */
+      if (S.emitting81) {
+        var dur81 = Math.max(1, Math.round((Date.now() - S.emitting81) / 1000));
+        S.emitting81 = null; S.sitting = null; S.poseAction = null;
         playClip('idle');
-        /* PASSE ?v=24 — SORTIE ANTI-BLOCAGE (bug bloquant signalé par
-           Naya sur la ?v=23 : « coincé dans la chaise après
-           l'émission »). CAUSE EXACTE : l'ancre d'assise ?v=23
-           (-5,58 ; -0,02) est À L'INTÉRIEUR du RECT de collision du
-           poste (x [-5,9 ; -4,5], z [-1,88 ; 1,88]) et la fin
-           d'action ne replaçait JAMAIS le joueur : depuis l'intérieur
-           du RECT dilaté du rayon 0,45, collideMove annule tous les
-           pas (les deux axes) — soft-lock définitif. Le patron des
-           autres actions (canapé, bureau, régie) impose un recul
-           explicite : on l'applique ici — sortie au point
-           d'approche (-6,7 ; 0), DERRIÈRE la chaise (à l'ouest, à
-           l'opposé du bureau) : cercle à 0,8 m du bord du RECT
-           (> 0,45) et cellule LIBRE dans la grille du RDC (prouvé
-           par le harnais aller-retour ?v=24). Le .catch ci-dessous
-           garantit la même sortie si la chaîne casse en route :
-           aucun chemin ne laisse le joueur assis / verrouillé. */
-        player.position.set(cellX(2.55), STUDIO_FLOOR_RDC, cellZ(-0.55));   // ?v=30 : sortie anti-blocage derrière la chaise, à 0,55 m du rect bureau (rayon joueur 0,45), cellule libre
+        player.position.set(cellX(2.55), STUDIO_FLOOR_RDC, cellZ(-0.55));
         player.rotation.y = playerHeading;
-        S.busyAction = false; S.inputLocked = false; S.poseAction = null;
-        SRT2.addMoney(20); SRT2.addListeners(30); setCd('poste-emission', 20);
+        var gain81 = Math.round(5 + dur81 * 0.5);
+        var aud81 = Math.round(8 + dur81 * 0.75);
+        SRT2.addMoney(gain81); SRT2.addListeners(aud81);
         if (!S.firstEmit) {
           S.firstEmit = true;
           SRT2.setObjective('<b>Objectif :</b> fais grandir Shade Radio — émet au studio, travaille, reviens souvent');
-          toast('Première émission ! Shade Radio est lancée 🎙');
-        } else toast('Émission terminée : +20 $, +30 auditeurs');
-        SRT2.emit('emission', {});
+          toast('Première émission (' + dur81 + ' s) ! Shade Radio est lancée 🎙 +' + gain81 + ' $, +' + aud81 + ' auditeurs');
+        } else toast('Émission terminée (' + dur81 + ' s) : +' + gain81 + ' $, +' + aud81 + ' auditeurs');
+        SRT2.emit('emission', { duree: dur81 });
+        saveGame();
+        return;
+      }
+      S.inputLocked = true; S.busyAction = true; S.poseAction = 'poste-emission';
+      walkTo(cellX(2.55), cellZ(-0.55), WALK_SPEED).then(function () {
+        player.position.set(cellX(3.55), STUDIO_FLOOR_RDC + 0.17, cellZ(-0.55));
+        playerHeading = Math.PI / 2;
+        player.rotation.y = playerHeading;
+        snapInteriorCamera();
+        playClip('sit_talk');
+        S.sitting = 'emission';
+        S.emitting81 = Date.now();
+        S.busyAction = false; S.inputLocked = false;
+        playJingle81();
+        toast('Tu es en direct 🎙 Émet aussi longtemps que tu veux, arrête avec le bouton doré.');
       }).catch(function () {
-        /* Sortie de secours (même point libre que la sortie normale,
-           SANS les récompenses : elles ne passent qu'une fois, dans
-           le handler de fin ci-dessus). */
         try { playClip('idle'); } catch (e) {}
-        player.position.set(cellX(2.55), STUDIO_FLOOR_RDC, cellZ(-0.55));   // ?v=30 : sortie anti-blocage derrière la chaise, à 0,55 m du rect bureau (rayon joueur 0,45), cellule libre
+        player.position.set(cellX(2.55), STUDIO_FLOOR_RDC, cellZ(-0.55));
         S.busyAction = false; S.inputLocked = false; S.poseAction = null;
+        S.sitting = null; S.emitting81 = null;
       });
     }
   });
@@ -14541,6 +15098,97 @@ function defineInteractables() {
       S.actionCamYaw = -Math.PI / 2;
       camYaw = playerHeading;
       playClip('sit');
+    }
+  });
+  /* ?v=81 : stade — entrer, sortir, s'asseoir en tribune. */
+  SRT2.registerInteractable({
+    id: 'stade-entree', radius: 4.5,
+    pos: function () { return { x: STADE74_ANCHOR.x, z: STADE74_ANCHOR.z }; },
+    available: function () { return S.mode === 'foot' && !S.isInside && !S.sitting; },
+    label: function () { return 'Entrer dans le stade'; },
+    sub: function () { return 'Match en cours'; },
+    action: function () {
+      fadeTransition(function () {
+        S.isInside = 'stade';
+        player.position.set(STADE81_POS.x, STADE81_POS.y + 3.4, 27);
+        playerHeading = Math.PI; player.rotation.y = playerHeading; camYaw = playerHeading;
+      }, 140).then(function () { saveGame(); });
+    }
+  });
+  SRT2.registerInteractable({
+    id: 'stade-sortie', radius: 4,
+    pos: function () { return { x: STADE81_POS.x, z: 30 }; },
+    available: function () { return S.mode === 'foot' && S.isInside === 'stade' && !S.sitting; },
+    label: function () { return 'Sortir du stade'; },
+    sub: function () { return ''; },
+    action: function () {
+      fadeTransition(function () {
+        S.isInside = null;
+        player.position.set(STADE74_ANCHOR.x, 0, STADE74_ANCHOR.z - 2);
+        playerHeading = Math.PI; player.rotation.y = playerHeading; camYaw = playerHeading;
+      }, 140).then(function () { saveGame(); });
+    }
+  });
+  SRT2.registerInteractable({
+    id: 'stade-siege', radius: 3.5,
+    pos: function () { return { x: STADE81_POS.x + 6, z: 27 }; },
+    available: function () { return S.mode === 'foot' && S.isInside === 'stade' && (!S.sitting || S.sitting === 'stade'); },
+    label: function () { return S.sitting === 'stade' ? 'Se lever' : "S'asseoir en tribune"; },
+    sub: function () { return S.sitting === 'stade' ? '' : 'Regarder le match'; },
+    action: function () {
+      if (S.sitting === 'stade') {
+        S.sitting = null; S.actionCamYaw = null;
+        player.position.set(STADE81_POS.x + 6, STADE81_POS.y + 3.4, 27);
+        playerHeading = Math.PI; player.rotation.y = playerHeading; camYaw = playerHeading;
+        playClip('idle'); return;
+      }
+      player.position.set(STADE81_POS.x + 6, STADE81_POS.y + 3.15, 25.6);
+      playerHeading = Math.PI; player.rotation.y = playerHeading;
+      S.sitting = 'stade'; S.actionCamYaw = Math.PI; camYaw = playerHeading;
+      playClip('sit');
+    }
+  });
+  SRT2.registerInteractable({
+    id: 'gym-entree', radius: 5,
+    pos: function () { return { x: -368, z: 50 }; },
+    available: function () { return S.mode === 'foot' && !S.isInside && !S.sitting; },
+    label: function () { return 'Entrer dans la salle de sport'; },
+    sub: function () { return 'Nouveau quartier ouest'; },
+    action: function () {
+      buildGym81();
+      fadeTransition(function () {
+        S.isInside = 'gym';
+        player.position.set(GYM81_POS.x - 16, GYM81_POS.y + 0.2, 0);
+        playerHeading = Math.PI / 2; player.rotation.y = playerHeading; camYaw = playerHeading;
+      }, 140).then(function () { saveGame(); });
+    }
+  });
+  SRT2.registerInteractable({
+    id: 'gym-sortie', radius: 4,
+    pos: function () { return { x: GYM81_POS.x - 19, z: 0 }; },
+    available: function () { return S.mode === 'foot' && S.isInside === 'gym'; },
+    label: function () { return 'Sortir de la salle de sport'; },
+    sub: function () { return ''; },
+    action: function () {
+      fadeTransition(function () {
+        S.isInside = null;
+        player.position.set(-368, 0, 48);
+        playerHeading = Math.PI; player.rotation.y = playerHeading; camYaw = playerHeading;
+      }, 140).then(function () { saveGame(); });
+    }
+  });
+  SRT2.registerInteractable({
+    id: 'the-rock', radius: 4,
+    pos: function () { return { x: GYM81_POS.x + 12, z: 2 }; },
+    available: function () { return S.mode === 'foot' && S.isInside === 'gym'; },
+    label: function () { return 'Parler à The Rock'; },
+    sub: function () { return rock81Done ? 'The Rock' : '???'; },
+    action: function () {
+      toast("Hey, j'adore ta radio ! J'aimerais beaucoup te donner un coup de pouce, alors voici un chèque de 10 000 € pour te faire avancer !", 6500);
+      if (!rock81Done) {
+        rock81Done = true;
+        setTimeout(function () { SRT2.addMoney(10000, 'the-rock'); }, 900);
+      }
     }
   });
   SRT2.registerInteractable({
@@ -14787,13 +15435,15 @@ function nearestCar76() {
 }
 function enterCar(target76) {
   var v76 = target76 || nearestCar76() || sedan;
-  if (!v76 || S.mode !== 'foot' || carTransition) return;
+  if (!v76 || S.mode !== 'foot' || carTransition || carSink81) return;
   if (v76 !== sedan) {
     if (sedan) sedan.speed = 0;
     var ti76 = trafficCars.indexOf(v76);
     if (ti76 >= 0) trafficCars.splice(ti76, 1);
     v76.traffic = false;
-    if (v76.driver && v76.driver.group) v76.driver.group.visible = false;
+    /* ?v=81 : conducteur présent — il sortira d'abord (voir
+       ci-dessous), jamais assis sur ses genoux. */
+    v76._driverExit81 = (v76.driver && v76.driver.group && v76.driver.group.visible) ? v76.driver : null;
     v76.speed = 0; v76.steer = 0;
     v76.heading = v76.group.rotation.y;
     sedan = v76;
@@ -14803,6 +15453,40 @@ function enterCar(target76) {
   var doorP = carDoorWorld();
   promiseTimeout(walkTo(doorP.x, doorP.z, WALK_SPEED), 8000)
     .then(function () { return promiseTimeout(animateCarDoor(true), 1200); })
+    .then(function () {
+      /* ?v=81 : le conducteur sort, se lève, s'écarte sur le côté
+         et s'éloigne avant que le joueur s'assoie. */
+      var drv81 = sedan._driverExit81; sedan._driverExit81 = null;
+      if (!drv81) return null;
+      var holder81 = drv81.group;
+      scene.attach(holder81);
+      var seatW81 = sedan.group.localToWorld(new THREE.Vector3(2.35, 0, 1.2));
+      var away81 = sedan.group.localToWorld(new THREE.Vector3(5.2, 0, 3.4));
+      var start81 = holder81.position.clone();
+      var walkClip81 = popClips['walk_' + drv81.variant];
+      if (walkClip81 && drv81.mixer) {
+        drv81.mixer.stopAllAction();
+        var wa81 = drv81.mixer.clipAction(walkClip81); wa81.play();
+      }
+      holder81.scale.setScalar(1);
+      return tween(1.5, function (k) {
+        var e = k * k * (3 - 2 * k);
+        if (k < 0.45) {
+          var u = e / 0.45 * 0.45;
+          holder81.position.lerpVectors(start81,
+            new THREE.Vector3(seatW81.x, groundHeightAt(seatW81.x, seatW81.z, 0), seatW81.z), Math.min(1, k / 0.45));
+        } else {
+          holder81.position.lerpVectors(
+            new THREE.Vector3(seatW81.x, groundHeightAt(seatW81.x, seatW81.z, 0), seatW81.z),
+            new THREE.Vector3(away81.x, groundHeightAt(away81.x, away81.z, 0), away81.z), (k - 0.45) / 0.55);
+        }
+        holder81.rotation.y = Math.atan2(away81.x - holder81.position.x, away81.z - holder81.position.z);
+        if (drv81.mixer) drv81.mixer.update(1 / 60);
+      }).then(function () {
+        if (holder81.parent) holder81.parent.remove(holder81);
+        if (sedan.driver === drv81) sedan.driver = null;
+      });
+    })
     .then(function () {
       carSeated = true;
       playClip('type');          // assis, mains au volant (mesuré)
@@ -14823,7 +15507,7 @@ function enterCar(target76) {
     });
 }
 function exitCar() {
-  if (!sedan || S.mode !== 'car' || carTransition) return;
+  if (!sedan || S.mode !== 'car' || carTransition || carSink81) return;
   carTransition = true;
   S.inputLocked = true;
   sedan.speed = 0;               // ?v=48 : freinage forcé, sortie toujours possible
@@ -14946,6 +15630,7 @@ function carTowerPenetration69(x, z, heading) {
 var carRects71 = null;
 function carRectGridPenetration71(x, z, heading) {
   if (!sedan || !sedan.hit) return 0;
+  if (sedan.group.position.y > 2.6) return 0;   // ?v=81 : sur l'échangeur, pas de mur au sol
   if (!carRects71) {
     carRects71 = RECTS.filter(function (r) { return r.y0 <= 0.5 && r.y1 > 0.5; });
   }
@@ -14988,9 +15673,40 @@ function carRectGridPenetration71(x, z, heading) {
   if (blocked71) worst = Math.max(worst, 0.20 + blocked71 * 0.05);
   return worst;
 }
+var carSink81 = null;
+function respawnAfterSink81() {
+  fadeTransition(function () {
+    S.mode = 'foot'; carSeated = false; setDriverScale(false);
+    player.position.set(150, 0, 267.5);   // devant l'hôpital
+    playerHeading = Math.PI; player.rotation.y = Math.PI; camYaw = Math.PI;
+    player.visible = true; playClip('idle');
+    sedan.group.position.set(VEHICLE_SPOTS.sedan1.x, groundHeightAt(VEHICLE_SPOTS.sedan1.x, VEHICLE_SPOTS.sedan1.z, 0), VEHICLE_SPOTS.sedan1.z);
+    sedan.heading = VEHICLE_SPOTS.sedan1.ry; sedan.speed = 0; sedan.steer = 0;
+    sedan.group.rotation.set(0, sedan.heading, 0);
+    carSink81 = null;
+    toast('Voiture coulée… tu te réveilles à l\'hôpital, ta voiture t\'attend devant la maison.', 4200);
+  }, 500).then(function () { saveGame(); });
+}
 function updateCar(dt) {
   if (!sedan) return;
   if (S.mode !== 'car') return;
+  var vSink81 = sedan;
+  /* ?v=81 (demande Naya : mer profonde, voiture coule comme GTA). */
+  var noseX81 = vSink81.group.position.x + Math.sin(vSink81.heading) * 2.2;
+  var noseZ81 = vSink81.group.position.z + Math.cos(vSink81.heading) * 2.2;
+  if (!carSink81 && isDeepWater81(noseX81, noseZ81)) carSink81 = { t: 0, done: false };
+  if (carSink81) {
+    carSink81.t += dt;
+    var k81 = Math.min(1, carSink81.t / 2.4), e81 = k81 * k81 * (3 - 2 * k81);
+    vSink81.speed *= Math.max(0, 1 - 2.2 * dt);
+    vSink81.group.position.x += Math.sin(vSink81.heading) * vSink81.speed * dt;
+    vSink81.group.position.z += Math.cos(vSink81.heading) * vSink81.speed * dt;
+    vSink81.group.position.y = 0.02 - 2.0 * e81;
+    vSink81.group.rotation.set(0.16 * e81, vSink81.heading, 0.10 * e81);
+    vSink81.group.updateMatrixWorld(true); placeDriverInCar();
+    if (k81 >= 1 && !carSink81.done) { carSink81.done = true; respawnAfterSink81(); }
+    return;
+  }
   var inp = readInput();
   var v = sedan;
   // Direction : ←/→ au clavier (mêmes flèches qu'à pied), joystick sinon.
@@ -15005,13 +15721,15 @@ function updateCar(dt) {
   else v.speed *= Math.max(0, 1 - 0.85 * dt);
   if (!inp.f) v.speed *= Math.max(0, 1 - 0.45 * dt);
   v.speed = clamp(v.speed, -7, 24);
+  if (isShallowWater81(v.group.position.x, v.group.position.z))
+    v.speed = clamp(v.speed, -3, 5);   // ?v=81 : traînée eau peu profonde, recul possible
   if (Math.abs(v.speed) < 0.02 && !inp.f) v.speed = 0;
   var wheelbase = 3.54;
   v.heading += (v.speed / wheelbase) * Math.tan(v.steer) * dt;
   var dx = Math.sin(v.heading) * v.speed * dt;
   var dz = Math.cos(v.heading) * v.speed * dt;
   var prevX = v.group.position.x, prevZ = v.group.position.z;
-  var res = collideMove(v.group.position.x, v.group.position.z, dx, dz, 1.7, 0, 'car');
+  var res = collideMove(v.group.position.x, v.group.position.z, dx, dz, 1.7, v.group.position.y, 'car');   // ?v=81 : hauteur échangeur
   /* ?v=51 — COLLISION VOITURE CONTRE VOITURE (retour PC de Naya :
      après un choc, bloqué, impossible de reculer/manœuvrer).
      Cause ?v=47 : test par sondes avec marge +0,90 m ; dès qu'une
@@ -15050,9 +15768,26 @@ function updateCar(dt) {
   if (Math.abs(res.x - v.group.position.x) < Math.abs(dx) * 0.4 && Math.abs(res.z - v.group.position.z) < Math.abs(dz) * 0.4 && (dx || dz)) {
     v.speed *= 0.3; // obstacle : on s'arrête en douceur
   }
+  /* ?v=81 : limites de map dures en voiture. */
+  res.x = clamp(res.x, -445, 308); res.z = clamp(res.z, -297, 440);   // ?v=81 : circuit sud
+  /* ?v=81 : garde-corps échangeur — ramenée sur le tablier/rampe. */
+  var riCar81 = rampInfo81(res.x, res.z);
+  var targetY81 = groundHeightAt(res.x, res.z, v.group.position.y);
+  if (targetY81 > 2.2 && riCar81 && riCar81.lat > 2.45) {
+    var pull81 = (riCar81.lat - 2.45) / riCar81.lat;
+    res.x += (riCar81.cx - res.x) * pull81;
+    res.z += (riCar81.cz - res.z) * pull81;
+    targetY81 = groundHeightAt(res.x, res.z, v.group.position.y);
+  }
   v.group.position.x = res.x; v.group.position.z = res.z;
-  v.group.position.y = groundHeightAt(res.x, res.z, 0);   // ?v=48 : trottoir/chaussée
-  v.group.rotation.y = v.heading;
+  /* ?v=81 : hauteur lissée + pente du nez sur les rampes. */
+  v.group.position.y += (targetY81 - v.group.position.y) * Math.min(1, dt * 10);
+  if (Math.abs(targetY81 - v.group.position.y) < 0.01) v.group.position.y = targetY81;
+  var aheadY81 = groundHeightAt(res.x + Math.sin(v.heading) * 2.2, res.z + Math.cos(v.heading) * 2.2, v.group.position.y);
+  var behindY81 = groundHeightAt(res.x - Math.sin(v.heading) * 2.2, res.z - Math.cos(v.heading) * 2.2, v.group.position.y);
+  var pitch81 = -Math.atan2(aheadY81 - behindY81, 4.4);
+  v._pitch81 = (v._pitch81 || 0) + (pitch81 - (v._pitch81 || 0)) * Math.min(1, dt * 8);
+  v.group.rotation.set(v._pitch81, v.heading, 0);
   wheelSpin += v.speed * dt / (v.wheelRadius || 0.44);
   var spin = wheelSpin % (Math.PI * 2);
   ['Roue_AvantGauche', 'Roue_AvantDroite', 'Roue_ArriereGauche', 'Roue_ArriereDroite'].forEach(function (n) {
@@ -16555,7 +17290,7 @@ function stopNavGuide() {
 
 /* ---------- HUD ---------- */
 function refreshStats() {
-  $('ui-money').textContent = fmt(S.money) + ' $';
+  $('ui-money').textContent = fmt(S.money) + ' €';   // ?v=81 : euros
   $('ui-listeners').textContent = fmt(S.listeners);
 }
 var gaugeEls = null, gaugeVals = {};
@@ -16644,6 +17379,212 @@ function puffTexture(inner, outer) {
   var tex = new THREE.CanvasTexture(cv);
   return tex;
 }
+/* ?v=81 : intérieur du stade en quinconce (x=1900) — pelouse,
+   gradins 4 côtés, public animé, 22 joueurs animés + ballon,
+   siège pour s'asseoir. Entrée/sortie par actions au parvis. */
+var STADE81_POS = { x: 1900, y: -60, z: 0 };
+var stade81Players = [], stade81Ball = null, stade81Crowd = null, stade81T = 0;
+function buildStadeInterieur81() {
+  if (!scene || scene.getObjectByName('StadeInterieurV81')) return;
+  var G = new THREE.Group(); G.name = 'StadeInterieurV81';
+  G.position.set(STADE81_POS.x, STADE81_POS.y, 0); scene.add(G);
+  function box(w,h,d,color,x,y,z,rough) {
+    var m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
+      new THREE.MeshStandardMaterial({ color: color, roughness: rough===undefined?0.85:rough }));
+    m.position.set(x,y,z); m.receiveShadow = true; G.add(m); return m;
+  }
+  // pelouse rayée + lignes
+  for (var i=0;i<10;i++) box(6,0.1,40, i%2?0x2e9e44:0x35b34d, -27+i*6, 0.05, 0, 1);
+  box(60,0.12,0.35,0xffffff,0,0.12,-20); box(60,0.12,0.35,0xffffff,0,0.12,20);
+  box(0.35,0.12,40,0xffffff,-30,0.12,0); box(0.35,0.12,40,0xffffff,30,0.12,0);
+  box(0.35,0.12,40,0xffffff,0,0.12,0);
+  var circle = new THREE.Mesh(new THREE.TorusGeometry(6,0.16,6,40),
+    new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.8 }));
+  circle.rotation.x = Math.PI/2; circle.position.y = 0.14; G.add(circle);
+  // buts
+  [-30,30].forEach(function (gx) {
+    var gm = new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.4 });
+    [[-3.6],[3.6]].forEach(function (pz) {
+      var post = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,2.6,8), gm);
+      post.position.set(gx,1.3,pz[0]); G.add(post);
+    });
+    var bar = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,7.3,8), gm);
+    bar.rotation.x = Math.PI/2; bar.position.set(gx,2.6,0); G.add(bar);
+  });
+  // gradins 4 côtés (marches) + sièges colorés
+  var seatCols = [0xe63946,0x1d7fd1,0xffc24d,0xf8fafc];
+  for (var r=0;r<8;r++) {
+    var y = 0.8 + r*0.85, off = 24 + r*1.6, offX = 34 + r*1.6;
+    box(76,0.85,1.6,0x9aa7b4,0,y,-off); box(76,0.85,1.6,0x9aa7b4,0,y,off);
+    box(1.6,0.85,52,0x9aa7b4,-offX,y,0); box(1.6,0.85,52,0x9aa7b4,offX,y,0);
+    for (var q=0;q<36;q++) {
+      box(1.1,0.5,0.9,seatCols[(q+r)%4],-35+q*2,y+0.55,-off,0.6);
+      box(1.1,0.5,0.9,seatCols[(q+r+1)%4],-35+q*2,y+0.55,off,0.6);
+    }
+  }
+  // public : instancié, couleurs variées, rebond animé
+  var crowdGeo = new THREE.CapsuleGeometry(0.32,0.75,3,8);
+  var crowdMat = new THREE.MeshStandardMaterial({ roughness:0.9 });
+  var N = 900;
+  stade81Crowd = new THREE.InstancedMesh(crowdGeo, crowdMat, N);
+  stade81Crowd.name = 'PublicStadeV81';
+  var dummy = new THREE.Object3D(), col = new THREE.Color();
+  stade81Crowd.userData.base = [];
+  for (var c=0;c<N;c++) {
+    var row = c % 8, side = c % 2 ? 1 : -1;
+    var cx = -35 + (Math.floor(c/8) % 36) * 2 + (Math.random()-0.5)*0.7;
+    var cy = 1.9 + row*0.85, cz = side * (24 + row*1.6);
+    stade81Crowd.userData.base.push([cx,cy,cz,c*0.37]);
+    dummy.position.set(cx,cy,cz); dummy.updateMatrix();
+    stade81Crowd.setMatrixAt(c, dummy.matrix);
+    col.setHSL(Math.random(), 0.65, 0.5);
+    stade81Crowd.setColorAt(c, col);
+  }
+  G.add(stade81Crowd);
+  // toit anneau + projecteurs
+  var roof = new THREE.Mesh(new THREE.TorusGeometry(42,2.2,8,48),
+    new THREE.MeshStandardMaterial({ color:0xf2f5f8, roughness:0.5 }));
+  roof.rotation.x = Math.PI/2; roof.scale.set(1.15,0.85,1); roof.position.y = 17; G.add(roof);
+  // joueurs animés : 11 rouges, 11 bleus
+  stade81Players = [];
+  for (var t=0;t<2;t++) for (var n=0;n<11;n++) {
+    var pg = new THREE.Group();
+    var body = new THREE.Mesh(new THREE.CapsuleGeometry(0.34,0.85,3,10),
+      new THREE.MeshStandardMaterial({ color: t?0x1d4fd1:0xd90429, roughness:0.7 }));
+    body.position.y = 1.05; body.castShadow = true; pg.add(body);
+    var head = new THREE.Mesh(new THREE.SphereGeometry(0.26,10,8),
+      new THREE.MeshStandardMaterial({ color:0xe8b48c, roughness:0.8 }));
+    head.position.y = 1.95; pg.add(head);
+    var hx = (t?1:-1) * (4 + (n%4)*7), hz = -15 + Math.floor(n/4)*12 + (n%2)*4;
+    pg.position.set(hx,0,hz); G.add(pg);
+    stade81Players.push({ g:pg, hx:hx, hz:hz, ph:n*1.37+t*2.1, amp:3+(n%3)*2 });
+  }
+  stade81Ball = new THREE.Mesh(new THREE.SphereGeometry(0.34,14,10),
+    new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.5 }));
+  stade81Ball.castShadow = true; G.add(stade81Ball);
+  var sign = signMesh('STADE SHADE RADIO', 22, 2.6, '#14508c', true);
+  sign.position.set(0,13,-36); G.add(sign);
+}
+function updateStade81(dt) {
+  if (!stade81Players.length || S.isInside !== 'stade') return;
+  stade81T += dt;
+  var t = stade81T;
+  stade81Players.forEach(function (pl) {
+    pl.g.position.x = pl.hx + Math.sin(t*0.55+pl.ph)*pl.amp;
+    pl.g.position.z = pl.hz + Math.cos(t*0.42+pl.ph*1.3)*pl.amp*0.7;
+    pl.g.position.y = Math.abs(Math.sin(t*6+pl.ph))*0.14;
+    pl.g.rotation.y = Math.cos(t*0.55+pl.ph) > 0 ? Math.PI/2 : -Math.PI/2;
+  });
+  if (stade81Ball) {
+    stade81Ball.position.set(Math.sin(t*0.55)*16, 0.34+Math.abs(Math.sin(t*2.2))*0.5, Math.cos(t*0.42)*9);
+    stade81Ball.rotation.z -= dt*4;
+  }
+  if (stade81Crowd) {
+    var dummy = new THREE.Object3D();
+    var base = stade81Crowd.userData.base;
+    for (var c=0;c<base.length;c+=3) {
+      var b = base[c];
+      dummy.position.set(b[0], b[1] + Math.abs(Math.sin(t*3+b[3]))*0.16, b[2]);
+      dummy.updateMatrix(); stade81Crowd.setMatrixAt(c, dummy.matrix);
+    }
+    stade81Crowd.instanceMatrix.needsUpdate = true;
+  }
+}
+/* ?v=81 : CYCLE JOUR/NUIT réel — 24 minutes réelles = 24 h de
+   jeu (1 s réelle = 1 min de jeu), horloge HUD synchronisée,
+   couleurs : petit matin doré, plein jour, coucher orange,
+   nuit bleue. Départ 09:00. */
+var gameMinutes81 = 9 * 60;
+window.dayFactor81 = 1; window.hemiFactor81 = 1;
+function updateDayNight81(dt) {
+  gameMinutes81 = (gameMinutes81 + dt) % 1440;   // 1 s réelle = 1 min jeu
+  var h = gameMinutes81 / 60;
+  var el = document.getElementById('ui-clock');
+  if (el) {
+    var hh = Math.floor(h), mm = Math.floor(gameMinutes81 % 60);
+    var txt = (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+    if (el.textContent !== txt) el.textContent = txt;
+  }
+  // élévation du soleil : lever 6h, zénith 13h, coucher 20h
+  var dayT = (h - 6) / 14;                        // 0 lever, 1 coucher
+  var elev = Math.sin(Math.max(0, Math.min(1, dayT)) * Math.PI);
+  var isDay = h > 5.5 && h < 20.5;
+  var twilight = Math.max(0, 1 - Math.abs(elev) * 3.2) * (isDay ? 1 : 0.35);
+  window.dayFactor81 = isDay ? 0.22 + elev * 0.95 : 0.10;
+  window.hemiFactor81 = isDay ? 0.45 + elev * 0.6 : 0.30;
+  var az = Math.PI * (0.15 + Math.max(0, Math.min(1, dayT)) * 0.7);
+  window.sunDir81 = new THREE.Vector3(Math.cos(az) * 0.8, 0.18 + elev * 0.95, 0.45).normalize();
+  if (typeof sunLight !== 'undefined' && sunLight) {
+    var dayCol = new THREE.Color(0xfff1d6), duskCol = new THREE.Color(0xff8c42),
+        nightCol = new THREE.Color(0x8fb4ff);
+    sunLight.color.copy(isDay ? dayCol.clone().lerp(duskCol, twilight) : nightCol);
+  }
+  if (typeof skyDome !== 'undefined' && skyDome && skyDome.material) {
+    var domeDay = new THREE.Color(0xffffff), domeDusk = new THREE.Color(0xffb37a),
+        domeNight = new THREE.Color(0x1c2f5e), domeDawn = new THREE.Color(0xffd9a0);
+    var c = isDay ? domeDay.clone().lerp(h < 12 ? domeDawn : domeDusk, twilight * 0.75) : domeNight;
+    if (!window.skyBeachMixLock81) skyDome.material.color.copy(c);
+  }
+  if (typeof skySun !== 'undefined' && skySun) {
+    skySun.visible = h > 5.2 && h < 20.8;
+    if (skySun.userData.core81) skySun.userData.core81.visible = skySun.visible;
+    if (skySun.material) skySun.material.color.set(twilight > 0.4 ? 0xffa050 : 0xffffff);
+  }
+  if (typeof scene !== 'undefined' && scene && scene.fog) {
+    scene.fog.color.set(isDay ? (twilight > 0.4 ? 0xf2c49b : 0xcfe4f5) : 0x14213d);
+  }
+}
+/* ?v=81 : grande salle de sport (quinconce x=2200) + The Rock.
+   NOTE honnête : le fichier The Rock (Relebook ggach208830) et la
+   salle ggach727476 (SketchUp) ne sont pas dans les fichiers
+   locaux ; personnage musclé construit en attendant le fichier,
+   dialogue exact de Naya + 10 000 € une seule fois. */
+var GYM81_POS = { x: 2200, y: -60, z: 0 };
+var rock81Done = false;
+function buildGym81() {
+  if (!scene || scene.getObjectByName('SalleSportV81')) return;
+  var G = new THREE.Group(); G.name = 'SalleSportV81';
+  G.position.set(GYM81_POS.x, GYM81_POS.y, 0); scene.add(G);
+  function box(w,h,d,color,x,y,z) {
+    var m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
+      new THREE.MeshStandardMaterial({ color: color, roughness: 0.8 }));
+    m.position.set(x,y,z); m.castShadow = true; m.receiveShadow = true; G.add(m); return m;
+  }
+  box(44,0.2,30,0x2b2f36,0,0,0);
+  box(44,9,0.6,0xdfe6ee,0,4.5,-15); box(44,9,0.6,0xdfe6ee,0,4.5,15);
+  box(0.6,9,30,0xc9d4e0,-22,4.5,0); box(0.6,9,30,0xc9d4e0,22,4.5,0);
+  box(44,0.5,30,0xf2f5f8,0,9.2,0);
+  var sign = signMesh('SALLE DE SPORT', 16, 2.4, '#0b5e2a', true);
+  sign.position.set(0,7,-14.5); G.add(sign);
+  // tapis de course, bancs, haltères, sac de frappe, ring
+  for (var i=0;i<5;i++) { box(1.2,0.35,2.6,0x1c1e22,-18+i*3.2,0.35,-11); box(1.2,1.3,0.25,0x374151,-18+i*3.2,1.0,-12.2); }
+  for (var j=0;j<4;j++) { box(2.6,0.5,0.8,0x8c1d40,-16+j*5,0.55,8); }
+  for (var k=0;k<8;k++) {
+    var db = new THREE.Mesh(new THREE.CylinderGeometry(0.32,0.32,0.9,10),
+      new THREE.MeshStandardMaterial({ color:0x111318, roughness:0.5, metalness:0.6 }));
+    db.rotation.z = Math.PI/2; db.position.set(10+k*1.4,0.35,-11); G.add(db);
+  }
+  var bag = new THREE.Mesh(new THREE.CapsuleGeometry(0.55,1.5,4,12),
+    new THREE.MeshStandardMaterial({ color:0xb00020, roughness:0.7 }));
+  bag.position.set(17,1.9,6); bag.castShadow = true; G.add(bag);
+  box(10,0.5,10,0x14508c,12,0.35,2);
+  // The Rock (en attendant le fichier) : grand, musclé, chauve
+  var rock = new THREE.Group(); rock.name = 'TheRockV81'; rock.position.set(12,0.6,2); G.add(rock);
+  var skin = new THREE.MeshStandardMaterial({ color:0xa06a42, roughness:0.75 });
+  var torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.62,0.95,4,14), skin);
+  torso.position.y = 1.55; torso.scale.set(1.25,1,0.85); torso.castShadow = true; rock.add(torso);
+  var head = new THREE.Mesh(new THREE.SphereGeometry(0.34,16,12), skin);
+  head.position.y = 2.62; rock.add(head);
+  [-0.85,0.85].forEach(function (ax) {
+    var arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.30,0.95,4,12), skin);
+    arm.position.set(ax,1.55,0); arm.rotation.z = ax > 0 ? -0.25 : 0.25; rock.add(arm);
+    var leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.34,0.85,4,12),
+      new THREE.MeshStandardMaterial({ color:0x1c1e22, roughness:0.85 }));
+    leg.position.set(ax*0.45,0.55,0); rock.add(leg);
+  });
+  var rockSign = signMesh('THE ROCK', 3.4, 0.8, '#111318', true);
+  rockSign.position.set(12,3.6,2); G.add(rockSign);
+}
 function buildSky() {
   if (!scene || skyGroup) return;
   skyGroup = new THREE.Group();
@@ -16726,7 +17667,12 @@ function buildSky() {
   }
   var sunTex = puffTexture('rgba(255,246,214,1)', 'rgba(255,214,140,0)');
   skySun = new THREE.Sprite(new THREE.SpriteMaterial({ map: sunTex, transparent: true, depthWrite: false, fog: false }));
-  skySun.scale.set(210, 210, 1);
+  skySun.scale.set(360, 360, 1);   // ?v=81 : GRAND soleil visible
+  var sunCore81 = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: puffTexture('rgba(255,255,240,1)', 'rgba(255,236,170,0)'),
+    transparent: true, depthWrite: false, fog: false }));
+  sunCore81.scale.set(150, 150, 1); sunCore81.renderOrder = 31;
+  skyGroup.add(sunCore81); skySun.userData.core81 = sunCore81;
   skySun.renderOrder = 30;   // ?v=35 : soleil dessiné après nuages et avions, toujours visible
   skyGroup.add(skySun);
 }
@@ -16805,7 +17751,8 @@ function updateSky(dt) {
   var px = player ? player.position.x : 0, pz = player ? player.position.z : 0;
   for (var i = 0; i < skyClouds.length; i++) {
     var c = skyClouds[i];
-    c.position.x += dt * (c.userData.drift || 1.4);   // ?v=34 : dérive propre à chaque nuage
+    c.position.x += dt * (c.userData.drift || 1.4) * 2.2;   // ?v=81 : ciel qui bouge visiblement
+    c.position.z += dt * (c.userData.drift || 1.4) * 0.55;
     if (c.position.x - px > 750) c.position.x -= 1500;
     if (c.position.x - px < -750) c.position.x += 1500;
     if (c.position.z - pz > 750) c.position.z -= 1500;
@@ -16824,10 +17771,14 @@ function updateSky(dt) {
   }
   var mixStep74 = skyBeachMix74 + (Math.min(1, beachTarget74) - skyBeachMix74) * Math.min(1, dt * 3.2);
   if (Math.abs(mixStep74 - skyBeachMix74) > 0.0005 || skyBeachMix74 === 0) applySkyGrade74(mixStep74);
-  if (skyDome && camera) skyDome.position.copy(camera.position);   // ?v=37 : dôme centré caméra
+  if (skyDome && camera) {
+    skyDome.position.copy(camera.position);   // ?v=37 : dôme centré caméra
+    skyDome.rotation.y += dt * 0.004;        // ?v=81 : ciel en mouvement lent
+  }
   if (skySun && camera) {
-    var sd = new THREE.Vector3(45, 70, 28).normalize();   // même direction que la lumière directionnelle
+    var sd = window.sunDir81 || new THREE.Vector3(45, 70, 28).normalize();   // ?v=81 : soleil selon l'heure
     skySun.position.copy(camera.position).addScaledVector(sd, 850);
+    if (skySun.userData.core81) skySun.userData.core81.position.copy(skySun.position);
   }
   /* ?v=34 : passages nettement plus fréquents — toutes les 9-23 s
      (était 30-75 s), jusqu'à 4 avions simultanés (était 2).
@@ -16901,28 +17852,131 @@ function playCarPass() {
   } else g.connect(audioMaster);
   src.start(t); src.stop(t + 2.4);
 }
+/* ?v=81 — PAS RÉALISTES SELON LE SOL (demande Naya) : béton/asphalte,
+   herbe, gravier, sable, parquet, carrelage/marbre, moquette.
+   Synthèse WebAudio originale, aucun échantillon. */
+function footstepSurface81() {
+  if (!player) return 'beton';
+  var x = player.position.x, z = player.position.z;
+  if (S.isInside === 'maison' || S.isInside === 'studio') return 'parquet';
+  if (S.isInside === 'madridaz') return 'marbre';
+  if (S.isInside === 'cinema') return S.inCinemaSalle ? 'moquette' : 'carrelage';
+  if (S.isInside === 'hopital' || S.isInside === 'mairie') return 'carrelage';
+  if (S.isInside) return 'parquet';
+  if (x > 250 && Math.abs(z) < 312 && x > v75ShoreX81(z) - 24) return 'sable';
+  if (x >= -92 && x <= -48 && z >= 264 && z <= 300) return 'gravier';      // allées du parc
+  if (rectIndexHitV48(sidewalkIndexV48, x, z)) return 'beton';
+  if (rectIndexHitV48(roadIndexV48, x, z)) return 'asphalte';
+  if (rampInfo81(x, z) && player.position.y > 1) return 'beton';
+  return 'herbe';
+}
 function playFootstep(run, indoor) {
   if (!audioCtx) return;
+  var surf = footstepSurface81();
   var t = audioCtx.currentTime;
   stepSide = -stepSide;
-  var src = audioCtx.createBufferSource();
-  src.buffer = noiseBuf;
-  src.playbackRate.value = 1.6 + Math.random() * 0.3;
-  var bp = audioCtx.createBiquadFilter();
-  bp.type = 'bandpass'; bp.Q.value = 0.9;
-  bp.frequency.value = (indoor ? 520 : 780) * (stepSide > 0 ? 1.0 : 0.92);
-  var g = audioCtx.createGain();
-  var vol = run ? 0.16 : 0.10;
-  g.gain.setValueAtTime(vol, t);
-  g.gain.exponentialRampToValueAtTime(0.001, t + (run ? 0.10 : 0.13));
-  src.connect(bp); bp.connect(g); g.connect(audioMaster);
-  src.start(t, Math.random() * 3); src.stop(t + 0.16);
-  var o = audioCtx.createOscillator(), og = audioCtx.createGain();   // thump grave du talon
-  o.type = 'sine'; o.frequency.value = indoor ? 82 : 68;
-  og.gain.setValueAtTime(run ? 0.10 : 0.06, t);
-  og.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
-  o.connect(og); og.connect(audioMaster);
-  o.start(t); o.stop(t + 0.1);
+  var P = {
+    beton:    { f: 900, q: 0.8, dur: 0.09, vol: 0.13, rate: 2.0, thump: 72, type: 'bandpass' },
+    asphalte: { f: 640, q: 0.7, dur: 0.11, vol: 0.11, rate: 1.7, thump: 64, type: 'bandpass' },
+    herbe:    { f: 420, q: 0.5, dur: 0.20, vol: 0.075, rate: 1.1, thump: 0, type: 'lowpass' },
+    gravier:  { f: 2100, q: 0.6, dur: 0.16, vol: 0.10, rate: 2.6, thump: 58, type: 'highpass' },
+    sable:    { f: 1100, q: 0.4, dur: 0.22, vol: 0.07, rate: 1.3, thump: 0, type: 'bandpass' },
+    parquet:  { f: 560, q: 2.2, dur: 0.10, vol: 0.12, rate: 1.8, thump: 118, type: 'bandpass' },
+    carrelage:{ f: 1500, q: 1.4, dur: 0.08, vol: 0.11, rate: 2.3, thump: 92, type: 'bandpass' },
+    marbre:   { f: 1250, q: 1.2, dur: 0.10, vol: 0.11, rate: 2.1, thump: 84, type: 'bandpass' },
+    moquette: { f: 300, q: 0.5, dur: 0.14, vol: 0.06, rate: 1.0, thump: 55, type: 'lowpass' }
+  }[surf] || { f: 780, q: 0.9, dur: 0.12, vol: 0.10, rate: 1.7, thump: 68, type: 'bandpass' };
+  var bursts = surf === 'gravier' ? 4 : 1;
+  for (var b = 0; b < bursts; b++) {
+    var bt = t + b * 0.028 + Math.random() * 0.012;
+    var src = audioCtx.createBufferSource();
+    src.buffer = noiseBuf;
+    src.playbackRate.value = P.rate * (0.92 + Math.random() * 0.16) * (stepSide > 0 ? 1 : 0.94);
+    var flt = audioCtx.createBiquadFilter();
+    flt.type = P.type; flt.Q.value = P.q;
+    flt.frequency.value = P.f * (0.9 + Math.random() * 0.2);
+    var g = audioCtx.createGain();
+    var vol = (run ? P.vol * 1.45 : P.vol) / (bursts > 1 ? 1.7 : 1);
+    g.gain.setValueAtTime(vol, bt);
+    g.gain.exponentialRampToValueAtTime(0.001, bt + P.dur * (run ? 0.8 : 1));
+    src.connect(flt); flt.connect(g); g.connect(audioMaster);
+    src.start(bt, Math.random() * 3); src.stop(bt + P.dur + 0.05);
+  }
+  if (P.thump) {
+    var o = audioCtx.createOscillator(), og = audioCtx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(P.thump, t);
+    o.frequency.exponentialRampToValueAtTime(P.thump * 0.72, t + 0.08);
+    og.gain.setValueAtTime(run ? 0.10 : 0.06, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    o.connect(og); og.connect(audioMaster);
+    o.start(t); o.stop(t + 0.1);
+  }
+}
+/* ?v=81 — FOND INSTRUMENTAL WEST COAST du Local MadRidaz :
+   composition ORIGINALE synthétisée en WebAudio (basse, accords,
+   lead glissé, batterie) — aucun échantillon, aucun titre existant,
+   donc libre de droits par construction. 92 BPM, boucle 4 mesures,
+   fondu à l'entrée/sortie du local. */
+var westGain81 = null, westStep81 = 0, westNext81 = 0;
+function westNote81(freq, t, dur, type, vol, glideTo) {
+  var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, t + dur * 0.85);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(westGain81);
+  o.start(t); o.stop(t + dur + 0.05);
+}
+function westDrum81(kind, t) {
+  if (kind === 'kick') {
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(130, t);
+    o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
+    g.gain.setValueAtTime(0.5, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    o.connect(g); g.connect(westGain81); o.start(t); o.stop(t + 0.25);
+  } else {
+    var src = audioCtx.createBufferSource(); src.buffer = noiseBuf;
+    src.playbackRate.value = kind === 'snare' ? 2.2 : 3.4;
+    var flt = audioCtx.createBiquadFilter();
+    flt.type = kind === 'snare' ? 'bandpass' : 'highpass';
+    flt.frequency.value = kind === 'snare' ? 1900 : 7000;
+    var g2 = audioCtx.createGain();
+    g2.gain.setValueAtTime(kind === 'snare' ? 0.20 : 0.045, t);
+    g2.gain.exponentialRampToValueAtTime(0.001, t + (kind === 'snare' ? 0.14 : 0.05));
+    src.connect(flt); flt.connect(g2); g2.connect(westGain81);
+    src.start(t, Math.random() * 2); src.stop(t + 0.2);
+  }
+}
+function updateWestCoast81() {
+  if (!audioCtx) return;
+  if (!westGain81) {
+    westGain81 = audioCtx.createGain(); westGain81.gain.value = 0;
+    westGain81.connect(audioMaster);
+    westNext81 = audioCtx.currentTime + 0.1;
+  }
+  var inside = S.isInside === 'madridaz';
+  var want = inside ? 0.34 : 0;
+  westGain81.gain.value += (want - westGain81.gain.value) * 0.03;
+  if (westGain81.gain.value < 0.004 && !inside) { westNext81 = audioCtx.currentTime + 0.1; return; }
+  var spb = 60 / 92 / 4;   // double-croche à 92 BPM
+  var bassLine = [55, 0, 55, 0, 65.41, 0, 55, 0, 49, 0, 49, 0, 73.42, 0, 65.41, 0];
+  var chords = [[220, 261.63, 329.63], [174.61, 220, 261.63], [196, 246.94, 293.66], [164.81, 207.65, 246.94]];
+  while (westNext81 < audioCtx.currentTime + 0.35) {
+    var step = westStep81 % 64, bar = Math.floor(step / 16), s16 = step % 16;
+    var t = westNext81;
+    if (s16 % 4 === 0 || s16 === 7 || s16 === 10) westDrum81('kick', t);
+    if (s16 === 4 || s16 === 12) westDrum81('snare', t);
+    if (s16 % 2 === 0) westDrum81('hat', t);
+    var bf = bassLine[s16] * (bar === 3 ? 0.89 : 1);
+    if (bf) westNote81(bf, t, spb * 1.8, 'sine', 0.30);
+    if (s16 === 0 || s16 === 10)
+      chords[bar].forEach(function (f) { westNote81(f, t, spb * 7, 'triangle', 0.045); });
+    if (s16 === 6) westNote81(chords[bar][2] * 2, t, spb * 5, 'sine', 0.055, chords[bar][2] * 2.26);
+    if (s16 === 14) westNote81(chords[bar][1] * 2, t, spb * 3, 'sine', 0.045, chords[bar][1] * 1.78);
+    westStep81++; westNext81 += spb;
+  }
 }
 function updateAudio(dt) {
   if (!audioCtx || !S.started) return;
@@ -16931,6 +17985,7 @@ function updateAudio(dt) {
     var want = indoor ? 0.007 : 0.045;
     cityGain.gain.value += (want - cityGain.gain.value) * Math.min(1, dt * 2.5);
   }
+  updateWestCoast81();   // ?v=81 : fond West Coast du Local MadRidaz
   carPassTimer -= dt;
   if (carPassTimer <= 0) {
     carPassTimer = 7 + Math.random() * 12;
@@ -16971,7 +18026,11 @@ function safeStep(name, fn) {
 }
 function animate() {
   requestAnimationFrame(animate);
-  var dt = Math.min(clock.getDelta(), 0.05);
+  var dtRaw81 = Math.min(clock.getDelta(), 0.05);
+  /* ?v=81 : dt lissé (fluidité générale, moins de saccades). */
+  animate.dt81 = animate.dt81 === undefined ? dtRaw81 :
+    animate.dt81 + (dtRaw81 - animate.dt81) * 0.35;
+  var dt = Math.min(animate.dt81, 0.04);
   stepTweens(dt);
   if (mixer) mixer.update(dt);
   if (versilMixer) versilMixer.update(dt);
@@ -17002,7 +18061,9 @@ function animate() {
     if (saveTimer > 6) { saveTimer = 0; saveGame(); }
   }
   safeStep('live-screens', function () { updateLiveScreens(); });   // écrans vivants (throttle interne 300 ms, limité à l'espace du joueur)
-  safeStep('sky', function () { updateSky(dt); });              // ?v=25 : nuages, soleil, avions (extérieur seulement)
+  safeStep('sky', function () { updateSky(dt); });
+  safeStep('stade81', function () { updateStade81(dt); });
+  safeStep('journuit81', function () { updateDayNight81(dt); });              // ?v=25 : nuages, soleil, avions (extérieur seulement)
   safeStep('audio', function () { updateAudio(dt); });          // ?v=25 : ambiance ville + pas synchronisés
   updateCamera(dt);
   safeStep('zone-visibility', updateZoneVisibility59);   // ?v=60 : dessin strict par zone + pool lumières
