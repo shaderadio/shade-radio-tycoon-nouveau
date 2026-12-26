@@ -1136,7 +1136,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '84';
+var ASSET_VERSION = '85';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1190,7 +1190,8 @@ var FILES = [
   { key: 'tunnel-leake-fab', label: 'Tunnel graffiti Leake', path: 'tunnel-leake-fab.glb', size: 358216 }, // ?v=83 vrai Fab 99f55963
   { key: 'tunnel-braithwaite-fab', label: 'Tunnel graffiti Braithwaite', path: 'tunnel-braithwaite-fab.glb', size: 344528 }, // ?v=83 vrai Fab 78132003
   { key: 'diner-fab', label: 'Diner américain', path: 'diner-fab.glb', size: 1220928 }, // ?v=83 vrai Fab 274e7e43 modules FBX assemblés
-  { key: 'restaurant-plage-fab', label: 'Restaurant de plage', path: 'restaurant-plage-fab.glb', size: 2068336 } // ?v=83 vrai Fab 58929554
+  { key: 'restaurant-plage-fab', label: 'Restaurant de plage', path: 'restaurant-plage-fab.glb', size: 2068336 }, // ?v=83 vrai Fab 58929554
+  { key: 'hopital-fab', label: 'Hôpital', path: 'hopital-fab.glb', size: 414836 } // ?v=85 vrai Fab ecba59cb apartment complex, brique -> pierre blanche, textures 512, Draco
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
 var loaded = {};   // key -> { status, gltf, loadedBytes }
@@ -4752,16 +4753,11 @@ function applyAsset(key, gltf) {
        acheté, 36 x 24 m, 60 m de haut, face nord vers la route. */
     /* ?v=83 : hopital = grand batiment dedie buildV83 (le clone
        Building 13 etait absent, panneaux seuls). */
-    var hospSign81 = signMesh('HÔPITAL', 16, 2.6, '#0b3d66', true);
-    hospSign81.position.set(HOPITAL_POS.x, 52, 271.6);
-    hospSign81.rotation.y = Math.PI; grp76.add(hospSign81);
-    var urg81 = signMesh('URGENCES', 10, 1.7, '#b00020', true);
-    urg81.position.set(HOPITAL_POS.x, 6.2, 270.8);
-    urg81.rotation.y = Math.PI; grp76.add(urg81);
+    /* ?v=85 panneaux HOPITAL/URGENCES supprimes (demande Naya). */
     var crossMat81 = new THREE.MeshStandardMaterial({ color: 0xd90429, roughness: 0.4, emissive: 0x660011 });
     [[1.1,3.4],[3.4,1.1]].forEach(function (cb) {
       var cross81 = new THREE.Mesh(new THREE.BoxGeometry(cb[0], cb[1], 0.35), crossMat81);
-      cross81.position.set(HOPITAL_POS.x, 46, 271.7); grp76.add(cross81);
+      cross81.position.set(HOPITAL_POS.x, 28, 271.2); grp76.add(cross81);
     });
     var canopy81 = new THREE.Mesh(new THREE.BoxGeometry(18, 0.45, 5),
       new THREE.MeshStandardMaterial({ color: 0xe8eef4, roughness: 0.5 }));
@@ -5032,6 +5028,23 @@ function applyAsset(key, gltf) {
   } else if (key === 'restaurant-plage-fab') {
     var bz83 = -178, bx83 = v75ShoreX81(bz83) - 13;
     placeFab83(sc, 'RestaurantPlageFabV83', bx83 - 2.19, 0.82, bz83 + 6.24, 3, Math.PI / 2, 'out');
+  } else if (key === 'hopital-fab') {
+    /* ?v=85 (lien Fab ecba59cb de Naya) : meme batiment pose
+       DEUX fois, un sur l'autre, texture brique remplacee par
+       pierre blanche reelle (dans le GLB). Entree/accueil v83
+       conserves devant, interieur quinconce inchange. */
+    var hospGrp85 = new THREE.Group(); hospGrp85.name = 'HopitalFabV85';
+    hospGrp85.userData.srtZone60 = 'out'; scene.add(hospGrp85);
+    var bb85 = new THREE.Box3().setFromObject(sc), sz85 = new THREE.Vector3();
+    bb85.getSize(sz85);
+    var sc85 = 48 / (sz85.x || 1); // 48 m de large, ~26 m prof., ~16 m haut. x2 empiles
+    for (var hi85 = 0; hi85 < 2; hi85++) {
+      var hc85 = hi85 ? sc.clone(true) : sc;
+      hc85.scale.setScalar(sc85);
+      hc85.position.set(HOPITAL_POS.x, hi85 * (sz85.y * sc85 - 0.3), 284);
+      hc85.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; o.visible = true; } });
+      hospGrp85.add(hc85);
+    }
   } else if (key === 'montagne') {
     /* ?v=76 : vraie montagne Kenney CC0 en chaîne d'arrière-plan,
        socle hexagonal enfoncé, remplace les sphères « boules ». */
@@ -18214,21 +18227,7 @@ function buildV83() {
         new THREE.MeshStandardMaterial({ color: color, roughness: rough===undefined?0.55:rough, metalness: metal||0 }));
       m.position.set(x,y,z); m.castShadow = true; m.receiveShadow = true; G.add(m); return m;
     }
-    hbox(44,2,34,0xd7dee6,hx,1,hz,0.9); // socle
-    hbox(30,52,22,0xe8eef4,hx-4,28,hz+2,0.65); // tour principale
-    hbox(18,38,20,0xcfe0ec,hx+15,21,hz+3,0.6); // aile est
-    hbox(16,26,18,0xf2e8dc,hx-19,15,hz+4,0.7); // aile ouest
-    hbox(34,7,10,0xdfe9f2,hx,5.5,hz-13,0.6); // hall entree nord
-    var glassMat83 = new THREE.MeshStandardMaterial({ color: 0x7fc4e8, roughness: 0.12, metalness: 0.35,
-      emissive: 0x1c4a66, emissiveIntensity: 0.35 });
-    for (var fl83 = 0; fl83 < 13; fl83++) {
-      var band83 = new THREE.Mesh(new THREE.BoxGeometry(28,2.1,0.35), glassMat83);
-      band83.position.set(hx-4, 7+fl83*3.8, hz-9.15); G.add(band83);
-      var bandE83 = new THREE.Mesh(new THREE.BoxGeometry(16,2.0,0.35), glassMat83);
-      if (fl83 < 9) { bandE83.position.set(hx+15, 7+fl83*3.8, hz-7.15); G.add(bandE83); }
-    }
-    for (var col83 = 0; col83 < 8; col83++)
-      hbox(0.7,50,0.7,0xffffff,hx-17+col83*3.7,28,hz-9.3,0.5);
+    hbox(50,0.5,30,0xd7dee6,hx,0.25,hz,0.9); // ?v=85 socle sous le vrai Fab empile
     var canopy83 = new THREE.Mesh(new THREE.CylinderGeometry(11,11,0.55,24,1,false,0,Math.PI),
       new THREE.MeshStandardMaterial({ color: 0x14508c, roughness: 0.4, side: THREE.DoubleSide }));
     canopy83.rotation.z = Math.PI/2; canopy83.rotation.y = Math.PI/2;
@@ -18242,14 +18241,8 @@ function buildV83() {
     var crossMat83 = new THREE.MeshStandardMaterial({ color: 0xd90429, roughness: 0.35, emissive: 0x7a0016, emissiveIntensity: 0.7 });
     [[1.6,5.2],[5.2,1.6]].forEach(function (cb83) {
       var cr83 = new THREE.Mesh(new THREE.BoxGeometry(cb83[0],cb83[1],0.45), crossMat83);
-      cr83.position.set(hx-4,49,hz-9.45); G.add(cr83);
+      cr83.position.set(hx,28,hz-12.8); G.add(cr83);
     });
-    var heli83 = new THREE.Mesh(new THREE.CylinderGeometry(7,7,0.5,28),
-      new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.85 }));
-    heli83.position.set(hx-4,54.6,hz+2); G.add(heli83);
-    var heliRing83 = new THREE.Mesh(new THREE.TorusGeometry(5.6,0.22,6,32),
-      new THREE.MeshBasicMaterial({ color: 0xffc24d }));
-    heliRing83.rotation.x = Math.PI/2; heliRing83.position.set(hx-4,54.9,hz+2); G.add(heliRing83);
     hbox(38,0.25,12,0x4a5058,hx,0.14,hz-24,0.95); // parvis ambulances
     addRect(hx-27,hz-8,hx+24,hz+15,0,54);
     addRect(hx-17,hz-18.4,hx+17,hz-8,0,9);
