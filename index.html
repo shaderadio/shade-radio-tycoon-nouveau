@@ -546,8 +546,8 @@ var MADRIDAZ_ANCHOR = { x: 119.4, z: -226, h: -Math.PI / 2 };    // ?v=53 : parv
    Aire de jeux centre (-40 ; 283), structure haut. 4,3 m. */
 var SHELL_HOPITAL_POS = { x: 700, y: -60, z: 0 };
 var HOPITAL_FLOOR = SHELL_HOPITAL_POS.y + 0.10;
-var HOPITAL_POS = { x: 150, z: 282 }; // ?v=60 : façade tour z=275,1, auvent z=271,4, dos z=292,6
-var HOPITAL_ANCHOR = { x: 150, z: 267.5, h: Math.PI };  // sortie face route (nord)
+var HOPITAL_POS = { x: -383, z: -262 }; // ?v=86 : autre bout de la ville (nord-ouest), loin de l'échangeur, entrée sud + grand parking autour
+var HOPITAL_ANCHOR = { x: -383, z: -232, h: 0 };  // ?v=86 sortie face parking/route (sud)
 var AIRE_JEUX_POS = { x: -40, z: 283 };
 var AIRE_JEUX_ANCHOR = { x: -40, z: 271, h: Math.PI };
 /* ?v=58 — MAIRIE (fichier Drive de Naya « Mairie.zip », FBX Relebook
@@ -687,7 +687,7 @@ var INTERIORS = [
     /* ?v=57 — Hôpital : seuil devant le podium d'entrée nord,
        sortie face à la route sud de la ville (nord, cap π). */
     id: 'hopital', label: 'Hôpital',
-    door: { x0: 148.0, z0: 272.8, x1: 152.0, z1: 275.4 },   // ?v=60 : sous l'auvent, jusqu'aux portes vitrées z=275,0
+    door: { x0: -385.0, z0: -246.2, x1: -381.0, z1: -243.4 },   // ?v=86 : sous l'auvent sud, jusqu'aux portes vitrées z=-243,8
     anchor: HOPITAL_ANCHOR,
     shell: SHELL_HOPITAL_POS,
     spawn: { lx: 0, lz: 5.4, y: HOPITAL_FLOOR, h: Math.PI },
@@ -1136,7 +1136,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '85';
+var ASSET_VERSION = '86';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -2844,8 +2844,8 @@ var SQUARE81 = [
   /* ?v=82 (photo 7EA22061 : le carre mene nulle part) : VRAIE grande
      route surelevee loin vers l'ouest, redescente ailleurs
      (quartier ouest / circuit), retour au sol par la route sud. */
-  [{x:55,y:7.4,z:282},{x:-240,y:7.4,z:282}],
-  [{x:-240,y:7.4,z:282},{x:-305,y:0.05,z:282}]
+  [{x:55,y:7.4,z:252},{x:-240,y:7.4,z:252}],   // ?v=86 autoroute par l'OUEST (plus aucune traversée d'immeuble/stade au sud)
+  [{x:-240,y:7.4,z:252},{x:-305,y:0.05,z:252}]
 ];
 var RAMP_PTS81 = SQUARE81.map(function (seg) {
   var pts = [];
@@ -2857,9 +2857,9 @@ var RAMP_PTS81 = SQUARE81.map(function (seg) {
   }
   return pts;
 });
-function rampInfo81(x, z) {
+function rampInfo81(x, z, py86) {
   if (x < -320 || x > 190 || z < 155 || z > 295) return null; // ?v=82 autoroute ouest
-  var best = null;
+  var best = null, bestHigh86 = null; // ?v=86 surface visible la plus haute atteignable
   for (var r = 0; r < RAMP_PTS81.length; r++) {
     var pts = RAMP_PTS81[r];
     for (var i = 0; i < pts.length - 1; i++) {
@@ -2869,11 +2869,18 @@ function rampInfo81(x, z) {
       var t = clamp(((x - a.x) * dx + (z - a.z) * dz) / len2, 0, 1);
       var cx = a.x + dx * t, cz = a.z + dz * t;
       var lat = Math.hypot(x - cx, z - cz);
-      if (lat < 3.6 && (!best || lat < best.lat))
-        best = { h: a.y + (b.y - a.y) * t, lat: lat, cx: cx, cz: cz, ring: r < 4 };
+      if (lat < 3.6) {
+        var cand86 = { h: a.y + (b.y - a.y) * t, lat: lat, cx: cx, cz: cz, ring: r < 4 };
+        if (!best || lat < best.lat) best = cand86;
+        /* ?v=86 : sous l'autoroute z252, les rampes basses z249/255
+           sont plus proches en plan mais 4 m plus bas : on garde la
+           surface sur laquelle on roule vraiment (hauteur réelle). */
+        if (py86 !== undefined && cand86.h <= py86 + 1.05 &&
+            (!bestHigh86 || cand86.h > bestHigh86.h)) bestHigh86 = cand86;
+      }
     }
   }
-  return best;
+  return bestHigh86 || best;
 }
 function groundHeightAt(x, z, py) {
   if (typeof S !== 'undefined' && S.isInside === 'stade')
@@ -2890,7 +2897,7 @@ function groundHeightAt(x, z, py) {
   /* ?v=81 : tablier/rampes échangeur — on monte dessus, on ne
      traverse plus ; sous le tablier (py bas) le sol reste 0. */
   if (py > -20) {
-    var ri81 = rampInfo81(x, z);
+    var ri81 = rampInfo81(x, z, py);
     if (ri81 && ri81.h <= py + 1.05 && ri81.h > g) g = ri81.h;
   }
   for (var i = 0; i < SURFACES.length; i++) {
@@ -4177,6 +4184,19 @@ function applyAsset(key, gltf) {
             removedCarLow55++;
             continue;
           }
+          /* ?v=86 OUVERTURE METRO : le trottoir du pack ville est
+             perce au-dessus de la descente (clip, partie exterieure
+             reemise) — marches reelles visibles, plus de dalle. */
+          if (triMaxY < 0.35 && triMaxX > 74.2 && triMinX < 78.8 && triMaxZ > -63.4 && triMinZ < -52.6) {
+            var verts86 = [
+              { x: vx0, z: vz0, w: [{ id: id0, p: 1 }] },
+              { x: vx1, z: vz1, w: [{ id: id1, p: 1 }] },
+              { x: vx2, z: vz2, w: [{ id: id2, p: 1 }] }
+            ];
+            var pc86 = clipTriOutsideRect55(verts86, 74.2, -63.4, 78.8, -52.6);
+            for (var pi86 = 0; pi86 < pc86.length; pi86++) pieces55.push(pc86[pi86]);
+            continue;
+          }
           keep.push(id0, id1, id2);
         }
         if (keep.length / 3 !== triCount) o.geometry.setIndex(keep); o.geometry.boundingSphere = null; o.geometry.boundingBox = null;
@@ -4754,15 +4774,7 @@ function applyAsset(key, gltf) {
     /* ?v=83 : hopital = grand batiment dedie buildV83 (le clone
        Building 13 etait absent, panneaux seuls). */
     /* ?v=85 panneaux HOPITAL/URGENCES supprimes (demande Naya). */
-    var crossMat81 = new THREE.MeshStandardMaterial({ color: 0xd90429, roughness: 0.4, emissive: 0x660011 });
-    [[1.1,3.4],[3.4,1.1]].forEach(function (cb) {
-      var cross81 = new THREE.Mesh(new THREE.BoxGeometry(cb[0], cb[1], 0.35), crossMat81);
-      cross81.position.set(HOPITAL_POS.x, 28, 271.2); grp76.add(cross81);
-    });
-    var canopy81 = new THREE.Mesh(new THREE.BoxGeometry(18, 0.45, 5),
-      new THREE.MeshStandardMaterial({ color: 0xe8eef4, roughness: 0.5 }));
-    canopy81.position.set(HOPITAL_POS.x, 4.6, 269.8);
-    canopy81.castShadow = true; grp76.add(canopy81);
+    /* ?v=86 croix/auvent hôpital déplacés avec lui (buildV83, nord-ouest) */
     /* ?v=81 : NOUVEAU QUARTIER OUEST — ville agrandie, même base
        (routes/bâtiments New York Block) mais dispositions
        changées, pas un copier-coller : cafés, restaurants, clubs
@@ -4804,6 +4816,7 @@ function applyAsset(key, gltf) {
       for (var gx = -415; gx <= -260; gx += 31) {
         for (var gz = -265; gz <= 265; gz += 42) {
           if (Math.abs(gx + 340) < 22 || Math.abs(gx + 425) < 16) continue;
+          if (gx > -425 && gx < -340 && gz < -210) continue; // ?v=86 parcelle hôpital + parking
           if (Math.abs(gz + 104) < 24 || Math.abs(gz - 40) < 22 ||
               Math.abs(gz - 185) < 22 || Math.abs(gz + 225) < 22) continue;
           var h81 = 18 + ((gx * 7 + gz * 13) % 5 + 5) % 5 * 9;
@@ -4910,8 +4923,8 @@ function applyAsset(key, gltf) {
     var dome74 = scene.getObjectByName('StadeDomeV74');
     if (dome74) dome74.visible = false;
     sc.name = 'StadeFootV81';
-    sc.scale.set(48, 48, 48);
-    sc.position.set(-165, 0, 282);
+    sc.scale.set(34, 34, 34); // ?v=86 ~65x49 m, parcelle sud-est (ancien hôpital)
+    sc.position.set(152, 0, 286); // ?v=86 hors coin du tablier
     sc.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
     scene.add(sc);
     buildStadeInterieur81();
@@ -4967,7 +4980,13 @@ function applyAsset(key, gltf) {
     placeFab83(sc, 'ManegeFabV83', -382, 0.06, 322, 2.2, 0, 'out');
     V82_ANIM.carouselFab = sc.getObjectByName('CarouselSpin');
   } else if (key === 'metro-entree-fab') {
-    placeFab83(sc, 'MetroEntreeFabV83', 76.5, -4.6, -58, 6, Math.PI / 2, 'out');
+    /* ?v=86 METRO RECALE (photo Naya) : le modele descend du sud
+       (+z, haut) vers le nord (-z, bas) en rotation 0 ; echelle 5,7
+       = cage 4,1 m de large alignee sur les marches x 74,3..78,7,
+       haut des marches au niveau du trottoir, cables/poteau de rue
+       du modele masques. */
+    sc.traverse(function(o86){ if(['Object_58','Object_60','Object_62','Object_64','Object_41'].indexOf(o86.name)>=0) o86.visible=false; });
+    placeFab83(sc, 'MetroEntreeFabV83', 75.44, -6.45, -57.28, 5.7, 0, 'out');
   } else if (key === 'portillons-fab') {
     buildMetro82();
     var gateGrp83 = new THREE.Group(); gateGrp83.name = 'PortillonsFabV83';
@@ -4994,7 +5013,7 @@ function applyAsset(key, gltf) {
     sc.traverse(function (o) { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; } });
     scene.add(sc);
   } else if (key === 'maison-fab') {
-    var houseSpots83 = [[-292,-262],[-292,262],[-448,-60],[-448,120],[-292,96],[-382,-262],[-382,262],[-292,-170],[-448,-262],[-448,262]];
+    var houseSpots83 = [[-292,170],[-292,262],[-448,-60],[-448,120],[-292,96],[-382,170],[-382,262],[-292,-170],[-448,170],[-448,262]]; // ?v=86 parcelle hôpital libérée
     var houseTints83 = [0xffffff,0xf2d8c9,0xcfe0f2,0xf6e3b8,0xd8ecd2,0xe8d8f2,0xffffff,0xf2c9c9,0xc9e8e2,0xe6dcc8];
     houseSpots83.forEach(function (sp83, hi83) {
       var house83 = sc.clone(true);
@@ -5041,7 +5060,7 @@ function applyAsset(key, gltf) {
     for (var hi85 = 0; hi85 < 2; hi85++) {
       var hc85 = hi85 ? sc.clone(true) : sc;
       hc85.scale.setScalar(sc85);
-      hc85.position.set(HOPITAL_POS.x, hi85 * (sz85.y * sc85 - 0.3), 284);
+      hc85.position.set(HOPITAL_POS.x, hi85 * (sz85.y * sc85 - 0.3), HOPITAL_POS.z); hc85.rotation.y = Math.PI; // ?v=86 entrée au sud, face parking
       hc85.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; o.visible = true; } });
       hospGrp85.add(hc85);
     }
@@ -10047,7 +10066,7 @@ var V74_TOWERS = [];
   add(-212, 282, 14, 14, 30, true);
   add(-2, 284, 15, 14, 38, true);
   add(24, 282, 15, 14, 52, true);
-  add(116, 287, 13, 13, 44, true);
+  add(116, 315, 13, 13, 44, true); // ?v=86 hors coin sud-est du tablier
   add(196, 282, 14, 14, 48, true);
   add(224, 280, 13, 13, 36, true);
   /* Skyline décorative hors grille (nord z -324, ouest x -264) :
@@ -10056,7 +10075,7 @@ var V74_TOWERS = [];
   for (nx = -210; nx <= 210; nx += 30) add(nx, -326, 18, 16, 30 + ((nx * 7) % 29 + 29) % 29, false);
   for (nx = -260; nx <= 260; nx += 34) add(-266, nx, 16, 18, 28 + ((nx * 5) % 31 + 31) % 31, false);
 })();
-var STADE74_ANCHOR = { x: -165, z: 262.5, h: Math.PI };
+var STADE74_ANCHOR = { x: 152, z: 258, h: Math.PI }; // ?v=86 stade sud-est, entrée nord face route
 /* ?v=74 palmiers réels du pack (Vegetation_Palmier, voir buildVegetation) :
    plage (sable x 253..272, rangées décalées des parasols), berge ouest du
    canal (x 239,5, hors ponts z -112/-37/38/113/252), coins du parc,
@@ -10070,8 +10089,8 @@ var V74_PALMS = [];
     V74_PALMS.push([shore75 - (i % 2 ? 7 : 17), pz75, 0.95 + (i % 4) * 0.12, i * 0.7]);
   }
   [-180, -75, 75, 180].forEach(function (z, i) { V74_PALMS.push([239.5, z, 0.9 + i * 0.07, i * 1.3]); });
-  [[-86, 271], [-54, 271], [-86, 296], [-54, 296],
-   [-190, 270], [-140, 270], [-140, 298], [-92, 298]].forEach(function (p, i) {
+  [[-86, 271], [-54, 271], [-86, 303], [-54, 303],
+   [-190, 270], [-140, 270], [-140, 303], [-92, 303]].forEach(function (p, i) { // ?v=86 hors route de retour
     V74_PALMS.push([p[0], p[1], 0.95, i * 0.9]);
   });
 })();
@@ -10125,13 +10144,12 @@ function addV74Colliders() {
   });
   /* Stade : octogone de colliders autour du dôme r 17 (centre -165,282),
      entrée nord libre devant l'ancre (-165 ; 262,5). */
-  addRect(-178, 268, -152, 296, 0, 12);
-  addRect(-182, 274, -178, 290, 0, 12); addRect(-152, 274, -148, 290, 0, 12);
-  addRect(-174, 296, -156, 299, 0, 12);
+  addRect(122, 264, 182, 308, 0, 13); // ?v=86 stade sud-est, retour z296 libre
+  addRect(119.5, 272, 122, 300, 0, 13); addRect(182, 272, 185, 300, 0, 13);
   /* Parking : haie sud, entrée nord libre. ?v=81 : plus de RECTS
      voitures (collisions par l'emprise réelle des vraies voitures
      garées, entrée conduisible sans mur invisible). */
-  addRect(-139, 294.6, -93, 295.2, 0, 0.9);
+  /* ?v=86 haie parking retirée du couloir de retour */
   /* Parc : troncs des arbres d'alignement. */
   V74_PARK_TREES.forEach(function (tr) { addRect(tr[0] - 0.3, tr[1] - 0.3, tr[0] + 0.3, tr[1] + 0.3, 0, 2.6); });
   /* ?v=83 rects piliers invisibles supprimes ; vrais piliers en buildV83. */
@@ -10333,7 +10351,7 @@ function buildVilleCouleur74() {
   /* ?v=81 (photo PC Naya : voitures carrées du parking) : boîtes
      retirées, vraies voitures du pack garées aux mêmes places
      (maybeBuildTraffic, conduisibles comme toutes les autres). */
-  box(46, 0.9, 0.6, mat(0x3f8f4f, 1), -116, 0.45, 294.9, 'HaieParkingV74', false);
+  /* ?v=86 haie parking supprimée (en pleine route de retour) */
   var parkSign = signMesh('PARKING', 7, 1.4, '#14508c', true);
   parkSign.position.set(-116, 4.4, 268.2); parkSign.rotation.y = Math.PI; G.add(parkSign);
   /* ---- Parc (allées, étang, arbres, bancs, fleurs) ---- */
@@ -10394,18 +10412,21 @@ function buildVilleCouleur74() {
   // garde-corps jaunes sur les deux bords de chaque côté
   function rail81(w, d, x, z) {
     var m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.55, d), mat(0xffc24d, 0.5, 0.3));
-    m.position.set(x, 7.95, z); m.castShadow = true; sq81.add(m);
+    m.position.set(x, 7.68, z); m.castShadow = true; sq81.add(m); // ?v=86 base posée sur le tablier
   }
   /* ?v=82 (photo 7EA22061 : barriere bloque) : garde-corps
      interieurs OUVERTS aux raccords des rampes (nord x79..91,
      est/ouest z246..258), jamais en travers de la route. */
-  rail81(67, 0.35, 85, 218.7);
-  rail81(20, 0.35, 68.5, 225.3); rail81(20, 0.35, 101.5, 225.3); // ?v=83 bouches libres
-  rail81(53, 0.35, 85, 278.7); rail81(67, 0.35, 85, 285.3);
-  rail81(0.35, 60, 51.7, 252);
-  rail81(0.35, 20, 58.3, 236); rail81(0.35, 20, 58.3, 268);
-  rail81(0.35, 60, 118.3, 252);
-  rail81(0.35, 20, 111.7, 236); rail81(0.35, 20, 111.7, 268);
+  /* ?v=86 (photos Naya : rambardes en plein milieu) : TOUTES les
+     bouches ouvertes — nord (rampes), ouest (autoroute + rampes),
+     est (rampes) ; coins intérieurs dégagés pour tourner. */
+  rail81(27, 0.35, 65, 218.7); rail81(27, 0.35, 105, 218.7);
+  rail81(20, 0.35, 68.5, 225.3); rail81(20, 0.35, 101.5, 225.3);
+  rail81(44, 0.35, 85, 278.7); rail81(67, 0.35, 85, 285.3);
+  rail81(0.35, 23.5, 51.7, 233.75); rail81(0.35, 23.5, 51.7, 270.25);
+  rail81(0.35, 19.5, 58.3, 235.75); rail81(0.35, 19.5, 58.3, 268.25);
+  rail81(0.35, 23.5, 118.3, 233.75); rail81(0.35, 23.5, 118.3, 270.25);
+  rail81(0.35, 19.5, 111.7, 235.75); rail81(0.35, 19.5, 111.7, 268.25);
   // marquages centraux droits
   var dashes = [];
   for (var dx81 = 58; dx81 <= 112; dx81 += 6) {
@@ -10941,32 +10962,45 @@ function buildHopital57() {
   }
   /* --- Extérieur hôpital : parking + allée d'accès depuis la route --- */
   var asphalt57 = pbr57('ext-asphalte', 18, 6, 0xffffff, 1.0);
-  var park57 = box57(40, 0.08, 12, asphalt57, 150, 0.0, 266.5); park57.castShadow = false;
-  var drive57 = box57(8, 0.08, 7, asphalt57, 150, 0.0, 259.5); drive57.castShadow = false;
-  var walk57 = box57(4.4, 0.10, 12, extPbrMaterial('trottoir', 3, 8, 0xd8d8d8), 150, 0.02, 266.5); walk57.castShadow = false;
+  /* ?v=86 GRAND PARKING AUTOUR de l'hôpital (nord-ouest) : dalle
+     72 x 64 m, accès est vers le boulevard ouest x=-340 et accès sud
+     vers la rue z=-225, allée piétonne entrée sud. Aucun collider. */
+  var park57 = box57(72, 0.08, 64, asphalt57, -383, 0.0, -262); park57.castShadow = false;
+  var driveE57 = box57(10, 0.08, 10, asphalt57, -343, 0.0, -238); driveE57.castShadow = false;
+  var driveS57 = box57(14, 0.08, 12, asphalt57, -383, 0.0, -226); driveS57.castShadow = false;
+  var walk57 = box57(5, 0.10, 14, extPbrMaterial('trottoir', 3, 8, 0xd8d8d8), -383, 0.02, -237); walk57.castShadow = false;
   /* Marquages places de parking (bandes blanches au sol) */
   var lineMat57 = new THREE.MeshBasicMaterial({ color: 0xf2f2f2 });
-  for (var pi57 = 0; pi57 < 7; pi57++) {
-    var lx57 = 132.5 + pi57 * 3.2;
-    if (lx57 > 145 && lx57 < 155) continue;
-    var ln57 = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 5.2), lineMat57);
-    ln57.rotation.x = -Math.PI / 2; ln57.position.set(lx57, 0.055, 265.5); scene.add(ln57);
+  for (var pi57 = 0; pi57 < 21; pi57++) { // ?v=86 places sud + nord
+    var lx57 = -415 + pi57 * 3.2;
+    if (lx57 > -390 && lx57 < -376) continue; // allée entrée libre
+    [-234.5, -289.5].forEach(function (lz57) {
+      var ln57 = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 5.2), lineMat57);
+      ln57.rotation.x = -Math.PI / 2; ln57.position.set(lx57, 0.055, lz57); scene.add(ln57);
+    });
+  }
+  for (var pj57 = 0; pj57 < 16; pj57++) { // ?v=86 places ouest + est
+    var lz57b = -288 + pj57 * 3.4;
+    [-415.5, -350.5].forEach(function (lx57b) {
+      var ln57b = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.14), lineMat57);
+      ln57b.rotation.x = -Math.PI / 2; ln57b.position.set(lx57b, 0.055, lz57b); scene.add(ln57b);
+    });
   }
   /* Enseigne HÔPITAL + croix rouge, lisibles depuis la route (nord) */
   var sign57 = signMesh('HÔPITAL', 10, 2.0, '#0b4f8a', false);
-  sign57.position.set(150, 7.6, 274.95); sign57.rotation.y = Math.PI; scene.add(sign57);   // ?v=64 : encore descendue, limite au-dessus de l'entrée   // ?v=63 (photo Naya) : descendue au CENTRE du bâtiment, lisible depuis la route
+  sign57.position.set(-383, 7.6, -247.8); scene.add(sign57); // ?v=86 façade sud   // ?v=64 : encore descendue, limite au-dessus de l'entrée   // ?v=63 (photo Naya) : descendue au CENTRE du bâtiment, lisible depuis la route
   var crossMat57 = new THREE.MeshBasicMaterial({ color: 0xe02020 });
   var crossG57 = new THREE.Group();
   var cv57 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.7, 0.18), crossMat57); crossG57.add(cv57);
   var ch57 = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.9, 0.18), crossMat57); crossG57.add(ch57);
-  crossG57.position.set(150, 10.2, 274.95); scene.add(crossG57);   // ?v=64 : croix juste au-dessus de l'enseigne, au-dessus de l'entrée   // ?v=63 : croix au centre, juste au-dessus de l'enseigne
+  crossG57.position.set(-383, 10.2, -247.8); scene.add(crossG57); // ?v=86   // ?v=64 : croix juste au-dessus de l'enseigne, au-dessus de l'entrée   // ?v=63 : croix au centre, juste au-dessus de l'enseigne
   var ent57 = signMesh('ENTRÉE', 2.6, 0.62, '#0b4f8a', true);
-  ent57.position.set(150, 3.85, 274.9); ent57.rotation.y = Math.PI; scene.add(ent57);   // ?v=60 : sous l'auvent
+  ent57.position.set(-383, 4.35, -243.5); scene.add(ent57); // ?v=86 sous l'auvent sud   // ?v=60 : sous l'auvent
   /* Portes vitrées de l'entrée (visuel, seuil = fondu quinconce) */
   var glass57 = new THREE.MeshStandardMaterial({ color: 0x9fc8dc, transparent: true, opacity: 0.35, roughness: 0.12, metalness: 0.4, envMap: env57, envMapIntensity: 0.9, depthWrite: false, side: THREE.DoubleSide });
   var door57 = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.1), glass57);
-  door57.position.set(150, 1.55, 275.0); door57.rotation.y = Math.PI; scene.add(door57);   // ?v=60 : portes du nouveau modèle
-  box57(3.5, 0.18, 0.24, new THREE.MeshLambertMaterial({ color: 0x2b2f36 }), 150, 3.2, 275.0);
+  door57.position.set(-383, 1.55, -243.8); scene.add(door57); // ?v=86 portes sud   // ?v=60 : portes du nouveau modèle
+  box57(3.5, 0.18, 0.24, new THREE.MeshLambertMaterial({ color: 0x2b2f36 }), -383, 3.2, -243.8);
   /* --- Aire de jeux : sol de sécurité, allée, clôture basse --- */
   var safety57 = box57(17, 0.08, 15, pbr57('ext-trottoir-naya', 9, 8, 0x9fd08a, 1.0), -40, 0.0, 283); safety57.castShadow = false;
   var path57 = box57(3.2, 0.08, 14, extPbrMaterial('trottoir', 2, 8, 0xd8d8d8), -40, 0.0, 268.5); path57.castShadow = false;
@@ -12938,16 +12972,21 @@ function maybeBuildTraffic() {
          montee rampe nord, tablier, autoroute surelevee loin vers
          l'ouest, redescente quartier ouest, retour au sol route
          sud z296, boulevard. Boucle logique de vraie ville. */
-      var way = [[82.95,168,0.08],[82.95,205,6.9],[82.95,222,7.40],[99,222,7.40],[115,222,7.40],[115,238,7.40],
-                 [115,266,7.40],[115,282,7.40],[99,282,7.40],[-240,282,7.40],[-305,282,0.05],
-                 [-305,296,0.08],[70,296,0.08],[87.15,296,0.08],[87.15,205,6.9],[87.15,168,0.08]]; // ?v=83 coins adoucis
+      var way = [[82.95,168,0.08],[82.95,205,6.9],[82.95,222,7.40],[99,222,7.40],[115,222,7.40],[115,252,7.40],
+                 [115,282,7.40],[55,282,7.40],[55,252,7.40],[40,250.2,7.40], [-240,250.2,7.40],[-305,250.2,0.05],[-342.1,252,0.08], // ?v=86 tour du tablier, routes visibles
+                 [-342.1,293,0.08],[-330,298.1,0.08],[70,298.1,0.08],[87.15,296,0.08],[87.15,160,0.08],[82.95,160,0.08]]; // ?v=86 retour au sol sous tablier, demi-tour, rampe nord // ?v=86 coins sur tablier visible, jamais au-dessus du vide
       var pts = [];
       for (var c = 0; c < way.length; c++) {
         var a = way[c], b = way[(c + 1) % way.length];
         var n = Math.max(4, Math.round(Math.hypot(b[0]-a[0], b[1]-a[1]) / 9));
         for (var i = 0; i < n; i++) {
           var t = i / n, e = t * t * (3 - 2 * t);
-          pts.push([a[0] + (b[0]-a[0]) * t, a[1] + (b[1]-a[1]) * t, a[2] + (b[2]-a[2]) * e]);
+          var px86 = a[0] + (b[0]-a[0]) * t, pz86 = a[1] + (b[1]-a[1]) * t;
+          /* ?v=86 HAUTEUR REELLE : le trafic suit la surface visible
+             (rampe/tablier/autoroute), jamais une route invisible. */
+          var ri86 = (typeof rampInfo81 === 'function') ? rampInfo81(px86, pz86, Math.max(a[2], b[2])) : null;
+          var py86 = (ri86 && Math.max(a[2], b[2]) > 1) ? Math.max(0.08, ri86.h) : a[2] + (b[2]-a[2]) * e;
+          pts.push([px86, pz86, py86]);
         }
       }
       return pts;
@@ -16087,7 +16126,7 @@ var carSink81 = null;
 function respawnAfterSink81() {
   fadeTransition(function () {
     S.mode = 'foot'; carSeated = false; setDriverScale(false);
-    player.position.set(150, 0, 267.5);   // devant l'hôpital
+    player.position.set(HOPITAL_ANCHOR.x, 0, HOPITAL_ANCHOR.z);   // ?v=86 devant l'hôpital (nord-ouest)
     playerHeading = Math.PI; player.rotation.y = Math.PI; camYaw = Math.PI;
     player.visible = true; playClip('idle');
     sedan.group.position.set(VEHICLE_SPOTS.sedan1.x, groundHeightAt(VEHICLE_SPOTS.sedan1.x, VEHICLE_SPOTS.sedan1.z, 0), VEHICLE_SPOTS.sedan1.z);
@@ -16186,7 +16225,7 @@ function updateCar(dt) {
   /* ?v=81 : limites de map dures en voiture. */
   res.x = clamp(res.x, -445, 308); res.z = clamp(res.z, -297, 440);   // ?v=81 : circuit sud
   /* ?v=81 : garde-corps échangeur — ramenée sur le tablier/rampe. */
-  var riCar81 = rampInfo81(res.x, res.z);
+  var riCar81 = rampInfo81(res.x, res.z, v.group.position.y);
   var targetY81 = groundHeightAt(res.x, res.z, v.group.position.y);
   if (targetY81 > 2.2 && riCar81 && riCar81.lat > 2.45) {
     var pull81 = (riCar81.lat - 2.45) / riCar81.lat;
@@ -17916,13 +17955,13 @@ function buildV82() {
   })();
   /* --- Stade : abords du modèle Fab comparé (3efb589d) --- */
   (function () {
-    var sx = -165, sz = 282;
-    box82(G, 90, 0.1, 16, 0x4a5058, sx, 0.05, sz - 34, 1);
-    for (var i = 0; i < 12; i++) box82(G, 0.28, 0.06, 13, 0xffffff, sx - 40 + i * 7.2, 0.12, sz - 34, 0.9);
+    var sx = 152, sz = 286; // ?v=86 abords stade sud-est
+    box82(G, 76, 0.1, 10, 0x4a5058, sx, 0.05, sz - 27, 1);
+    for (var i = 0; i < 12; i++) box82(G, 0.28, 0.06, 8, 0xffffff, sx - 40 + i * 7.2, 0.12, sz - 27, 0.9);
     var ss = signMesh('STADE SHADE RADIO · PARKING', 24, 2.6, '#14508c', true);
-    ss.position.set(sx, 7, sz - 42); ss.rotation.y = Math.PI; G.add(ss);
-    cyl82(G, 0.18, 0.18, 7, 0x666e78, sx - 11, 3.5, sz - 42.3, 8);
-    cyl82(G, 0.18, 0.18, 7, 0x666e78, sx + 11, 3.5, sz - 42.3, 8);
+    ss.position.set(sx, 7, sz - 28); ss.rotation.y = Math.PI; G.add(ss);
+    cyl82(G, 0.18, 0.18, 7, 0x666e78, sx - 11, 3.5, sz - 28.3, 8); addRect(sx - 11.3, sz - 28.6, sx - 10.7, sz - 28.0, 0, 7);
+    cyl82(G, 0.18, 0.18, 7, 0x666e78, sx + 11, 3.5, sz - 28.3, 8); addRect(sx + 10.7, sz - 28.6, sx + 11.3, sz - 28.0, 0, 7);
   })();
   /* --- Parc d'attractions : manège très grand 2e map (20d9d96d)
          + texte roller coaster (fda8029c) --- */
@@ -18017,30 +18056,35 @@ function buildV82() {
     deckMat82.map.wrapS = deckMat82.map.wrapT = THREE.RepeatWrapping;
     deckMat82.map.repeat.set(38, 0.55);
     var deck = new THREE.Mesh(new THREE.BoxGeometry(298, 0.7, 7.4), deckMat82);
-    deck.position.set(-92.5, 7.05, 282); deck.castShadow = true; deck.receiveShadow = true;
+    deck.position.set(-92.5, 7.05, 252); // ?v=86 par l'ouest deck.castShadow = true; deck.receiveShadow = true;
     deck.name = 'AutorouteOuestV82'; G.add(deck);
-    [278.55, 285.45].forEach(function (rz) {
-      var rail = box82(G, 293, 0.55, 0.35, 0xffc24d, -95, 7.95, rz, 0.5); // ?v=83 bouche ouest libre
+    [248.55, 255.45].forEach(function (rz) { // ?v=86 bords du tablier
+      var rail = box82(G, 293, 0.55, 0.35, 0xffc24d, -95, 7.68, rz, 0.5); // ?v=86 base sur tablier // ?v=83 bouche ouest libre
       rail.name = 'GardeCorpsAutorouteV82';
     });
     for (var px2 = -235; px2 <= 50; px2 += 28.5) {
-      cyl82(G, 0.85, 1.05, 7.0, 0xcbd5de, px2, 3.5, 277.6, 12); // ?v=83 paires hors route basse
-      cyl82(G, 0.85, 1.05, 7.0, 0xcbd5de, px2, 3.5, 286.4, 12);
+      cyl82(G, 0.85, 1.05, 7.0, 0xcbd5de, px2, 3.5, 244.8, 12); // ?v=86 paires hors voies basses z249/255
+      cyl82(G, 0.85, 1.05, 7.0, 0xcbd5de, px2, 3.5, 259.2, 12);
+      box82(G, 1.4, 0.8, 16.5, 0xcbd5de, px2, 6.3, 252, 0.8); // traverse sous tablier
+      addRect(px2 - 0.95, 243.85, px2 + 0.95, 245.75, 0, 7.0);
+      addRect(px2 - 0.95, 258.25, px2 + 0.95, 260.15, 0, 7.0);
     }
     for (var dx2 = -235; dx2 <= 50; dx2 += 9)
-      box82(G, 3.2, 0.05, 0.32, 0xffffff, dx2, 7.44, 282, 0.9);
+      box82(G, 3.2, 0.05, 0.32, 0xffffff, dx2, 7.44, 252, 0.9);
     // descente longue vers le quartier ouest
     var rampPts83 = [];
     for (var rp83 = 0; rp83 <= 20; rp83++) {
       var rt83 = rp83 / 20, rs83 = rt83 * rt83 * (3 - 2 * rt83);
-      rampPts83.push(new THREE.Vector3(-305 + rt83 * 65, 0.05 + rs83 * 7.35, 282));
+      rampPts83.push(new THREE.Vector3(-305 + rt83 * 65, 0.05 + rs83 * 7.35, 252)); // ?v=86
     }
     var ramp = v74Ribbon(rampPts83, 7.4, deckMat82, 0.55); // ?v=83 visuel = sol
     ramp.castShadow = true; ramp.receiveShadow = true; G.add(ramp);
     [-300, -282, -264].forEach(function (px3) {
       var h = 7.4 * (px3 + 305) / 65;
-      if (h > 1.2) { cyl82(G, 0.7, 0.9, h, 0xcbd5de, px3, h / 2, 277.6, 10);
-                     cyl82(G, 0.7, 0.9, h, 0xcbd5de, px3, h / 2, 286.4, 10); }
+      if (h > 1.2) { cyl82(G, 0.7, 0.9, h, 0xcbd5de, px3, h / 2, 244.8, 10);
+                     cyl82(G, 0.7, 0.9, h, 0xcbd5de, px3, h / 2, 259.2, 10);
+                     addRect(px3 - 0.8, 244.0, px3 + 0.8, 245.6, 0, h);
+                     addRect(px3 - 0.8, 258.4, px3 + 0.8, 260.0, 0, h); }
     });
     // route de retour au sol z296 (texture route complete)
     var retMat = new THREE.MeshStandardMaterial({ map: T.routeDiff.clone(), normalMap: T.routeNor, roughness: 1 });
@@ -18051,12 +18095,29 @@ function buildV82() {
     ret.position.set(-108, 0.04, 296); ret.receiveShadow = true;
     ret.name = 'RouteRetourSudV82'; G.add(ret);
     addSurface(-308, 291.5, 92, 300.5, 0.08);
+    /* ?v=86 PORTIQUES : montants HORS tablier (photo 3 : poteau en
+       pleine voie supprimé), traverse au-dessus de la route. */
     var sgn = signMesh('AUTOROUTE · QUARTIER OUEST · CIRCUIT', 30, 3.0, '#0b5e2a', true);
-    sgn.position.set(30, 11.6, 282); sgn.rotation.y = -Math.PI / 2; G.add(sgn);
+    sgn.position.set(30, 11.6, 252); sgn.rotation.y = -Math.PI / 2; G.add(sgn);
     var sgn2 = signMesh('SORTIE QUARTIER OUEST', 24, 2.8, '#14508c', true);
-    sgn2.position.set(-228, 11.4, 282); sgn2.rotation.y = -Math.PI / 2; G.add(sgn2);
-    cyl82(G, 0.2, 0.2, 4.2, 0x666e78, 30, 9.5, 278.8, 8);
-    cyl82(G, 0.2, 0.2, 4.2, 0x666e78, -228, 9.5, 278.8, 8);
+    sgn2.position.set(-228, 11.4, 252); sgn2.rotation.y = -Math.PI / 2; G.add(sgn2);
+    [30, -228].forEach(function (gx86) {
+      cyl82(G, 0.22, 0.22, 13.2, 0x666e78, gx86, 6.6, 244.8, 8);
+      cyl82(G, 0.22, 0.22, 13.2, 0x666e78, gx86, 6.6, 259.2, 8);
+      box82(G, 0.35, 0.35, 15.5, 0x666e78, gx86, 13.0, 252, 0.6);
+      addRect(gx86 - 0.3, 244.5, gx86 + 0.3, 245.1, 0, 13.2);
+      addRect(gx86 - 0.3, 258.9, gx86 + 0.3, 259.5, 0, 13.2);
+    });
+    /* ?v=86 raccord descente -> boulevard ouest x=-340 (route au sol) */
+    var link86 = new THREE.Mesh(new THREE.BoxGeometry(42, 0.08, 9.5), retMat);
+    link86.position.set(-324, 0.04, 252); link86.receiveShadow = true;
+    link86.name = 'RaccordAutorouteBoulevardV86'; G.add(link86);
+    addSurface(-345, 247.25, -303, 256.75, 0.08);
+    /* ?v=86 garde-corps de descente, aux bords seulement */
+    [248.55, 255.45].forEach(function (rz86) {
+      var dr86 = box82(G, 65.4, 0.55, 0.35, 0xffc24d, -272.5, 4.05, rz86, 0.5);
+      dr86.rotation.z = Math.atan2(7.35, 65);
+    });
   })();
   /* --- Diner extérieur entre les deux maps (274e7e43) --- */
   (function () {
@@ -18073,8 +18134,8 @@ function buildV82() {
   })();
   /* --- Maisons modernes 2e map, façades variées (69578a18) --- */
   (function () {
-    var spots = [[-292, -262], [-292, 262], [-448, -60], [-448, 120], [-292, 96],
-                 [-382, -262], [-382, 262], [-292, -170], [-448, -262], [-448, 262]];
+    var spots = [[-292, 170], [-292, 262], [-448, -60], [-448, 120], [-292, 96],
+                 [-382, 170], [-382, 262], [-292, -170], [-448, 170], [-448, 262]]; // ?v=86
     spots.forEach(function (sp) {
       addRect(sp[0] - 6.6, sp[1] - 8.1, sp[0] + 6.6, sp[1] + 8.1, 0, 9.4); // vraie maison Fab 13,2 x 16,2 m
     });
@@ -18136,7 +18197,7 @@ function buildV82() {
   /* --- Entrée métro en ville (3b5c8a25) : VRAIE descente ?v=83 --- */
   (function () {
     var mx = 76.5, mz = -58;
-    box82(G, 5.4, 0.18, 10.6, 0x39424c, mx, 0.09, mz, 0.8); // cadre au sol
+    box82(G, 0.5, 0.18, 10.6, 0x39424c, mx - 2.45, 0.09, mz, 0.8); box82(G, 0.5, 0.18, 10.6, 0x39424c, mx + 2.45, 0.09, mz, 0.8); // ?v=86 ouverture libre, bordures seules
     box82(G, 4.4, 0.25, 1.2, 0x111318, mx, -2.62, mz - 4.9, 1); // fond sombre bas
     for (var i = 0; i < 14; i++) { // 14 marches, descente 2,5 m vers le nord
       var sy83 = -0.18 - i * 0.18, sz83 = mz + 4.2 - i * 0.64;
@@ -18150,16 +18211,16 @@ function buildV82() {
       for (var rp83 = 0; rp83 < 5; rp83++)
         cyl82(G, 0.045, 0.045, 1.0, 0xd7dee6, mx + off83, 0.35 - rp83 * 0.42, mz + 3.8 - rp83 * 1.9, 6);
     });
-    cyl82(G, 0.14, 0.14, 4.6, 0x1d4fd1, mx - 2.9, 2.3, mz - 5.2, 8);
-    cyl82(G, 0.14, 0.14, 4.6, 0x1d4fd1, mx + 2.9, 2.3, mz - 5.2, 8);
-    var sgn = signMesh('MÉTRO', 6.8, 1.8, '#1d4fd1', true);
-    sgn.position.set(mx, 5.1, mz - 5.2); G.add(sgn);
-    var sgn2 = sgn.clone(); sgn2.rotation.y = Math.PI; sgn2.position.z = mz - 5.35; G.add(sgn2);
+    cyl82(G, 0.09, 0.09, 3.4, 0x1d4fd1, mx - 2.7, 1.7, mz + 5.6, 8); // ?v=86 poteaux hors passage, entrée sud
+    cyl82(G, 0.09, 0.09, 3.4, 0x1d4fd1, mx + 2.7, 1.7, mz + 5.6, 8);
+    var sgn = signMesh('MÉTRO', 4.6, 1.15, '#1d4fd1', true);
+    sgn.position.set(mx, 3.55, mz + 5.6); G.add(sgn); // ?v=86 droit, face sud
+    var sgn2 = sgn.clone(); sgn2.rotation.y = Math.PI; sgn2.position.z = mz + 5.45; G.add(sgn2);
     /* ?v=84 : sgn3 supprime (panneau retire en v83, reference pendante qui tuait buildV82) */
     addRect(mx - 2.75, mz - 5.3, mx - 2.15, mz + 5.3, -2.8, 1.15);
     addRect(mx + 2.15, mz - 5.3, mx + 2.75, mz + 5.3, -2.8, 1.15);
-    addRect(mx - 3.1, mz - 5.45, mx - 2.7, mz - 5.0, 0, 4.6);
-    addRect(mx + 2.7, mz - 5.45, mx + 3.1, mz - 5.0, 0, 4.6);
+    addRect(mx - 2.82, mz + 5.48, mx - 2.58, mz + 5.72, 0, 3.4);
+    addRect(mx + 2.58, mz + 5.48, mx + 2.82, mz + 5.72, 0, 3.4);
   })();
 }
 /* ?v=83 — AUDIT COMPLET retours PC 20:46-20:53 : sol continu
@@ -18179,6 +18240,12 @@ function buildV83() {
   // sous toutes les routes/dalles : plus aucun plat bleu/ciel.
   var under83 = new THREE.Mesh(new THREE.PlaneGeometry(740, 800),
     new THREE.MeshStandardMaterial({ map: tex83(T.herbeDiff, 185, 200), roughness: 1 }));
+  under83.material.onBeforeCompile = function (sh86) { // ?v=86 trou au-dessus de la descente métro
+    sh86.vertexShader = 'varying vec3 vW86;\n' + sh86.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nvW86 = (modelMatrix * vec4(position, 1.0)).xyz;');
+    sh86.fragmentShader = 'varying vec3 vW86;\n' + sh86.fragmentShader.replace('void main() {',
+      'void main() {\n if (vW86.x > 74.2 && vW86.x < 78.8 && vW86.z > -63.4 && vW86.z < -52.6) discard;');
+  };
   under83.rotation.x = -Math.PI / 2;
   under83.position.set(-105, -0.04, 65);
   under83.receiveShadow = true; under83.name = 'SolContinuV83'; G.add(under83);
@@ -18221,7 +18288,7 @@ function buildV83() {
   /* ?v=83 VRAI GRAND HOPITAL : tours decalees, ailes, facade
      vitree, entree courbe, croix rouge, heliport, aucun panneau. */
   (function () {
-    var hx = 150, hz = 284;
+    var hx = HOPITAL_POS.x, hz = HOPITAL_POS.z; // ?v=86 nord-ouest
     function hbox(w,h,d,color,x,y,z,rough,metal) {
       var m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
         new THREE.MeshStandardMaterial({ color: color, roughness: rough===undefined?0.55:rough, metalness: metal||0 }));
@@ -18231,21 +18298,24 @@ function buildV83() {
     var canopy83 = new THREE.Mesh(new THREE.CylinderGeometry(11,11,0.55,24,1,false,0,Math.PI),
       new THREE.MeshStandardMaterial({ color: 0x14508c, roughness: 0.4, side: THREE.DoubleSide }));
     canopy83.rotation.z = Math.PI/2; canopy83.rotation.y = Math.PI/2;
-    canopy83.position.set(hx,6.4,hz-18.5); canopy83.castShadow = true; G.add(canopy83);
-    [-8,0,8].forEach(function (off83) {
+    canopy83.position.set(hx,6.4,hz+18.5); // ?v=86 auvent sud canopy83.castShadow = true; G.add(canopy83);
+    [-8,8].forEach(function (off83) { // ?v=86 aucun pilier devant la porte
       var pil83 = new THREE.Mesh(new THREE.CylinderGeometry(0.32,0.32,6.2,10),
         new THREE.MeshStandardMaterial({ color: 0xb8c0c8, roughness: 0.4, metalness: 0.5 }));
-      pil83.position.set(hx+off83,3.1,hz-20); G.add(pil83);
+      pil83.position.set(hx+off83,3.1,hz+20); G.add(pil83);
     });
-    hbox(16,4.6,0.4,0x22303c,hx,2.6,hz-18.2,0.25); // portes vitrees
+    var doorGlass86 = new THREE.Mesh(new THREE.BoxGeometry(9,3.6,0.25),
+      new THREE.MeshStandardMaterial({ color: 0x9fc8dc, transparent: true, opacity: 0.35, roughness: 0.12, metalness: 0.4, depthWrite: false }));
+    doorGlass86.position.set(hx,1.8,hz+18.2); G.add(doorGlass86); // ?v=86 portes vitrées, entrée lisible
+    hbox(9.6,0.35,0.4,0x14508c,hx,3.8,hz+18.2,0.4);
     var crossMat83 = new THREE.MeshStandardMaterial({ color: 0xd90429, roughness: 0.35, emissive: 0x7a0016, emissiveIntensity: 0.7 });
     [[1.6,5.2],[5.2,1.6]].forEach(function (cb83) {
       var cr83 = new THREE.Mesh(new THREE.BoxGeometry(cb83[0],cb83[1],0.45), crossMat83);
-      cr83.position.set(hx,28,hz-12.8); G.add(cr83);
+      cr83.position.set(hx,28,hz+13.4); // ?v=86 croix façade sud G.add(cr83);
     });
-    hbox(38,0.25,12,0x4a5058,hx,0.14,hz-24,0.95); // parvis ambulances
-    addRect(hx-27,hz-8,hx+24,hz+15,0,54);
-    addRect(hx-17,hz-18.4,hx+17,hz-8,0,9);
+    hbox(38,0.25,10,0x4a5058,hx,0.14,hz+23,0.95); // ?v=86 parvis ambulances sud
+    addRect(hx-24,hz-13,hx+24,hz+13,0,54); // ?v=86 emprise réelle 48x26
+    [-8,8].forEach(function(o86){ addRect(hx+o86-0.35,hz+19.65,hx+o86+0.35,hz+20.35,0,6.2); }); // ?v=86 piliers auvent seulement, passage libre
   })();
   /* ?v=83 maisons : vrai modele Fab (maison-fab.glb) x10 teintes variees, aucun temporaire. */
   /* ?v=83 clubs/restaurants quartier ouest : devantures vitrees,
