@@ -1136,7 +1136,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '90';
+var ASSET_VERSION = '91';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1192,16 +1192,16 @@ var FILES = [
   { key: 'diner-fab', label: 'Diner américain', path: 'diner-fab.glb', size: 1220928 }, // ?v=83 vrai Fab 274e7e43 modules FBX assemblés
   { key: 'restaurant-plage-fab', label: 'Restaurant de plage', path: 'restaurant-plage-fab.glb', size: 2068336 }, // ?v=83 vrai Fab 58929554
   { key: 'hopital-fab', label: 'Hôpital', path: 'hopital-fab.glb', size: 414836 }, // ?v=85 vrai Fab ecba59cb apartment complex, brique -> pierre blanche, textures 512, Draco
-  { key: 'montagne-falaise-huge-fab', label: 'Falaise nordique huge', path: 'montagne-falaise-huge-fab.glb', size: 2532100 }, // ?v=90 vrai Fab, textures 8K -> 1024
-  { key: 'montagne-falaise-massive-fab', label: 'Falaise nordique massive', path: 'montagne-falaise-massive-fab.glb', size: 2582072 }, // ?v=90 vrai Fab, textures 8K -> 1024
-  { key: 'rochers-mousse-fab', label: 'Rochers mousse', path: 'rochers-mousse-fab.glb', size: 1776796 }, // ?v=90 vrai Fab, herbe/mousse extraite pour pelouse
-  { key: 'montagne-fab', label: 'Montagne Fab', path: 'montagne-fab.glb', size: 458700 }, // ?v=90 vrai Fab 60487a72
-  { key: 'restaurant-fab', label: 'Restaurant Burger Pizza', path: 'restaurant-fab.glb', size: 6544000 }, // ?v=90 vrai Fab gratuit CC-BY, textures -> 512
-  { key: 'superette-fab', label: 'Supérette', path: 'superette-fab.glb', size: 3357620 }, // ?v=90 vrai Fab CC-BY 6twelve, textures -> 512
-  { key: 'hall-hopital-fab', label: 'Hall de l\'hôpital', path: 'hall-hopital-fab.glb', size: 726580 }, // ?v=90 vrai Fab licence Personnel gratuite (jeu non lucratif), simplify+draco
-  { key: 'garage-maison-fab', label: 'Garage derrière la maison', path: 'garage-maison-fab.glb', size: 4270736 }, // ?v=90 Old Man's Garage Fab, 434 Mo -> simplify/textures512/draco
-  { key: 'restaurant2-fab', label: 'Deuxième restaurant', path: 'restaurant2-fab.glb', size: 1716076 }, // ?v=90 vrai Fab licence Personnel gratuite, simplify+draco
-  { key: 'maison-test-fab', label: 'Intérieur maison test', path: 'maison-test-fab.glb', size: 10212340 } // ?v=90 vrai Fab licence standard gratuite, fichier ORIGINE tel quel (test)
+  { key: 'montagne-falaise-huge-fab', label: 'Falaise nordique huge', path: 'montagne-falaise-huge-fab.glb', size: 257636 }, // ?v=90 vrai Fab, textures 8K -> 1024
+  { key: 'montagne-falaise-massive-fab', label: 'Falaise nordique massive', path: 'montagne-falaise-massive-fab.glb', size: 236760 }, // ?v=90 vrai Fab, textures 8K -> 1024
+  { key: 'rochers-mousse-fab', label: 'Rochers mousse', path: 'rochers-mousse-fab.glb', size: 210772 }, // ?v=90 vrai Fab, herbe/mousse extraite pour pelouse
+  { key: 'montagne-fab', label: 'Montagne Fab', path: 'montagne-fab.glb', size: 63288 }, // ?v=90 vrai Fab 60487a72
+  { key: 'restaurant-fab', label: 'Restaurant Burger Pizza', path: 'restaurant-fab.glb', size: 3985460 }, // ?v=90 vrai Fab gratuit CC-BY, textures -> 512
+  { key: 'superette-fab', label: 'Supérette', path: 'superette-fab.glb', size: 2347816 }, // ?v=90 vrai Fab CC-BY 6twelve, textures -> 512
+  { key: 'hall-hopital-fab', label: 'Hall de l\'hôpital', path: 'hall-hopital-fab.glb', size: 843240 }, // ?v=90 vrai Fab licence Personnel gratuite (jeu non lucratif), simplify+draco
+  { key: 'garage-maison-fab', label: 'Garage derrière la maison', path: 'garage-maison-fab.glb', size: 3264596 }, // ?v=90 Old Man's Garage Fab, 434 Mo -> simplify/textures512/draco
+  { key: 'restaurant2-fab', label: 'Deuxième restaurant', path: 'restaurant2-fab.glb', size: 1095772 }, // ?v=90 vrai Fab licence Personnel gratuite, simplify+draco
+  { key: 'maison-test-fab', label: 'Intérieur maison test', path: 'maison-test-fab.glb', size: 7139816 } // ?v=90 vrai Fab licence standard gratuite, fichier ORIGINE tel quel (test)
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
 var loaded = {};   // key -> { status, gltf, loadedBytes }
@@ -3682,7 +3682,7 @@ function noCull58(root, keepDrawn60) {
   root.traverse(function (o) {
     if (o.isSkinnedMesh) { o.frustumCulled = false; return; }
     if (o.isMesh && o.geometry) {
-      o.frustumCulled = !keepDrawn60;
+      o.frustumCulled = true; // ?v=91 culling reel (bornes recalculees)
       var g60 = o.geometry;
       g60.boundingSphere = null; g60.boundingBox = null;
       if (g60.attributes && g60.attributes.position) g60.computeBoundingSphere();
@@ -5057,7 +5057,7 @@ function applyAsset(key, gltf) {
     sc.name = 'MetroStationFabV83'; sc.userData.srtZone60 = 'metro';
     sc.scale.setScalar(1); sc.rotation.y = -Math.PI / 2;
     sc.position.set(2800, -55.95, 2);
-    sc.traverse(function (o) { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; } });
+    sc.traverse(function (o) { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = true; } });
     scene.add(sc);
     sc.updateMatrixWorld(true);
     // ?v=90 porte rame cote quai ouverte (paire mesuree x2769,5..2771,3 z-4,17)
@@ -5165,11 +5165,11 @@ function applyAsset(key, gltf) {
       c.scale.setScalar(scale); c.rotation.y = ry;
       c.position.set(x, yOff || 0, z);
       c.traverse(function (o) {
-        if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false;
+        if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = true;
           (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
             if (mt) { mt.fog = false; mt.metalness = 0; if (key === 'montagne-fab' && mt.color) mt.color.set(0x8a7a68); mt.needsUpdate = true; } }); }
       });
-      mGrp90.add(c);
+      mGrp90.add(c); registerPerf91(c,x,z,950);
     }
     if (key === 'montagne-falaise-huge-fab') { // 13,7 x 8,9 x 8,5 m natif
       mount90(660, -60, 13, -Math.PI / 2, -6);   // est, face aux ponts/plage
@@ -5206,11 +5206,12 @@ function applyAsset(key, gltf) {
     sc.scale.setScalar(0.14); sc.rotation.y = Math.PI;
     sc.position.set(14, 0.25, 336);
     sc.traverse(function (o) {
-      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = true;
         (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
           if (mt) { mt.metalness = 0; mt.needsUpdate = true; } }); }
     });
     scene.add(sc);
+    registerPerf91(sc,14,336,520);
     var rsgn90 = signMesh('RESTAURANT', 15, 2.2, '#8c1d40', true);
     rsgn90.position.set(14, 6.2, 315.5); rsgn90.rotation.y = Math.PI; scene.add(rsgn90);
   } else if (key === 'superette-fab') {
@@ -5222,11 +5223,12 @@ function applyAsset(key, gltf) {
     sc.scale.setScalar(0.22); sc.rotation.y = Math.PI;
     sc.position.set(135, 0.22, -274);
     sc.traverse(function (o) {
-      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = true;
         (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
           if (mt) { mt.metalness = 0; mt.needsUpdate = true; } }); }
     });
     scene.add(sc);
+    registerPerf91(sc,135,-274,520);
     var ssgn90 = signMesh('SUPÉRETTE', 11, 1.8, '#0b7a43', true);
     ssgn90.position.set(135, 5.4, -255.5); ssgn90.rotation.y = Math.PI; scene.add(ssgn90);
   } else if (key === 'hall-hopital-fab') {
@@ -5238,7 +5240,7 @@ function applyAsset(key, gltf) {
     sc.scale.setScalar(0.72);
     sc.position.set(SHELL_HOPITAL_POS.x + 0.86, HOPITAL_FLOOR + 0.72, SHELL_HOPITAL_POS.z - 0.35);
     sc.traverse(function (o) {
-      if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false;
+      if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = true;
         (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
           if (mt) { mt.metalness = 0; mt.needsUpdate = true; } }); }
     });
@@ -5251,11 +5253,12 @@ function applyAsset(key, gltf) {
     sc.name = 'GarageMaisonFabV90'; sc.userData.srtZone60 = 'out';
     sc.position.set(-94.5, 0.05, 208.85);
     sc.traverse(function (o) {
-      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = true;
         (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
           if (mt) { mt.metalness = 0; mt.needsUpdate = true; } }); }
     });
     scene.add(sc);
+    registerPerf91(sc,-94.5,208,520);
     var gsgn90 = signMesh('GARAGE', 5.5, 1.0, '#3a3f47', true);
     gsgn90.position.set(-94.5, 4.4, 199.4); gsgn90.rotation.y = Math.PI; scene.add(gsgn90);
   } else if (key === 'restaurant2-fab') {
@@ -5267,11 +5270,12 @@ function applyAsset(key, gltf) {
     sc.scale.setScalar(0.42); sc.rotation.y = Math.PI;
     sc.position.set(72, 0.2, 336);
     sc.traverse(function (o) {
-      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = true;
         (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
           if (mt) { mt.metalness = 0; mt.needsUpdate = true; } }); }
     });
     scene.add(sc);
+    registerPerf91(sc,72,336,520);
     var r2sgn90 = signMesh('RESTAURANT', 13, 2.0, '#14532d', true);
     r2sgn90.position.set(72, 7.2, 315.5); r2sgn90.rotation.y = Math.PI; scene.add(r2sgn90);
   } else if (key === 'maison-test-fab') {
@@ -5282,7 +5286,7 @@ function applyAsset(key, gltf) {
     sc.name = 'MaisonTestFabV90'; sc.userData.srtZone60 = 'maison';
     sc.position.set(SHELL_HOUSE_POS.x, HOUSE_FLOOR_RDC + 5, SHELL_HOUSE_POS.z);
     sc.traverse(function (o) {
-      if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; }
+      if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = true; }
     });
     scene.add(sc);
   } else if (key === 'voilier' || key === 'peniche') {
@@ -19533,6 +19537,30 @@ function safeStep(name, fn) {
     if (!safeStepSeen[name]) { safeStepSeen[name] = true; if (window.console) console.error('[SRT] sous-système ' + name + ' en erreur (contourné) :', e); }
   }
 }
+
+/* ?v=91 PERFORMANCE (lag enorme PC Naya v90) : culling par distance
+   des racines lourdes exterieures + pixelRatio adaptatif. Aucun
+   contenu supprime: les modeles reapparaissent en approchant. */
+var perfRoots91=[], perfTick91=0, perfEma91=16, perfLastAdjust91=0;
+function registerPerf91(root,x,z,maxDist){
+  if(!root)return; root.userData.perf91={x:x,z:z,d:maxDist}; perfRoots91.push(root);
+}
+function updatePerf91(dtRaw){
+  perfEma91 += (dtRaw*1000-perfEma91)*0.05;
+  var now=performance.now();
+  if(renderer && now-perfLastAdjust91>2000){
+    var pr=renderer.getPixelRatio(), maxPr=Math.min(window.devicePixelRatio||1,1.5);
+    if(perfEma91>26 && pr>0.85){ renderer.setPixelRatio(Math.max(0.85,pr-0.15)); perfLastAdjust91=now; }
+    else if(perfEma91<13 && pr<maxPr){ renderer.setPixelRatio(Math.min(maxPr,pr+0.1)); perfLastAdjust91=now; }
+  }
+  if((perfTick91++%20)!==0 || !player) return;
+  var px=player.position.x,pz=player.position.z,out=!S.isInside;
+  for(var i=0;i<perfRoots91.length;i++){
+    var r=perfRoots91[i],u=r.userData.perf91; if(!u)continue;
+    var dx=px-u.x,dz=pz-u.z;
+    r.visible = out && (dx*dx+dz*dz < u.d*u.d);
+  }
+}
 function animate() {
   requestAnimationFrame(animate);
   /* ?v=84 : intro/accueil/chargement sont opaques — aucun rendu 3D
@@ -19582,11 +19610,12 @@ function animate() {
   safeStep('nuit82', function () { updateNight82(dt); });              // ?v=25 : nuages, soleil, avions (extérieur seulement)
   safeStep('audio', function () { updateAudio(dt); });          // ?v=25 : ambiance ville + pas synchronisés
   updateCamera(dt);
-  safeStep('zone-visibility', updateZoneVisibility59);   // ?v=60 : dessin strict par zone + pool lumières
+  safeStep('zone-visibility', updateZoneVisibility59);
+  safeStep('perf91', function(){ updatePerf91(dtRaw81); });   // ?v=60 : dessin strict par zone + pool lumières
   /* ?v=60 performance : shadow map recalculée une frame sur deux
      (le soleil suit le joueur, un retard d'une frame est invisible,
      le coût d'ombre est divisé par deux). */
-  if (renderer) { frameCount60++; renderer.shadowMap.needsUpdate = true; } // ?v=82 : plus de scintillement d'ombre
+  if (renderer) { frameCount60++; if ((frameCount60 & 1) === 0) renderer.shadowMap.needsUpdate = true; } // ?v=91 ombre 1 frame/2
   safeStep('wall-fade', function () { updateWallFade(dt); });    // PASSE CORRECTIVE : transparence des murs occlusants en intérieur — APRÈS updateCamera, sur la position caméra finale de la frame (la caméra ne bouge pas pour ça)
   if (renderer) renderer.render(scene, camera);
 }
@@ -19597,7 +19626,7 @@ function initScene() {
   /* PASSE PERFORMANCE (2026-12-20) : pixelRatio plafonné à 1,5 (au lieu
      de 2) — le nombre de pixels à dessiner chute de ~44 % sur les écrans
      denses, sans différence visible sur ce style cartoon. */
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25)); // ?v=91 adaptatif ensuite
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false;   // ?v=60 : needsUpdate une frame sur deux (voir animate)
@@ -19625,9 +19654,9 @@ function initScene() {
   scene.add(hemi);
   sunLight = new THREE.DirectionalLight(0xfff1d6, 1.32);  // ?v=74 : lumière chaude, contraste HDR léger
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(2048, 2048);   // ?v=24 (passe réalisme) : retour à 2048 pour des ombres de contact nettes — la baisse à 1024 de la passe performance rendait les ombres molles ; le coût reste contenu (une seule lumière directionnelle, PCFSoft déjà actif)
-  sunLight.shadow.camera.left = -55; sunLight.shadow.camera.right = 55;
-  sunLight.shadow.camera.top = 55; sunLight.shadow.camera.bottom = -55;
+  sunLight.shadow.mapSize.set(1024, 1024); // ?v=91 lag PC: 2048->1024   // ?v=24 (passe réalisme) : retour à 2048 pour des ombres de contact nettes — la baisse à 1024 de la passe performance rendait les ombres molles ; le coût reste contenu (une seule lumière directionnelle, PCFSoft déjà actif)
+  sunLight.shadow.camera.left = -45; sunLight.shadow.camera.right = 45;
+  sunLight.shadow.camera.top = 45; sunLight.shadow.camera.bottom = -45;
   sunLight.shadow.camera.near = 5; sunLight.shadow.camera.far = 220;
   sunLight.shadow.bias = -0.0006;
   sunLight.shadow.normalBias = 0.03;   // ?v=24 : anti-acné sur les surfaces PBR de la maison (parquet / stucco) sans peter-panning visible à cette échelle
