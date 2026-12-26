@@ -48,7 +48,7 @@
       #screen-intro{position:absolute;inset:0;z-index:90;background:var(--navy);
         display:flex;align-items:center;justify-content:center;}
       #screen-intro video{width:100%;height:100%;object-fit:contain;background:#04081f;display:block;cursor:pointer;}
-      .intro-btn{position:absolute;z-index:2;border-radius:999px;font-weight:800;letter-spacing:.03em;}
+      .intro-btn{position:absolute;z-index:95;pointer-events:auto;cursor:pointer;border-radius:999px;font-weight:800;letter-spacing:.03em;}
       #btn-intro-sound{left:1rem;bottom:calc(1rem + var(--bottom-pad));border:none;min-height:3rem;
         background:linear-gradient(180deg,var(--gold2),var(--gold));color:#231600;
         padding:.7rem 1.4rem;font-size:1rem;box-shadow:0 6px 0 var(--gold-dark),0 14px 30px rgba(0,0,0,.45);}
@@ -301,10 +301,52 @@
            fond bleu nuit. L'écran titre n'apparaît qu'après la fin de la
            vidéo ou son passage manuel (bouton, clic, Échap/Entrée). -->
       <div id="screen-intro">
-        <video id="intro-video" src="intro.mp4?v=75" autoplay muted playsinline preload="auto"></video>
-        <button class="intro-btn" id="btn-intro-sound">🔊 Son</button>
-        <button class="intro-btn" id="btn-intro-skip">Passer l'intro ▸</button>
+        <video id="intro-video" src="intro.mp4?v=84" autoplay muted playsinline preload="auto"></video>
+        <button type="button" class="intro-btn" id="btn-intro-sound">🔊 Son</button>
+        <button type="button" class="intro-btn" id="btn-intro-skip">Passer l'intro ▸</button>
       </div>
+      <script>
+      /* ?v=84 — intro autonome : enregistree avant le script principal.
+         En v83, vendor/three.min.js en 404 tuait le script principal
+         (ReferenceError THREE ligne SKY74) avant initIntro() : aucun
+         handler, intro impossible a passer. Ici le passage ne depend
+         plus du moteur 3D. */
+      (function () {
+        window.__introSkipped84 = false;
+        function endIntro84() {
+          if (window.__introSkipped84) return;
+          window.__introSkipped84 = true;
+          var v = document.getElementById('intro-video');
+          if (v) { try { v.pause(); } catch (e) {} }
+          var s = document.getElementById('screen-intro');
+          if (s) { s.classList.add('hidden'); s.style.display = 'none'; }
+          if (typeof window.__syncIntroDone84 === 'function') window.__syncIntroDone84();
+        }
+        window.__endIntro84 = endIntro84;
+        var skip = document.getElementById('btn-intro-skip');
+        var sound = document.getElementById('btn-intro-sound');
+        var video = document.getElementById('intro-video');
+        if (skip) {
+          skip.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); endIntro84(); });
+          skip.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); endIntro84(); });
+        }
+        if (video) {
+          video.addEventListener('click', endIntro84);
+          video.addEventListener('ended', endIntro84);
+        }
+        if (sound) sound.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (!video) return;
+          video.muted = !video.muted;
+          if (!video.muted) { video.volume = 1; var p = video.play(); if (p && p.catch) p.catch(function () {}); }
+          this.textContent = video.muted ? '🔊 Son' : '🔇 Muet';
+        });
+        document.addEventListener('keydown', function (e) {
+          if (window.__introSkipped84) return;
+          if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); endIntro84(); }
+        }, true);
+      })();
+      </script>
 
       <!-- Accueil -->
       <div class="screen" id="screen-home">
@@ -394,9 +436,9 @@
 
     <!-- three.js STANDARD : builds classiques CDN officiels three.js r147
          (GLTFLoader + DRACOLoader officiels, décodeur Draco sur le même CDN). -->
-    <script src="vendor/three.min.js"></script>
-    <script src="vendor/GLTFLoader.js"></script>
-    <script src="vendor/DRACOLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/DRACOLoader.js"></script>
     <script>
 'use strict';
 /* =====================================================================
@@ -1094,7 +1136,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '83';
+var ASSET_VERSION = '84';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1215,7 +1257,7 @@ function checkLoadFinished() {
 var dracoLoader = null, gltfLoader = null;
 function makeLoader() {
   dracoLoader = new THREE.DRACOLoader();
-  dracoLoader.setDecoderPath('vendor/draco/');
+  dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/libs/draco/gltf/');
   dracoLoader.setDecoderConfig({ type: 'wasm' });
   gltfLoader = new THREE.GLTFLoader();
   gltfLoader.setDRACOLoader(dracoLoader);
@@ -17698,14 +17740,14 @@ var skyCloudMats74 = [], skyBeachMix74 = 0;   // ?v=74 : 0 = jour bleu ville, 1 
    la mer à l'est / proximité du sable x>=190) = ciel rose/violet doux,
    nuages rosés, soleil doré rosé — même direction de soleil partout
    (45/70/28, sprite + lumière), visibilité et intensités gardées. */
-var SKY74 = {
+var SKY74 = (typeof THREE !== 'undefined') ? {
   domeDay: new THREE.Color(0xffffff), domeBeach: new THREE.Color(0xff63c8),
   fogDay: new THREE.Color(0xa8d2f2), fogBeach: new THREE.Color(0xe79bd0),
   bgDay: new THREE.Color(0x8ec9ee), bgBeach: new THREE.Color(0xc98bd6),
   hemiDay: new THREE.Color(0xcfe4ff), hemiBeach: new THREE.Color(0xf6c9e2),
   sunDay: new THREE.Color(0xfff1d6), sunBeach: new THREE.Color(0xffd9b0),
   cloudBeach: new THREE.Color(0xffa8cf), sunSpriteBeach: new THREE.Color(0xff9fc0)
-};
+} : {}; /* ?v=84 : jamais de ReferenceError top-level si le CDN tombe */
 function applySkyGrade74(mix) {
   skyBeachMix74 = Math.max(0, Math.min(1, mix));
   var m = skyBeachMix74;
@@ -18100,7 +18142,7 @@ function buildV82() {
     var sgn = signMesh('MÉTRO', 6.8, 1.8, '#1d4fd1', true);
     sgn.position.set(mx, 5.1, mz - 5.2); G.add(sgn);
     var sgn2 = sgn.clone(); sgn2.rotation.y = Math.PI; sgn2.position.z = mz - 5.35; G.add(sgn2);
-    sgn3.position.set(mx, 3.55, mz - 5.25); G.add(sgn3);
+    /* ?v=84 : sgn3 supprime (panneau retire en v83, reference pendante qui tuait buildV82) */
     addRect(mx - 2.75, mz - 5.3, mx - 2.15, mz + 5.3, -2.8, 1.15);
     addRect(mx + 2.15, mz - 5.3, mx + 2.75, mz + 5.3, -2.8, 1.15);
     addRect(mx - 3.1, mz - 5.45, mx - 2.7, mz - 5.0, 0, 4.6);
@@ -19101,6 +19143,11 @@ function safeStep(name, fn) {
 }
 function animate() {
   requestAnimationFrame(animate);
+  /* ?v=84 : intro/accueil/chargement sont opaques — aucun rendu 3D
+     avant le démarrage. Le thread principal reste libre pour le clic
+     « Passer l'intro » et le décodage des assets (avant : scène
+     entière rendue derrière l'intro, clics retardés). */
+  if (!S.started) { if (clock) clock.getDelta(); return; }
   var dtRaw81 = Math.min(clock.getDelta(), 0.05);
   /* ?v=81 : dt lissé (fluidité générale, moins de saccades). */
   animate.dt81 = animate.dt81 === undefined ? dtRaw81 :
@@ -19401,9 +19448,12 @@ function startGame() {
    ne bloque jamais le jeu. Elle ne se rejoue jamais dans la session :
    endIntro() est définitif et rien ne réaffiche #screen-intro. */
 var introDone = false;
+window.__syncIntroDone84 = function () { introDone = true; };
+if (window.__introSkipped84) introDone = true;
 function endIntro() {
-  if (introDone) return;
+  if (introDone) { var s0 = $('screen-intro'); if (s0) s0.classList.add('hidden'); return; }
   introDone = true;
+  window.__introSkipped84 = true;
   var v = $('intro-video');
   if (v) { try { v.pause(); } catch (e) {} }
   var s = $('screen-intro');
