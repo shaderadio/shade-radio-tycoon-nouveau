@@ -769,7 +769,7 @@ var TOWERS67 = [
   { x: -178, z: -20,  v: 2, dir: 'E', city: 1 }, { x: -42, z: 36,   v: 4, dir: 'E', city: 1 },
   { x: -178, z: 120,  v: 6, dir: 'E', city: 1 }, { x: -178, z: 192, v: 1, dir: 'E', city: 1 },
   { x: 126,  z: 152,  v: 3, dir: 'W', city: 1 }, { x: 126, z: 208,  v: 2, dir: 'W', city: 1 },
-  { x: 30,   z: 240,  v: 4, dir: 'N', city: 1 }, { x: -106, z: -144, v: 5, dir: 'E', city: 1 },
+  { x: -106, z: -144, v: 5, dir: 'E', city: 1 }, // ?v=90 tour (30,240) supprimee en totalite : autoroute ouest en travers
   { x: 192, z: -150, v: 9,  dir: 'E' }, { x: 222, z: -150, v: 10, dir: 'W' },
   { x: 192, z: -75,  v: 10, dir: 'E' }, { x: 222, z: -75,  v: 8,  dir: 'W' },
   { x: 192, z: 0,    v: 8,  dir: 'E' }, { x: 222, z: 0,    v: 9,  dir: 'W' },
@@ -820,7 +820,7 @@ var BANLIEUE_DISTRICT69 = [176, -194, 238, 194];   // couvre avenue entière z �
    nettoyés : tout triangle du pack non plat au sol y est clippé,
    comme le district banlieue. Sols plats conservés sous l'eau,
    le sable et les trottoirs. */
-var CLEAN_RECTS69 = [BANLIEUE_DISTRICT69, [238, -285, 255, 285]]
+var CLEAN_RECTS69 = [BANLIEUE_DISTRICT69, [238, -285, 255, 285], [16, 231, 44, 249]] // ?v=90 parcelle tour supprimee gardee nettoyee
   .concat(BANLIEUE_ROADS67.slice(1).map(function (r) { return [158, r.z0 - 3.4, 238, r.z1 + 3.4]; }))
   .concat(TOWERS67.filter(function (t) { return t.city; }).map(towerParcel67));
 var BANLIEUE_TREES69 = [];
@@ -1136,7 +1136,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '89';
+var ASSET_VERSION = '90';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1191,7 +1191,17 @@ var FILES = [
   { key: 'tunnel-braithwaite-fab', label: 'Tunnel graffiti Braithwaite', path: 'tunnel-braithwaite-fab.glb', size: 344528 }, // ?v=83 vrai Fab 78132003
   { key: 'diner-fab', label: 'Diner américain', path: 'diner-fab.glb', size: 1220928 }, // ?v=83 vrai Fab 274e7e43 modules FBX assemblés
   { key: 'restaurant-plage-fab', label: 'Restaurant de plage', path: 'restaurant-plage-fab.glb', size: 2068336 }, // ?v=83 vrai Fab 58929554
-  { key: 'hopital-fab', label: 'Hôpital', path: 'hopital-fab.glb', size: 414836 } // ?v=85 vrai Fab ecba59cb apartment complex, brique -> pierre blanche, textures 512, Draco
+  { key: 'hopital-fab', label: 'Hôpital', path: 'hopital-fab.glb', size: 414836 }, // ?v=85 vrai Fab ecba59cb apartment complex, brique -> pierre blanche, textures 512, Draco
+  { key: 'montagne-falaise-huge-fab', label: 'Falaise nordique huge', path: 'montagne-falaise-huge-fab.glb', size: 2532100 }, // ?v=90 vrai Fab, textures 8K -> 1024
+  { key: 'montagne-falaise-massive-fab', label: 'Falaise nordique massive', path: 'montagne-falaise-massive-fab.glb', size: 2582072 }, // ?v=90 vrai Fab, textures 8K -> 1024
+  { key: 'rochers-mousse-fab', label: 'Rochers mousse', path: 'rochers-mousse-fab.glb', size: 1776796 }, // ?v=90 vrai Fab, herbe/mousse extraite pour pelouse
+  { key: 'montagne-fab', label: 'Montagne Fab', path: 'montagne-fab.glb', size: 458700 }, // ?v=90 vrai Fab 60487a72
+  { key: 'restaurant-fab', label: 'Restaurant Burger Pizza', path: 'restaurant-fab.glb', size: 6544000 }, // ?v=90 vrai Fab gratuit CC-BY, textures -> 512
+  { key: 'superette-fab', label: 'Supérette', path: 'superette-fab.glb', size: 3357620 }, // ?v=90 vrai Fab CC-BY 6twelve, textures -> 512
+  { key: 'hall-hopital-fab', label: 'Hall de l\'hôpital', path: 'hall-hopital-fab.glb', size: 726580 }, // ?v=90 vrai Fab licence Personnel gratuite (jeu non lucratif), simplify+draco
+  { key: 'garage-maison-fab', label: 'Garage derrière la maison', path: 'garage-maison-fab.glb', size: 4270736 }, // ?v=90 Old Man's Garage Fab, 434 Mo -> simplify/textures512/draco
+  { key: 'restaurant2-fab', label: 'Deuxième restaurant', path: 'restaurant2-fab.glb', size: 1716076 }, // ?v=90 vrai Fab licence Personnel gratuite, simplify+draco
+  { key: 'maison-test-fab', label: 'Intérieur maison test', path: 'maison-test-fab.glb', size: 10212340 } // ?v=90 vrai Fab licence standard gratuite, fichier ORIGINE tel quel (test)
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
 var loaded = {};   // key -> { status, gltf, loadedBytes }
@@ -2302,7 +2312,7 @@ function buildCollidersAndSurfaces() {
      dos z=292,6), auvent libre au-dessus du seuil (4,5 m),
      aucun blocage invisible sur le parking. */
   /* ?v=81 : hôpital gigantesque New York Block (36 x 24 m, 60 m). */
-  addRect(132, 272, 168, 296, 0, 60);
+  /* ?v=90 ancien collider hopital (132..168, 272..296) supprime : fantome, hopital nord-ouest, stade sud-est. */
   /* ?v=57 — AIRE DE JEUX : collider = emprise visible du tapis de
      sécurité du modèle (6,9 x 6,2 m), clôture basse avec ouverture nord. */
   addRect(-43.45, 279.9, -36.55, 286.1, 0, 4.3);
@@ -2545,13 +2555,27 @@ function buildCollidersAndSurfaces() {
      segment d'origine (masque), buissons/fleuris r = 0,55 x échelle.
      Déclarés aux RECTS donc au trait cyan (index spatial, voir
      guideRectBlocked) : le guide contourne arbres et haies. */
+  var seenVeg90 = {};
   VEGETATION_PLACEMENTS.concat(VEGETATION_MANUAL).forEach(function (v) {
     if (vegExcluded71(v)) return;   // ?v=71 : meme exclusion que les instances (mairie/cinema/maison inclus)
+    /* ?v=90 FANTOMES SUPPRIMES : memes filtres que buildVegetation
+       (dedupe 2,4 m + exclusion a moins de 3,2 m d'un palmier V74).
+       Avant, ces arbres etaient invisibles mais leur tronc bloquait
+       la voiture, notamment route plage sous les palmiers. */
+    if (typeof V74_PALMS !== 'undefined')
+      for (var pi90 = 0; pi90 < V74_PALMS.length; pi90++)
+        if (Math.hypot(v[1] - V74_PALMS[pi90][0], v[2] - V74_PALMS[pi90][1]) < 3.2) return;
+    var k90 = Math.round(v[1] / 2.4) + ',' + Math.round(v[2] / 2.4);
+    if (seenVeg90[k90]) return; seenVeg90[k90] = 1;
     var code = v[0], sc = Math.max(v[4], v[6]);
     if (code === 5) { addRect(v[7], v[8], v[9], v[10], 0, 1.3); return; }       // haie
     var r = (code <= 3) ? (code === 1 ? 0.45 : 0.35) * sc : 0.55 * sc;          // tronc / buisson
     addRect(v[1] - r, v[2] - r, v[1] + r, v[2] + r, 0, code <= 3 ? 2.5 : 1.2);
   });
+  addRect(-8, 322, 36, 352, 0, 7); // ?v=90 restaurant Fab sud, entree/parking nord libres
+  addRect(122, -288, 148, -262, 0, 4.5); // ?v=90 superette pres MadRidaz, entree nord libre
+  addRect(-98.3, 199.7, -90.7, 210.3, 0, 5.1); // ?v=90 garage derriere maison
+  addRect(54, 322, 90, 350, 0, 8); // ?v=90 deuxieme restaurant, entree nord libre
   addV74Colliders();   // ?v=74 : tours/stade/parking/parc/échangeur/jardinières
 }
 /* ?v=36 — grille du showroom MadRidaz (IGRIDS[4], cellule 0,25 m,
@@ -2916,6 +2940,8 @@ function groundHeightAt(x, z, py) {
      y -55,83, escalier interieur x 2756->2766, quai y -60,
      voie y -61,41. Aucune coque maison superposee. */
   if (py < -20 && x >= 2739 && x <= 2810 && z >= -10 && z <= 16) {
+    // ?v=90 interieur rame Fab praticable (future mission objet)
+    if (x >= 2752 && x <= 2774.8 && z >= -7.7 && z <= -4.2) return -60.3;
     if (z < -3.5) return -61.41;
     if (x < 2756) return -55.83;
     if (x < 2766 && z <= 5.2) return -55.83 - 4.17 * clamp((x - 2756) / 10, 0, 1);
@@ -4667,6 +4693,7 @@ function applyAsset(key, gltf) {
        enseigne HÔPITAL + croix + URGENCES. Intérieur conservé. */
     sc.visible = false;
   } else if (key === 'mobilier-hopital') {
+    sc.visible = false; // ?v=90 remplace par le hall Fab hospital_waiting_room
     sc.position.set(SHELL_HOPITAL_POS.x, HOPITAL_FLOOR, SHELL_HOPITAL_POS.z);
     scene.add(sc);
     registerShellFurniture(sc, function () { return 'hopital'; }, function () { return null; });
@@ -5033,6 +5060,13 @@ function applyAsset(key, gltf) {
     sc.traverse(function (o) { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; } });
     scene.add(sc);
     sc.updateMatrixWorld(true);
+    // ?v=90 porte rame cote quai ouverte (paire mesuree x2769,5..2771,3 z-4,17)
+    sc.traverse(function (o90) {
+      if (!/Door/.test(o90.name || '')) return;
+      var bb90 = new THREE.Box3().setFromObject(o90), c90 = bb90.getCenter(new THREE.Vector3());
+      if (Math.abs(c90.x - 2770.4) < 1.6 && Math.abs(c90.z + 4.2) < 1.2) o90.visible = false; // porte rame cote quai ouverte
+    });
+    buildMetroShell90(sc); // vrais materiaux Fab Floor/Tiles de la station
     sc.traverse(function (o) {
       if (!o.isMesh || /Door|gate|Chair|train/i.test(o.name || '')) return;
       var bb89 = new THREE.Box3().setFromObject(o);
@@ -5117,6 +5151,140 @@ function applyAsset(key, gltf) {
     scene.traverse(function (o) {
       if (o.name === 'MontagnesTaupeV75' || o.name === 'MontagnesLointainesV75') o.visible = false;
     });
+  } else if (key === 'montagne-falaise-huge-fab' || key === 'montagne-falaise-massive-fab' ||
+             key === 'rochers-mousse-fab' || key === 'montagne-fab') {
+    /* ?v=90 MONTAGNES FAB (composition type photo du modele site) :
+       falaises nordiques en chaine derriere la mer (vue depuis les
+       ponts du canal en passant), ouest et nord de la ville, rochers
+       mousse aux berges. Remplace TOUTES les montagnes maison
+       (spheres taupe) et Kenney. Ocean Fab en attente de code. */
+    var mGrp90 = new THREE.Group(); mGrp90.name = 'MontagnesFabV90_' + key;
+    mGrp90.userData.srtZone60 = 'out'; scene.add(mGrp90);
+    function mount90(x, z, scale, ry, yOff) {
+      var c = sc.clone(true);
+      c.scale.setScalar(scale); c.rotation.y = ry;
+      c.position.set(x, yOff || 0, z);
+      c.traverse(function (o) {
+        if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false;
+          (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
+            if (mt) { mt.fog = false; mt.metalness = 0; if (key === 'montagne-fab' && mt.color) mt.color.set(0x8a7a68); mt.needsUpdate = true; } }); }
+      });
+      mGrp90.add(c);
+    }
+    if (key === 'montagne-falaise-huge-fab') { // 13,7 x 8,9 x 8,5 m natif
+      mount90(660, -60, 13, -Math.PI / 2, -6);   // est, face aux ponts/plage
+      mount90(690, 190, 11, -Math.PI / 2 + 0.4, -6);
+      mount90(-570, 90, 13, Math.PI / 2, -6);    // ouest
+      mount90(-540, -260, 11, Math.PI / 2 - 0.4, -6);
+      mount90(60, -580, 13, 0, -6);              // nord
+      mount90(-300, -560, 11, 0.4, -6);
+    } else if (key === 'montagne-falaise-massive-fab') { // 22,6 x 33,6 x 37,5 m natif
+      mount90(640, 330, 4.2, -Math.PI / 2, -8);
+      mount90(700, -300, 3.8, -Math.PI / 2 + 0.5, -8);
+      mount90(-560, -90, 4.2, Math.PI / 2, -8);
+      mount90(330, -570, 4.0, 0.3, -8);
+    } else if (key === 'montagne-fab') { // crete 2,5 x 1,5 x 9,1 m natif, echelle x22
+      mount90(610, 60, 22, 0.2, -4);
+      mount90(-520, 300, 20, -0.3, -4);
+      mount90(-80, -540, 22, Math.PI / 2, -4);
+    } else { // rochers mousse 3,0 x 0,28 x 1,6 m : berges/ponts/plage, hors routes
+      [[255, -190, 7, 0.4], [255, 90, 8, -0.3], [255, 210, 7, 0.9],
+       [238, -70, 6, 0.2], [238, 150, 7, -0.5], [-452, 40, 9, 0.3],
+       [-452, -160, 8, -0.4], [120, -300, 8, 0.6]].forEach(function (r90) {
+        mount90(r90[0], r90[1], r90[2], r90[3], -0.4);
+      });
+    }
+    scene.traverse(function (o) {
+      if (o.name === 'MontagnesTaupeV75' || o.name === 'MontagnesLointainesV75' ||
+          o.name === 'MontagnesKenneyV76') o.visible = false; // ?v=90 plus aucune montagne maison
+    });
+  } else if (key === 'restaurant-fab') {
+    /* ?v=90 RESTAURANT FAB gratuit CC-BY (BurgerPiz) : nouvelle map
+       sud, entre diner et stade, entree face a la route retour z296.
+       Modele diorama 408 x 270 m natif -> echelle 0,14 (57 x 38 m). */
+    sc.name = 'RestaurantFabV90'; sc.userData.srtZone60 = 'out';
+    sc.scale.setScalar(0.14); sc.rotation.y = Math.PI;
+    sc.position.set(14, 0.25, 336);
+    sc.traverse(function (o) {
+      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
+          if (mt) { mt.metalness = 0; mt.needsUpdate = true; } }); }
+    });
+    scene.add(sc);
+    var rsgn90 = signMesh('RESTAURANT', 15, 2.2, '#8c1d40', true);
+    rsgn90.position.set(14, 6.2, 315.5); rsgn90.rotation.y = Math.PI; scene.add(rsgn90);
+  } else if (key === 'superette-fab') {
+    /* ?v=90 SUPERETTE FAB CC-BY (6twelve) pres du Local MadRidaz :
+       parcelle sud libre (aucun batiment a supprimer), entree face
+       nord vers le Local et la rue est. Diorama 132 x 165 m natif
+       -> echelle 0,22 (29 x 36 m, haut. 4,1 m), parking inclus. */
+    sc.name = 'SuperetteFabV90'; sc.userData.srtZone60 = 'out';
+    sc.scale.setScalar(0.22); sc.rotation.y = Math.PI;
+    sc.position.set(135, 0.22, -274);
+    sc.traverse(function (o) {
+      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
+          if (mt) { mt.metalness = 0; mt.needsUpdate = true; } }); }
+    });
+    scene.add(sc);
+    var ssgn90 = signMesh('SUPÉRETTE', 11, 1.8, '#0b7a43', true);
+    ssgn90.position.set(135, 5.4, -255.5); ssgn90.rotation.y = Math.PI; scene.add(ssgn90);
+  } else if (key === 'hall-hopital-fab') {
+    /* ?v=90 HALL HOPITAL FAB (hospital waiting room, licence
+       Personnel gratuite) : remplace le hall existant a l'entree de
+       l'hopital, dans la coque quinconce (700,-60). Natif
+       17,3 x 19,2 m, haut. 4,65 -> echelle 0,72 (12,4 x 13,8 m). */
+    sc.name = 'HallHopitalFabV90'; sc.userData.srtZone60 = 'hopital';
+    sc.scale.setScalar(0.72);
+    sc.position.set(SHELL_HOPITAL_POS.x + 0.86, HOPITAL_FLOOR + 0.72, SHELL_HOPITAL_POS.z - 0.35);
+    sc.traverse(function (o) {
+      if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
+          if (mt) { mt.metalness = 0; mt.needsUpdate = true; } }); }
+    });
+    scene.add(sc);
+  } else if (key === 'garage-maison-fab') {
+    /* ?v=90 GARAGE FAB (Old Man's Garage) juste derriere la maison
+       de Naya (parcelle -94,5/188) : centre (-94,5, 205), natif
+       7,6 x 10,7 m, haut. 5,1, echelle reelle 1, entrees fermees
+       (README du fichier). */
+    sc.name = 'GarageMaisonFabV90'; sc.userData.srtZone60 = 'out';
+    sc.position.set(-94.5, 0.05, 208.85);
+    sc.traverse(function (o) {
+      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
+          if (mt) { mt.metalness = 0; mt.needsUpdate = true; } }); }
+    });
+    scene.add(sc);
+    var gsgn90 = signMesh('GARAGE', 5.5, 1.0, '#3a3f47', true);
+    gsgn90.position.set(-94.5, 4.4, 199.4); gsgn90.rotation.y = Math.PI; scene.add(gsgn90);
+  } else if (key === 'restaurant2-fab') {
+    /* ?v=90 DEUXIEME RESTAURANT FAB (licence Personnel gratuite),
+       pas trop loin du premier (14,336) : a l'est, centre (72,336),
+       entree face nord vers la route retour z296. Natif 92 x 96 m,
+       haut. 19 -> echelle 0,42 (39 x 40 m, haut. 8 m). */
+    sc.name = 'Restaurant2FabV90'; sc.userData.srtZone60 = 'out';
+    sc.scale.setScalar(0.42); sc.rotation.y = Math.PI;
+    sc.position.set(72, 0.2, 336);
+    sc.traverse(function (o) {
+      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
+          if (mt) { mt.metalness = 0; mt.needsUpdate = true; } }); }
+    });
+    scene.add(sc);
+    var r2sgn90 = signMesh('RESTAURANT', 13, 2.0, '#14532d', true);
+    r2sgn90.position.set(72, 7.2, 315.5); r2sgn90.rotation.y = Math.PI; scene.add(r2sgn90);
+  } else if (key === 'maison-test-fab') {
+    /* ?v=90 INTERIEUR MAISON TEST FAB (licence standard gratuite) :
+       fichier ORIGINE tel quel, textures et placement natifs
+       (echelle 1, aucune retouche), pose dans la coque maison
+       quinconce pour test. Natif 43 x 31,9 m, haut. 19. */
+    sc.name = 'MaisonTestFabV90'; sc.userData.srtZone60 = 'maison';
+    sc.position.set(SHELL_HOUSE_POS.x, HOUSE_FLOOR_RDC + 5, SHELL_HOUSE_POS.z);
+    sc.traverse(function (o) {
+      if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; }
+    });
+    scene.add(sc);
   } else if (key === 'voilier' || key === 'peniche') {
     /* ?v=76 : vrais bateaux gratuits licence vérifiée, animation
        existante conservée (v74Anim.boat / canalBoats). */
@@ -7103,8 +7271,8 @@ var extMats = null;
 function ensureExtTex() {
   if (extMats) return extMats;
   extMats = {
-    herbeDiff: houseTex('ext-herbe-naya-diff.jpg', true, 1, 1, extSolid('#63963a')), // ?v=31 : herbe fournie par Naya
-    herbeNor: houseTex('ext-herbe-naya-nor.jpg', false, 1, 1, flatNorImg),
+    herbeDiff: houseTex('ext-herbe-fab-montagne-diff.jpg', true, 1, 1, extSolid('#63963a')), // ?v=90 herbe/mousse du fichier Fab montagnes (mossy rocks)
+    herbeNor: houseTex('ext-herbe-fab-montagne-nor.jpg', false, 1, 1, flatNorImg), // ?v=90 normale du meme fichier Fab
     herbeArm: houseTex('ext-herbe-naya-arm.jpg', false, 1, 1, midArmImg),
     /* ?v=52 — herbe Poly Haven « leafy_grass » (?v=26, fichiers déjà
        publiés) réintégrée pour être MÉLANGÉE à celle de Naya en
@@ -10164,7 +10332,7 @@ var DECOR_NY81 = [];
   for (var z = -220; z <= 200; z += 42) { put(78.6, z, Math.PI / 2); put(91.5, z + 21, -Math.PI / 2); }
   for (var x = -180; x <= 200; x += 44) { put(x, -97.4, 0); put(x + 22, -110.5, Math.PI); }
   for (var z2 = -170; z2 <= 170; z2 += 40) { put(199.6, z2 + 12, Math.PI / 2); put(216.4, z2 - 8, -Math.PI / 2); }
-  [-260, -205, -150, -80, -25, 30, 85, 140, 195, 275].forEach(function (pz) { put(255.4, pz, -Math.PI / 2); }); // ?v=83 bord est, route plage libre
+  [-260, -205, -150, -80, -25, 30, 85, 140, 195, 275].forEach(function (pz) { put(257.8, pz, -Math.PI / 2); }); // ?v=90 hors promenade/route plage x251..255, sur le sable
   [[-140,262],[-92,262],[-86,266],[-54,266],[112,-212],[108,-240],[118,-47],[118,-31],
    [62,-47],[62,-31],[144,262],[156,262],[-148,262],[-182,262]].forEach(function (q) { put(q[0], q[1], 0); });
 })();
@@ -10445,7 +10613,8 @@ function buildVilleCouleur74() {
   // garde-corps jaunes sur les deux bords de chaque côté
   function rail81(w, d, x, z) {
     var m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.55, d), mat(0xffc24d, 0.5, 0.3));
-    m.position.set(x, 7.68, z); m.castShadow = true; sq81.add(m); // ?v=86 base posée sur le tablier
+    m.position.set(x, 7.68, z); m.castShadow = true; m.name = 'GardeCorpsEchangeurV90'; sq81.add(m);
+    addRect(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 7.3, 8.15); // ?v=90 bordure solide, jamais de chute
   }
   /* ?v=82 (photo 7EA22061 : barriere bloque) : garde-corps
      interieurs OUVERTS aux raccords des rampes (nord x79..91,
@@ -10453,13 +10622,16 @@ function buildVilleCouleur74() {
   /* ?v=86 (photos Naya : rambardes en plein milieu) : TOUTES les
      bouches ouvertes — nord (rampes), ouest (autoroute + rampes),
      est (rampes) ; coins intérieurs dégagés pour tourner. */
-  rail81(21, 0.35, 62, 215.9); rail81(21, 0.35, 108, 215.9); // ?v=88 bords 12,6 m, bouches larges virage
-  rail81(14, 0.35, 65.5, 228.1); rail81(14, 0.35, 104.5, 228.1);
-  rail81(60, 0.35, 85, 275.9); rail81(72.6, 0.35, 85, 288.1);
-  rail81(0.35, 17, 48.9, 230.5); rail81(0.35, 17, 48.9, 273.5); // ?v=88 bouche ouest large
-  rail81(0.35, 15, 61.1, 233.5); rail81(0.35, 15, 61.1, 270.5);
-  rail81(0.35, 17, 121.1, 230.5); rail81(0.35, 17, 121.1, 273.5); // ?v=88 bouche est large
-  rail81(0.35, 15, 108.9, 233.5); rail81(0.35, 15, 108.9, 270.5);
+  /* ?v=90 continuite totale des bordures : chaque bord exterieur et
+     interieur est bouche jusqu'aux bouches des rampes (12,6 m libres),
+     aucun trou aux coins ou la voiture tombait / reapparaissait en bas. */
+  rail81(30, 0.35, 63.7, 215.9); rail81(30, 0.35, 106.3, 215.9); // nord ext, bouche rampe nord x78,7..91,3
+  rail81(17.4, 0.35, 70, 228.1); rail81(17.4, 0.35, 100, 228.1); // nord int
+  rail81(47.4, 0.35, 85, 275.9); rail81(72.6, 0.35, 85, 288.1);    // sud int/ext
+  rail81(0.35, 30, 48.9, 230.7); rail81(0.35, 30, 48.9, 273.3);  // ouest ext, bouche autoroute z245,7..258,3
+  rail81(0.35, 15.4, 61.1, 236); rail81(0.35, 15.4, 61.1, 268);  // ouest int
+  rail81(0.35, 30, 121.1, 230.7); rail81(0.35, 30, 121.1, 273.3);// est ext, bouche rampe est
+  rail81(0.35, 15.4, 108.9, 236); rail81(0.35, 15.4, 108.9, 268);// est int
   // marquages centraux droits
   var dashes = [];
   for (var dx81 = 58; dx81 <= 112; dx81 += 6) {
@@ -10486,6 +10658,33 @@ function buildVilleCouleur74() {
     }
     var rib = v74Ribbon(pts, 12.6, rampMat76, name); // ?v=88 rampe 12,6 m
     rib.castShadow = true; rib.receiveShadow = true; sq81.add(rib); stats.meshes++;
+    /* ?v=90 bordures/garde-corps solides des DEUX cotes de chaque
+       montee/descente, segmentes suivant la pente reelle (smoothstep),
+       rects a la hauteur du segment : on ne tombe plus sur le cote. */
+    (function () {
+      var dl90 = Math.hypot(x1 - x0, z1 - z0) || 1;
+      var nx90 = -(z1 - z0) / dl90, nz90 = (x1 - x0) / dl90;
+      var n90 = 14;
+      for (var i90 = 0; i90 < n90 - 1; i90++) { // dernier segment bouche tablier libre au virage
+        var t90a = i90 / n90, t90b = (i90 + 1) / n90;
+        var e90a = t90a * t90a * (3 - 2 * t90a), e90b = t90b * t90b * (3 - 2 * t90b);
+        var ax90 = x0 + (x1 - x0) * t90a, az90 = z0 + (z1 - z0) * t90a, ay90 = 7.4 + (0.05 - 7.4) * e90a;
+        var bx90 = x0 + (x1 - x0) * t90b, bz90 = z0 + (z1 - z0) * t90b, by90 = 7.4 + (0.05 - 7.4) * e90b;
+        [-6.1, 6.1].forEach(function (off90) {
+          var segLen90 = Math.hypot(bx90 - ax90, bz90 - az90) + 0.35;
+          var rm90 = new THREE.Mesh(new THREE.BoxGeometry(segLen90, 0.55, 0.35), mat(0xffc24d, 0.5, 0.3));
+          rm90.position.set((ax90 + bx90) / 2 + nx90 * off90, (ay90 + by90) / 2 + 0.28, (az90 + bz90) / 2 + nz90 * off90);
+          rm90.rotation.order = 'YZX';
+          rm90.rotation.y = -Math.atan2(bz90 - az90, bx90 - ax90);
+          rm90.rotation.z = Math.atan2(by90 - ay90, Math.hypot(bx90 - ax90, bz90 - az90));
+          rm90.castShadow = true; rm90.name = 'GardeCorpsRampeV90'; sq81.add(rm90);
+          var rx90 = (ax90 + bx90) / 2 + nx90 * off90, rz90 = (az90 + bz90) / 2 + nz90 * off90;
+          var hx90 = Math.abs(bx90 - ax90) / 2 + 0.2, hz90 = Math.abs(bz90 - az90) / 2 + 0.2;
+          addRect(rx90 - hx90, rz90 - hz90, rx90 + hx90, rz90 + hz90,
+            Math.min(ay90, by90) - 0.15, Math.max(ay90, by90) + 0.85);
+        });
+      }
+    })();
     // piliers sous la rampe
     [0.25, 0.55, 0.85].forEach(function (tt) {
       var px = x0 + (x1 - x0) * tt, pz = z0 + (z1 - z0) * tt;
@@ -13079,7 +13278,7 @@ function maybeBuildTraffic() {
   });
   parkedSpots.push(['jeep2', -52, 344, Math.PI / 2]);   // buggy Willys devant le diner
   parkedSpots.push(['jeep2', -366, 288, 0]);            // buggy pres du parc
-  parkedSpots.push(['jeep2', 259.5, -150, Math.PI]);    // ?v=83 buggy sur sable, pas sur route plage
+  parkedSpots.push(['jeep2', 256.5, -150, Math.PI]);    // ?v=90 buggy sur sable sec, hors eau/route plage
   parkedSpots.forEach(function (sp, i) {
     var key = vehicleTemplates[sp[0]] ? sp[0] : avail[i % avail.length];
     var v = cloneVehicle(key);
@@ -14854,8 +15053,13 @@ function updateCamera(dt) {
       floorY = STUDIO_FLOOR_RDC; ceilH = 3.20;
       room = { x0: -5.0, z0: -2.5, x1: 5.0, z1: 2.5 };
     } else if (playerZone() === 'metro') { // ?v=89 station Fab: clamp dans la station, jamais hall studio
-      floorY = -60; ceilH = 10.5;
-      room = { x0: -33, z0: -10, x1: 34, z1: 13 };
+      if (player.position.z < -4.2) { // ?v=90 dans la rame: camera dans la rame
+        floorY = -60.3; ceilH = 3.1;
+        room = { x0: -20.5, z0: -9.7, x1: 1.8, z1: -6.3 };
+      } else {
+        floorY = -60; ceilH = 10.5;
+        room = { x0: -33, z0: -10, x1: 34, z1: 13 };
+      }
     } else {   // hall du rez-de-chaussée
       floorY = STUDIO_FLOOR_RDC; ceilH = 3.90;
       room = { x0: 3.35, z0: -18.15, x1: 14.15, z1: 18.15 };
@@ -15660,18 +15864,26 @@ function defineInteractables() {
     }
   });
   SRT2.registerInteractable({
-    id: 'metro-train', radius: 6,
-    pos: function () { return { x: 2763, z: -2.8 }; }, // ?v=89 quai face au train Fab
-    available: function () { return S.mode === 'foot' && S.isInside === 'metro' && !S.sitting; },
-    label: function () { return 'Monter dans le métro'; },
-    sub: function () { return 'Shade Radio Line'; },
+    id: 'metro-train', radius: 3.2,
+    pos: function () { return { x: 2770.4, z: -3.1 }; }, // ?v=90 porte ouverte mesuree
+    available: function () { return S.mode === 'foot' && S.isInside === 'metro' && !S.sitting && player.position.z > -4.2; },
+    label: function () { return 'Monter dans la rame'; },
+    sub: function () { return 'Portes ouvertes · Shade Radio Line'; },
     action: function () {
-      toast('Le métro Shade Radio Line arrive… prochain arrêt : le quartier ouest !', 4600);
-      fadeTransition(function () {
-        S.isInside = null;
-        player.position.set(-331.5, 0, -104);
-        playerHeading = Math.PI / 2; player.rotation.y = playerHeading; camYaw = playerHeading;
-      }, 900).then(function () { saveGame(); });
+      player.position.set(2770.4, -60.3, -4.85); // ?v=90 seuil interieur, aucune propulsion hors map
+      playerHeading = Math.PI; player.rotation.y = playerHeading; camYaw = playerHeading;
+      toast('Vous êtes dans la rame. Explorez-la librement.', 4200);
+    }
+  });
+  SRT2.registerInteractable({
+    id: 'metro-train-sortie', radius: 3.2,
+    pos: function () { return { x: 2770.4, z: -4.85 }; },
+    available: function () { return S.mode === 'foot' && S.isInside === 'metro' && !S.sitting && player.position.z < -4.2; },
+    label: function () { return 'Descendre sur le quai'; },
+    sub: function () { return 'Station Shade Radio'; },
+    action: function () {
+      player.position.set(2770.4, -60, -3.15);
+      playerHeading = 0; player.rotation.y = playerHeading; camYaw = playerHeading;
     }
   });
   SRT2.registerInteractable({
@@ -16070,7 +16282,7 @@ function carVehiclePenetration(x, z, heading) {
   var aHalf = [a.hx + margin, a.hz + margin];
   var worst = 0;
   function consider(o) {
-    if (!o || o === sedan || !o.hit || !o.group) return;
+    if (!o || o === sedan || !o.hit || !o.group || !o.group.visible) return; // ?v=90 jamais de voiture fantome
     if (Math.abs(o.group.position.y - sedan.group.position.y) > 2.5) return; // ?v=82 : pas de choc fantome entre tablier et sol
     var th = o.group.rotation.y, b = o.hit;
     var bcx = o.group.position.x + Math.cos(th) * b.cx + Math.sin(th) * b.cz;
@@ -16288,8 +16500,9 @@ function updateCar(dt) {
   /* ?v=81 : garde-corps échangeur — ramenée sur le tablier/rampe. */
   var riCar81 = rampInfo81(res.x, res.z, v.group.position.y);
   var targetY81 = groundHeightAt(res.x, res.z, v.group.position.y);
-  if (targetY81 > 2.2 && riCar81 && riCar81.lat > 6.0) { // ?v=88 croiser/tourner sur 12,6 m, rappel au bord seulement
-    var pull81 = (riCar81.lat - 6.0) / riCar81.lat;
+  var lim90 = Math.max(5.2, 6.3 - v.group.position.y * 0.15);
+  if (v.group.position.y > 0.6 && riCar81 && riCar81.lat > lim90) { // ?v=90 bordures solides partout, jamais de chute
+    var pull81 = (riCar81.lat - lim90) / riCar81.lat;
     res.x += (riCar81.cx - res.x) * pull81;
     res.z += (riCar81.cz - res.z) * pull81;
     targetY81 = groundHeightAt(res.x, res.z, v.group.position.y);
@@ -18120,8 +18333,9 @@ function buildV82() {
     deck.position.set(-92.5, 7.05, 252); // ?v=86 par l'ouest deck.castShadow = true; deck.receiveShadow = true;
     deck.name = 'AutorouteOuestV82'; G.add(deck);
     [245.9, 258.1].forEach(function (rz) { // ?v=88 bords autoroute 12,6 m
-      var rail = box82(G, 293, 0.55, 0.35, 0xffc24d, -95, 7.68, rz, 0.5); // ?v=86 base sur tablier // ?v=83 bouche ouest libre
+      var rail = box82(G, 293, 0.55, 0.35, 0xffc24d, -95, 7.68, rz, 0.5);
       rail.name = 'GardeCorpsAutorouteV82';
+      addRect(-241.5, rz - 0.18, 51.5, rz + 0.18, 7.3, 8.15); // ?v=90 solide des deux cotes
     });
     for (var px2 = -235; px2 <= 50; px2 += 28.5) {
       cyl82(G, 0.85, 1.05, 7.0, 0xcbd5de, px2, 3.5, 243.2, 12); // ?v=88 paires hors tablier 12,6 m
@@ -18180,10 +18394,21 @@ function buildV82() {
     link86.position.set(-324, 0.04, 252); link86.receiveShadow = true;
     link86.name = 'RaccordAutorouteBoulevardV86'; G.add(link86);
     addSurface(-345, 247.25, -303, 256.75, 0.08);
-    /* ?v=86 garde-corps de descente, aux bords seulement */
-    [245.9, 258.1].forEach(function (rz86) { // ?v=88 bords descente 12,6 m
-      var dr86 = box82(G, 65.4, 0.55, 0.35, 0xffc24d, -272.5, 4.05, rz86, 0.5);
-      dr86.rotation.z = Math.atan2(7.35, 65);
+    /* ?v=90 garde-corps de descente ouest segmentes suivant la pente
+       reelle, des deux cotes, solides (rects par segment). */
+    [245.9, 258.1].forEach(function (rz86) {
+      for (var i90 = 0; i90 < 11; i90++) { // bouche autoroute libre au virage
+        var t90a = i90 / 12, t90b = (i90 + 1) / 12;
+        var e90a = t90a * t90a * (3 - 2 * t90a), e90b = t90b * t90b * (3 - 2 * t90b);
+        var ax90 = -305 + t90a * 65, bx90 = -305 + t90b * 65;
+        var ay90 = 0.05 + e90a * 7.35, by90 = 0.05 + e90b * 7.35;
+        var dr90 = box82(G, Math.hypot(bx90 - ax90, by90 - ay90) + 0.35, 0.55, 0.35, 0xffc24d,
+          (ax90 + bx90) / 2, (ay90 + by90) / 2 + 0.28, rz86, 0.5);
+        dr90.rotation.z = Math.atan2(by90 - ay90, bx90 - ax90);
+        dr90.name = 'GardeCorpsDescenteV90';
+        addRect(ax90 - 0.2, rz86 - 0.18, bx90 + 0.2, rz86 + 0.18,
+          Math.min(ay90, by90) - 0.15, Math.max(ay90, by90) + 0.85);
+      }
     });
   })();
   /* --- Diner extérieur entre les deux maps (274e7e43) --- */
@@ -18331,10 +18556,11 @@ function buildV83() {
   under83.rotation.x = -Math.PI / 2;
   under83.position.set(-105, -0.04, 65);
   under83.receiveShadow = true; under83.name = 'SolContinuV83'; G.add(under83);
-  // Parvis MadRidaz continu pave (en plus de la dalle restauree).
-  var apron83 = new THREE.Mesh(new THREE.BoxGeometry(42, 0.07, 42),
-    new THREE.MeshStandardMaterial({ map: tex83(T.pavesDiff || T.bordureDiff || T.herbeDiff, 21, 21), roughness: 0.95 }));
-  apron83.position.set(124, 0.015, -226); apron83.receiveShadow = true;
+  // Parvis MadRidaz pave EXTERIEUR seulement (ouest de la facade) :
+  // ?v=90 ne couvre plus le showroom, sol marbre d'origine v38 visible.
+  var apron83 = new THREE.Mesh(new THREE.BoxGeometry(20, 0.07, 42),
+    new THREE.MeshStandardMaterial({ map: tex83(T.pavesDiff || T.bordureDiff || T.herbeDiff, 10, 21), roughness: 0.95 }));
+  apron83.position.set(113, 0.015, -226); apron83.receiveShadow = true;
   apron83.name = 'ParvisMadRidazV83'; G.add(apron83);
   addSurface(103, -247, 145, -205, 0.05);
   // Etang du parc : bordure pierre lisible, pas un plat bleu.
@@ -18351,10 +18577,9 @@ function buildV83() {
   // Piliers echangeur/autoroute : colliders a leurs vraies places.
   [[47,214],[123,214],[47,290],[123,290],[47,252],[123,252]
   ].forEach(function (pp) { addRect(pp[0] - 1.15, pp[1] - 1.15, pp[0] + 1.15, pp[1] + 1.15, 0, 7.0); }); // ?v=89 colliders = piliers visibles hors voies
-  for (var px83 = -235; px83 <= 50; px83 += 28.5) {
-    addRect(px83 - 0.95, 276.65, px83 + 0.95, 278.55, 0, 7.0);
-    addRect(px83 - 0.95, 285.45, px83 + 0.95, 287.35, 0, 7.0);
-  }
+  /* ?v=90 colliders piliers z277/286 supprimes : fantomes sans visuel
+     (ancienne autoroute sud) en travers des abords de la route retour.
+     Les vrais piliers autoroute ouest z243/261 ont leurs rects en buildV82. */
   // Barrieres circuit ovale : segments solides, entree sud-ouest libre.
   for (var ci83 = 0; ci83 < 40; ci83++) {
     var ca83 = ci83 / 40 * Math.PI * 2;
@@ -18478,6 +18703,56 @@ function buildDiner82() {
   var js = signMesh('JUKEBOX', 1.7, 0.55, '#111318', true);
   js.position.set(15.6, 2.65, -8.5); js.rotation.y = -Math.PI / 2; G.add(js);
 }
+
+function buildMetroShell90(sc90) {
+  if (!scene || scene.getObjectByName('MetroShellV90')) return;
+  var floorMat90 = null, tileMat90 = null;
+  sc90.traverse(function (o90) {
+    if (!o90.isMesh || !o90.material) return;
+    var mats90 = Array.isArray(o90.material) ? o90.material : [o90.material];
+    mats90.forEach(function (m90) {
+      if (!m90) return;
+      if (m90.name === 'Floor' && !floorMat90) floorMat90 = m90;
+      if (m90.name === 'Tiles' && !tileMat90) tileMat90 = m90;
+    });
+  });
+  var G90 = new THREE.Group(); G90.name = 'MetroShellV90'; G90.userData.srtZone60 = 'metro'; scene.add(G90);
+  function mat90(base90, rx90, ry90, tint90) {
+    var m90;
+    if (base90) {
+      m90 = base90.clone();
+      if (m90.map) { m90.map = m90.map.clone(); m90.map.wrapS = m90.map.wrapT = THREE.RepeatWrapping; m90.map.repeat.set(rx90, ry90); m90.map.needsUpdate = true; }
+    } else m90 = new THREE.MeshStandardMaterial({ color: tint90 || 0xcfd4d6, roughness: 0.82 });
+    if (tint90 && m90.color) m90.color.setHex(tint90);
+    m90.metalness = 0; m90.roughness = Math.max(m90.roughness || 0.8, 0.72);
+    m90.side = THREE.DoubleSide;
+    return m90;
+  }
+  function plane90(name90, w90, h90, x90, y90, z90, rx90, ry90, base90, repX90, repY90, fade90) {
+    var mesh90 = new THREE.Mesh(new THREE.PlaneGeometry(w90, h90), mat90(base90, repX90, repY90, base90 === floorMat90 ? 0x8f979c : 0xb9bfc2));
+    mesh90.name = name90; mesh90.position.set(x90, y90, z90); mesh90.rotation.set(rx90, ry90, 0);
+    mesh90.receiveShadow = true; mesh90.frustumCulled = false; G90.add(mesh90);
+    if (fade90) registerFadeWall(mesh90, x90 - w90 / 2, z90 - 0.25, x90 + w90 / 2, z90 + 0.25, 'metro', y90 - h90 / 2, y90 + h90 / 2, 'wall');
+    return mesh90;
+  }
+  // Sols raccordes au vrai sol Fab (Tiles), continus mezzanine -> escalier -> quai
+  plane90('SolMezzanineV90', 16.5, 8.8, 2747.8, -55.815, 0.85, -Math.PI / 2, 0, floorMat90 || tileMat90, 8, 4.5, false);
+  plane90('SolQuaiV90', 42.5, 8.8, 2786.8, -59.985, 0.85, -Math.PI / 2, 0, floorMat90 || tileMat90, 21, 4.5, false);
+  var stair90 = plane90('SolEscalierV90', 10.6, 8.8, 2761, -57.9, 0.85, -Math.PI / 2, 0, floorMat90 || tileMat90, 5.5, 4.5, false);
+  stair90.rotation.z = Math.atan2(4.17, 10); // pente mezzanine -> quai, aucun raccord noir
+  // Deco pierre/carrelage metro realiste : murs sud/ouest/est + plafond, fini le vide noir
+  plane90('MurSudMetroV90', 68, 10.2, 2773.8, -55.1, 5.28, 0, Math.PI, tileMat90, 34, 5, true);
+  plane90('MurOuestMetroV90', 13.8, 10.2, 2740.1, -55.1, -1.4, 0, Math.PI / 2, tileMat90, 7, 5, true);
+  plane90('MurEstMetroV90', 13.8, 10.2, 2807.4, -55.1, -1.4, 0, -Math.PI / 2, tileMat90, 7, 5, true);
+  plane90('PlafondMetroV90', 68, 13.8, 2773.8, -50.05, -1.4, Math.PI / 2, 0, tileMat90, 34, 7, true);
+  // Bandeau pierre sombre + liseret bleu station, continu sur le mur sud
+  var band90 = new THREE.Mesh(new THREE.BoxGeometry(68, 0.55, 0.12),
+    new THREE.MeshStandardMaterial({ color: 0x24425f, roughness: 0.65 }));
+  band90.name = 'BandeauMetroV90'; band90.position.set(2773.8, -56.65, 5.18); G90.add(band90);
+  var trim90 = new THREE.Mesh(new THREE.BoxGeometry(68, 0.16, 0.14),
+    new THREE.MeshStandardMaterial({ color: 0xd8b25c, roughness: 0.45, metalness: 0.25 }));
+  trim90.name = 'LiseretMetroV90'; trim90.position.set(2773.8, -56.3, 5.17); G90.add(trim90);
+}
 function buildMetro82() {
   if (!scene || scene.getObjectByName('MetroV82')) return;
   var G = new THREE.Group(); G.name = 'MetroV82'; G.userData.srtZone60 = 'metro';
@@ -18490,16 +18765,24 @@ function buildMetro82() {
   addRect(2806.8, -10, 2808, 16, -62, -50);          // mur est
   addRect(2739, -9.2, 2808, -8.0, -62, -50);         // mur nord derriere train
   addRect(2739, 14.6, 2808, 15.8, -62, -50);         // mur sud
-  addRect(2756, 5.2, 2808, 15.8, -62, -50);          // sud du quai: pas de vide
+  addRect(2739, 5.2, 2808, 15.8, -62, -50);          // ?v=90 mur sud station complet, pas de vide noir
   // portillons natifs : corps solides, passages libres entre eux
   [-0.38, 0.73, 1.95, 3.06].forEach(function (gz) {
     addRect(2754.45, gz - 0.08, 2756.05, gz + 0.08, -55.9, -54.6); // ?v=89 passage libre entre corps
   });
   addRect(2754.45, -3.5, 2756.05, -0.62, -55.9, -54.6); // bords ligne portillons
   addRect(2754.45, 3.3, 2756.05, 5.2, -55.9, -54.6);
-  // train Fab + bord de quai : jamais sur les rails
-  addRect(2751.5, -8.1, 2775.3, -3.85, -61.5, -56.8);
-  addRect(2766, -3.75, 2807, -3.35, -60.2, -59.0);
+  // ?v=90 rame praticable : parois/seiges solides, porte x2769,4..2771,4 libre
+  addRect(2751.5, -8.1, 2775.3, -7.75, -61.5, -56.8);       // paroi nord rame
+  addRect(2751.5, -4.35, 2769.35, -4.0, -61.5, -56.8);      // paroi sud ouest porte
+  addRect(2771.45, -4.35, 2775.3, -4.0, -61.5, -56.8);      // paroi sud est porte
+  addRect(2751.5, -8.1, 2752.05, -4.0, -61.5, -56.8);       // bout ouest
+  addRect(2774.75, -8.1, 2775.3, -4.0, -61.5, -56.8);       // bout est
+  addRect(2752.2, -5.0, 2769.35, -4.2, -60.45, -59.15);     // sieges sud ouest porte
+  addRect(2771.45, -5.0, 2774.6, -4.2, -60.45, -59.15);     // sieges sud est porte
+  addRect(2752.2, -7.8, 2774.6, -7.0, -60.45, -59.15);      // sieges nord
+  addRect(2766, -3.75, 2769.35, -3.35, -60.2, -59.0);       // bord quai ouest porte
+  addRect(2771.45, -3.75, 2807, -3.35, -60.2, -59.0);       // bord quai est porte
   // colonnes Fab du quai
   [2771.7, 2784.2, 2796.7].forEach(function (cx) {
     addRect(cx - 0.45, -1.9, cx + 0.45, -0.95, -60.2, -55.4);
