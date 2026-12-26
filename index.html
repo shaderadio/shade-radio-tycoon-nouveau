@@ -1136,7 +1136,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '87';
+var ASSET_VERSION = '88';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -2835,12 +2835,9 @@ var SQUARE81 = [
   [{x:115,y:7.4,z:282},{x:55,y:7.4,z:282}],
   [{x:55,y:7.4,z:282},{x:55,y:7.4,z:222}],
   // rampes droites longues vers les vraies routes
-  [{x:82,y:7.4,z:222},{x:82,y:0.05,z:168}],    // nord -> boulevard
-  [{x:88,y:7.4,z:222},{x:88,y:0.05,z:168}],
-  [{x:115,y:7.4,z:249},{x:178,y:0.05,z:249}],  // est -> route sud
-  [{x:115,y:7.4,z:255},{x:178,y:0.05,z:255}],
-  [{x:55,y:7.4,z:249},{x:-8,y:0.05,z:249}],    // ouest -> route sud
-  [{x:55,y:7.4,z:255},{x:-8,y:0.05,z:255}],
+  [{x:85,y:7.4,z:222},{x:85,y:0.05,z:168}],    // ?v=88 rampe nord unique 12,6 m, deux sens
+  [{x:115,y:7.4,z:252},{x:178,y:0.05,z:252}],  // ?v=88 rampe est unique 12,6 m
+  [{x:55,y:7.4,z:252},{x:-8,y:0.05,z:252}],    // ?v=88 rampe ouest sol 12,6 m (sous autoroute)
   /* ?v=82 (photo 7EA22061 : le carre mene nulle part) : VRAIE grande
      route surelevee loin vers l'ouest, redescente ailleurs
      (quartier ouest / circuit), retour au sol par la route sud. */
@@ -2866,10 +2863,12 @@ function rampInfo81(x, z, py86) {
       var a = pts[i], b = pts[i + 1];
       var dx = b.x - a.x, dz = b.z - a.z;
       var len2 = dx * dx + dz * dz || 1;
-      var t = clamp(((x - a.x) * dx + (z - a.z) * dz) / len2, 0, 1);
+      var tRaw88 = ((x - a.x) * dx + (z - a.z) * dz) / len2;
+      if (tRaw88 < -0.02 || tRaw88 > 1.02) continue; // ?v=88 jamais d'attraction d'extremite (figement descente ouest x-242,4)
+      var t = clamp(tRaw88, 0, 1);
       var cx = a.x + dx * t, cz = a.z + dz * t;
       var lat = Math.hypot(x - cx, z - cz);
-      if (lat < 3.6) {
+      if (lat < 6.3) { // ?v=88 routes surelevees 12,6 m comme les routes du jeu
         var cand86 = { h: a.y + (b.y - a.y) * t, lat: lat, cx: cx, cz: cz, ring: r < 4 };
         if (!best || lat < best.lat) best = cand86;
         /* ?v=86 : sous l'autoroute z252, les rampes basses z249/255
@@ -2879,8 +2878,8 @@ function rampInfo81(x, z, py86) {
            sinon le garde-corps tirait la voiture vers une extremite
            de segment a 2,45 m et bloquait l'avance sur le tablier. */
         if (py86 !== undefined && cand86.h <= py86 + 1.05 &&
-            (!bestHigh86 || cand86.h > bestHigh86.h + 0.01 ||
-             (Math.abs(cand86.h - bestHigh86.h) <= 0.01 && lat < bestHigh86.lat))) bestHigh86 = cand86;
+            (!bestHigh86 || lat < bestHigh86.lat - 0.75 ||
+             (lat <= bestHigh86.lat + 0.75 && cand86.h > bestHigh86.h + 0.01))) bestHigh86 = cand86; // ?v=88 le plus proche gagne, hauteur seulement a proximite egale
       }
     }
   }
@@ -4928,7 +4927,7 @@ function applyAsset(key, gltf) {
     if (dome74) dome74.visible = false;
     sc.name = 'StadeFootV81';
     sc.scale.set(34, 34, 34); // ?v=86 ~65x49 m, parcelle sud-est (ancien hôpital)
-    sc.position.set(152, 0, 286); // ?v=86 hors coin du tablier
+    sc.position.set(152, 6.47, 360); // ?v=88 enleve du milieu de l'echangeur, base au sol sud
     sc.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
     scene.add(sc);
     buildStadeInterieur81();
@@ -4995,18 +4994,18 @@ function applyAsset(key, gltf) {
           'gate_40','Bin_18','Car_30','wheel 1_34','wheel 2_35','wheel 3_31','wheel 4_32',
           'street lamp 1_20','street lamp 2_33','traffic light 1_9','traffic light 2_12','traffic light pole_14',
           'green traffic light_13','red traffic light_10','yellow traffic light_11','wood pole 1_21','wood pole 2_29',
-          'wire 1_26','wire 2_25','wire 3_28','wire 4_27','wire 5_23','wire 6_17','stairs_3','Underground_2'].indexOf(o87.name)>=0) o87.visible=false;
+          'wire 1_26','wire 2_25','wire 3_28','wire 4_27','wire 5_23','wire 6_17','stairs_3','Underground_2','stairs railing_7','iron pipe 1_22','iron pipe 2_24'].indexOf(o87.name)>=0) // ?v=88 aucun montant de travers o87.visible=false;
       if(o87.isMesh&&o87.material){var ms87=Array.isArray(o87.material)?o87.material:[o87.material];
         ms87.forEach(function(m87){if(m87.name==='concrete'||m87.name==='stairs'){m87.color.setHex(0x8f979e);m87.roughness=0.92;m87.metalness=0;}});}
     }); // ?v=87 vraie entree Fab seule, aucune dalle de rue/sol bleue posee sur le trottoir
-    placeFab83(sc, 'MetroEntreeFabV83', 75.44, -6.45, -57.28, 5.7, 0, 'out');
+    placeFab83(sc, 'MetroEntreeFabV83', 76.9, -5.66, -57.28, 5.0, 0, 'out'); // ?v=88 droit, centre sur la fosse x76,5
   } else if (key === 'portillons-fab') {
     buildMetro82();
     var gateGrp83 = new THREE.Group(); gateGrp83.name = 'PortillonsFabV83';
     gateGrp83.userData.srtZone60 = 'metro'; scene.add(gateGrp83);
     for (var gi83 = 0; gi83 < 5; gi83++) {
       var gate83 = sc.clone(true);
-      gate83.position.set(METRO82_POS.x - 38 + gi83 * 2.2, METRO82_POS.y, 6);
+      gate83.position.set(METRO82_POS.x - 40 + gi83 * 3.0, METRO82_POS.y + 0.15, 6); // ?v=88 passages libres entre portillons
       gate83.rotation.y = Math.PI / 2; gate83.scale.setScalar(20);
       gate83.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
       gateGrp83.add(gate83);
@@ -5014,15 +5013,13 @@ function applyAsset(key, gltf) {
   } else if (key === 'metro-station-fab') {
     buildMetro82();
     var tempMetro83 = scene.getObjectByName('MetroV82');
-    if (tempMetro83) tempMetro83.children.forEach(function (ch83) {
-      if (ch83.isMesh || ch83 === V82_ANIM.train) ch83.visible = false; // temporaires retires, PNJ/surfaces/colliders gardes
-    });
+    if (tempMetro83 && V82_ANIM.train) V82_ANIM.train.visible = false; // ?v=88 coque station gardee (sol/murs/quai), vrai train Fab seul
     /* Modele reel 67 x 22,8 m, quai z=-4,1, portillons y=-44,7 :
        echelle 1,25, longueur -> X, quai au sol interieur, portillons
        alignes sur les colliders de gameplay (x -38..-29, z 6). */
     sc.name = 'MetroStationFabV83'; sc.userData.srtZone60 = 'metro';
     sc.scale.setScalar(1.25); sc.rotation.y = -Math.PI / 2;
-    sc.position.set(METRO82_POS.x + 22.4, METRO82_POS.y + 5.13, 6.44);
+    sc.position.set(METRO82_POS.x + 30.4, METRO82_POS.y + 4.9, 2.4); // ?v=88 train Fab pose sur la voie, pas en l'air
     sc.traverse(function (o) { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; } });
     scene.add(sc);
   } else if (key === 'maison-fab') {
@@ -10088,7 +10085,7 @@ var V74_TOWERS = [];
   for (nx = -210; nx <= 210; nx += 30) add(nx, -326, 18, 16, 30 + ((nx * 7) % 29 + 29) % 29, false);
   for (nx = -260; nx <= 260; nx += 34) add(-266, nx, 16, 18, 28 + ((nx * 5) % 31 + 31) % 31, false);
 })();
-var STADE74_ANCHOR = { x: 152, z: 258, h: Math.PI }; // ?v=86 stade sud-est, entrée nord face route
+var STADE74_ANCHOR = { x: 152, z: 332, h: Math.PI }; // ?v=88 stade hors echangeur, sud route retour // ?v=86 stade sud-est, entrée nord face route
 /* ?v=74 palmiers réels du pack (Vegetation_Palmier, voir buildVegetation) :
    plage (sable x 253..272, rangées décalées des parasols), berge ouest du
    canal (x 239,5, hors ponts z -112/-37/38/113/252), coins du parc,
@@ -10157,8 +10154,8 @@ function addV74Colliders() {
   });
   /* Stade : octogone de colliders autour du dôme r 17 (centre -165,282),
      entrée nord libre devant l'ancre (-165 ; 262,5). */
-  addRect(122, 264, 182, 308, 0, 13); // ?v=86 stade sud-est, retour z296 libre
-  addRect(119.5, 272, 122, 300, 0, 13); addRect(182, 272, 185, 300, 0, 13);
+  addRect(122, 338, 182, 382, 0, 13); // ?v=88 stade sud, echangeur libre
+  addRect(119.5, 346, 122, 374, 0, 13); addRect(182, 346, 185, 374, 0, 13);
   /* Parking : haie sud, entrée nord libre. ?v=81 : plus de RECTS
      voitures (collisions par l'emprise réelle des vraies voitures
      garées, entrée conduisible sans mur invisible). */
@@ -10420,8 +10417,8 @@ function buildVilleCouleur74() {
     var skirt = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.5, d + 0.3), mat(0xd7dde3, 0.7));
     skirt.position.set(x, 6.55, z); sq81.add(skirt);
   }
-  deckBox81(67, 7, 85, 222); deckBox81(67, 7, 85, 282);
-  deckBox81(7, 53, 55, 252); deckBox81(7, 53, 115, 252);
+  deckBox81(72.6, 12.6, 85, 222); deckBox81(72.6, 12.6, 85, 282); // ?v=88 tablier 12,6 m
+  deckBox81(12.6, 47.4, 55, 252); deckBox81(12.6, 47.4, 115, 252);
   // garde-corps jaunes sur les deux bords de chaque côté
   function rail81(w, d, x, z) {
     var m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.55, d), mat(0xffc24d, 0.5, 0.3));
@@ -10433,13 +10430,13 @@ function buildVilleCouleur74() {
   /* ?v=86 (photos Naya : rambardes en plein milieu) : TOUTES les
      bouches ouvertes — nord (rampes), ouest (autoroute + rampes),
      est (rampes) ; coins intérieurs dégagés pour tourner. */
-  rail81(27, 0.35, 65, 218.7); rail81(27, 0.35, 105, 218.7);
-  rail81(20, 0.35, 68.5, 225.3); rail81(20, 0.35, 101.5, 225.3);
-  rail81(44, 0.35, 85, 278.7); rail81(67, 0.35, 85, 285.3);
-  rail81(0.35, 23.5, 51.7, 233.75); rail81(0.35, 23.5, 51.7, 270.25);
-  rail81(0.35, 19.5, 58.3, 235.75); rail81(0.35, 19.5, 58.3, 268.25);
-  rail81(0.35, 23.5, 118.3, 233.75); rail81(0.35, 23.5, 118.3, 270.25);
-  rail81(0.35, 19.5, 111.7, 235.75); rail81(0.35, 19.5, 111.7, 268.25);
+  rail81(21, 0.35, 62, 215.9); rail81(21, 0.35, 108, 215.9); // ?v=88 bords 12,6 m, bouches larges virage
+  rail81(14, 0.35, 65.5, 228.1); rail81(14, 0.35, 104.5, 228.1);
+  rail81(60, 0.35, 85, 275.9); rail81(72.6, 0.35, 85, 288.1);
+  rail81(0.35, 17, 48.9, 230.5); rail81(0.35, 17, 48.9, 273.5); // ?v=88 bouche ouest large
+  rail81(0.35, 15, 61.1, 233.5); rail81(0.35, 15, 61.1, 270.5);
+  rail81(0.35, 17, 121.1, 230.5); rail81(0.35, 17, 121.1, 273.5); // ?v=88 bouche est large
+  rail81(0.35, 15, 108.9, 233.5); rail81(0.35, 15, 108.9, 270.5);
   // marquages centraux droits
   var dashes = [];
   for (var dx81 = 58; dx81 <= 112; dx81 += 6) {
@@ -10465,7 +10462,7 @@ function buildVilleCouleur74() {
       var t = i / 24, e = t * t * (3 - 2 * t);
       pts.push({ x: x0 + (x1 - x0) * t, y: 7.4 + (0.05 - 7.4) * e, z: z0 + (z1 - z0) * t });
     }
-    var rib = v74Ribbon(pts, 6.4, rampMat76, name);
+    var rib = v74Ribbon(pts, 12.6, rampMat76, name); // ?v=88 rampe 12,6 m
     rib.castShadow = true; rib.receiveShadow = true; sq81.add(rib); stats.meshes++;
     // piliers sous la rampe
     [0.25, 0.55, 0.85].forEach(function (tt) {
@@ -10473,19 +10470,16 @@ function buildVilleCouleur74() {
       var py = 7.4 + (0.05 - 7.4) * (tt * tt * (3 - 2 * tt));
       if (py < 1.2) return;
       var dl83 = Math.hypot(x1 - x0, z1 - z0) || 1;
-      var ox83 = -(z1 - z0) / dl83 * 4.4, oz83 = (x1 - x0) / dl83 * 4.4;
+      var ox83 = -(z1 - z0) / dl83 * 7.4, oz83 = (x1 - x0) / dl83 * 7.4; // ?v=88 piliers hors 12,6 m
       [-1, 1].forEach(function (sd83) { // ?v=83 paires decalees, jamais dans la route du bas ni celle du haut
         var pil = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, py, 10), mat(0xcbd5de, 0.7));
         pil.position.set(px + ox83 * sd83, py / 2, pz + oz83 * sd83); pil.castShadow = true; sq81.add(pil);
       });
     });
   }
-  rampStraight81(82, 222, 82, 168, 'RampeNordOuestV81');
-  rampStraight81(88, 222, 88, 168, 'RampeNordEstV81');
-  rampStraight81(115, 249, 178, 249, 'RampeEstNordV81');
-  rampStraight81(115, 255, 178, 255, 'RampeEstSudV81');
-  rampStraight81(55, 249, -8, 249, 'RampeOuestNordV81');
-  rampStraight81(55, 255, -8, 255, 'RampeOuestSudV81');
+  rampStraight81(85, 222, 85, 168, 'RampeNordV88');
+  rampStraight81(115, 252, 178, 252, 'RampeEstV88');
+  rampStraight81(55, 252, -8, 252, 'RampeOuestSolV88');
   var echSign81 = signMesh('ÉCHANGEUR', 12, 2.2, '#14508c', true);
   echSign81.position.set(85, 11.5, 217); echSign81.rotation.y = Math.PI; sq81.add(echSign81);
   var echSign2_81 = signMesh('QUARTIER OUEST · CIRCUIT', 16, 2.2, '#0b5e2a', true);
@@ -13783,7 +13777,7 @@ function updatePlayer(dt) {
     buildMetro82();
     fadeTransition(function () {
       S.isInside = 'metro';
-      player.position.set(METRO82_POS.x - 34, METRO82_POS.y + 0.2, 9.5);
+      player.position.set(METRO82_POS.x - 38.5, METRO82_POS.y + 0.2, 10.5); // ?v=88 arrivee dans la station, face portillons/quai
       playerHeading = Math.PI; player.rotation.y = playerHeading; camYaw = playerHeading;
       toast('Vous passez les portillons… Bienvenue dans la station Shade Radio !', 4600);
     }, 140).then(function () { saveGame(); });
@@ -15623,7 +15617,7 @@ function defineInteractables() {
       buildMetro82();
       fadeTransition(function () {
         S.isInside = 'metro';
-        player.position.set(METRO82_POS.x - 34, METRO82_POS.y + 0.2, 9.5);
+        player.position.set(METRO82_POS.x - 38.5, METRO82_POS.y + 0.2, 10.5); // ?v=88 arrivee dans la station, face portillons/quai
         playerHeading = Math.PI; player.rotation.y = playerHeading; camYaw = playerHeading;
         toast('Vous passez les portillons… Bienvenue dans la station Shade Radio !', 4600);
       }, 140).then(function () { saveGame(); });
@@ -15631,7 +15625,7 @@ function defineInteractables() {
   });
   SRT2.registerInteractable({
     id: 'metro-sortie', radius: 3,
-    pos: function () { return { x: METRO82_POS.x - 34, z: 12 }; },
+    pos: function () { return { x: METRO82_POS.x - 38.5, z: 12 }; },
     available: function () { return S.mode === 'foot' && S.isInside === 'metro' && !S.sitting; },
     label: function () { return 'Remonter en ville'; },
     sub: function () { return ''; },
@@ -16272,8 +16266,8 @@ function updateCar(dt) {
   /* ?v=81 : garde-corps échangeur — ramenée sur le tablier/rampe. */
   var riCar81 = rampInfo81(res.x, res.z, v.group.position.y);
   var targetY81 = groundHeightAt(res.x, res.z, v.group.position.y);
-  if (targetY81 > 2.2 && riCar81 && riCar81.lat > 2.45) {
-    var pull81 = (riCar81.lat - 2.45) / riCar81.lat;
+  if (targetY81 > 2.2 && riCar81 && riCar81.lat > 6.0) { // ?v=88 croiser/tourner sur 12,6 m, rappel au bord seulement
+    var pull81 = (riCar81.lat - 6.0) / riCar81.lat;
     res.x += (riCar81.cx - res.x) * pull81;
     res.z += (riCar81.cz - res.z) * pull81;
     targetY81 = groundHeightAt(res.x, res.z, v.group.position.y);
@@ -18000,7 +17994,7 @@ function buildV82() {
   })();
   /* --- Stade : abords du modèle Fab comparé (3efb589d) --- */
   (function () {
-    var sx = 152, sz = 286; // ?v=86 abords stade sud-est
+    var sx = 152, sz = 360; // ?v=88 abords stade sud
     box82(G, 76, 0.1, 10, 0x4a5058, sx, 0.05, sz - 27, 1);
     for (var i = 0; i < 12; i++) box82(G, 0.28, 0.06, 8, 0xffffff, sx - 40 + i * 7.2, 0.12, sz - 27, 0.9);
     var ss = signMesh('STADE SHADE RADIO · PARKING', 24, 2.6, '#14508c', true);
@@ -18100,19 +18094,19 @@ function buildV82() {
     deckMat82.map.needsUpdate = true;
     deckMat82.map.wrapS = deckMat82.map.wrapT = THREE.RepeatWrapping;
     deckMat82.map.repeat.set(38, 0.55);
-    var deck = new THREE.Mesh(new THREE.BoxGeometry(298, 0.7, 7.4), deckMat82);
+    var deck = new THREE.Mesh(new THREE.BoxGeometry(298, 0.7, 12.6), deckMat82); // ?v=88 autoroute 12,6 m
     deck.position.set(-92.5, 7.05, 252); // ?v=86 par l'ouest deck.castShadow = true; deck.receiveShadow = true;
     deck.name = 'AutorouteOuestV82'; G.add(deck);
-    [248.55, 255.45].forEach(function (rz) { // ?v=86 bords du tablier
+    [245.9, 258.1].forEach(function (rz) { // ?v=88 bords autoroute 12,6 m
       var rail = box82(G, 293, 0.55, 0.35, 0xffc24d, -95, 7.68, rz, 0.5); // ?v=86 base sur tablier // ?v=83 bouche ouest libre
       rail.name = 'GardeCorpsAutorouteV82';
     });
     for (var px2 = -235; px2 <= 50; px2 += 28.5) {
-      cyl82(G, 0.85, 1.05, 7.0, 0xcbd5de, px2, 3.5, 244.8, 12); // ?v=86 paires hors voies basses z249/255
-      cyl82(G, 0.85, 1.05, 7.0, 0xcbd5de, px2, 3.5, 259.2, 12);
-      box82(G, 1.4, 0.8, 16.5, 0xcbd5de, px2, 6.3, 252, 0.8); // traverse sous tablier
-      addRect(px2 - 0.95, 243.85, px2 + 0.95, 245.75, 0, 7.0);
-      addRect(px2 - 0.95, 258.25, px2 + 0.95, 260.15, 0, 7.0);
+      cyl82(G, 0.85, 1.05, 7.0, 0xcbd5de, px2, 3.5, 243.2, 12); // ?v=88 paires hors tablier 12,6 m
+      cyl82(G, 0.85, 1.05, 7.0, 0xcbd5de, px2, 3.5, 260.8, 12);
+      box82(G, 1.4, 0.8, 19.5, 0xcbd5de, px2, 6.3, 252, 0.8); // traverse sous tablier
+      addRect(px2 - 0.95, 242.25, px2 + 0.95, 244.15, 0, 7.0);
+      addRect(px2 - 0.95, 259.85, px2 + 0.95, 261.75, 0, 7.0);
     }
     for (var dx2 = -235; dx2 <= 50; dx2 += 9)
       box82(G, 3.2, 0.05, 0.32, 0xffffff, dx2, 7.44, 252, 0.9);
@@ -18122,14 +18116,14 @@ function buildV82() {
       var rt83 = rp83 / 20, rs83 = rt83 * rt83 * (3 - 2 * rt83);
       rampPts83.push(new THREE.Vector3(-305 + rt83 * 65, 0.05 + rs83 * 7.35, 252)); // ?v=86
     }
-    var ramp = v74Ribbon(rampPts83, 7.4, deckMat82, 0.55); // ?v=83 visuel = sol
+    var ramp = v74Ribbon(rampPts83, 12.6, deckMat82, 0.55); // ?v=88 descente 12,6 m // ?v=83 visuel = sol
     ramp.castShadow = true; ramp.receiveShadow = true; G.add(ramp);
     [-300, -282, -264].forEach(function (px3) {
       var h = 7.4 * (px3 + 305) / 65;
-      if (h > 1.2) { cyl82(G, 0.7, 0.9, h, 0xcbd5de, px3, h / 2, 244.8, 10);
-                     cyl82(G, 0.7, 0.9, h, 0xcbd5de, px3, h / 2, 259.2, 10);
-                     addRect(px3 - 0.8, 244.0, px3 + 0.8, 245.6, 0, h);
-                     addRect(px3 - 0.8, 258.4, px3 + 0.8, 260.0, 0, h); }
+      if (h > 1.2) { cyl82(G, 0.7, 0.9, h, 0xcbd5de, px3, h / 2, 243.2, 10);
+                     cyl82(G, 0.7, 0.9, h, 0xcbd5de, px3, h / 2, 260.8, 10);
+                     addRect(px3 - 0.8, 242.4, px3 + 0.8, 244.0, 0, h);
+                     addRect(px3 - 0.8, 260.0, px3 + 0.8, 261.6, 0, h); }
     });
     // route de retour au sol z296 (texture route complete)
     var retMat = new THREE.MeshStandardMaterial({ map: T.routeDiff.clone(), normalMap: T.routeNor, roughness: 1 });
@@ -18147,11 +18141,11 @@ function buildV82() {
     var sgn2 = signMesh('SORTIE QUARTIER OUEST', 24, 2.8, '#14508c', true);
     sgn2.position.set(-228, 11.4, 252); sgn2.rotation.y = -Math.PI / 2; G.add(sgn2);
     [30, -228].forEach(function (gx86) {
-      cyl82(G, 0.22, 0.22, 13.2, 0x666e78, gx86, 6.6, 244.8, 8);
-      cyl82(G, 0.22, 0.22, 13.2, 0x666e78, gx86, 6.6, 259.2, 8);
-      box82(G, 0.35, 0.35, 15.5, 0x666e78, gx86, 13.0, 252, 0.6);
-      addRect(gx86 - 0.3, 244.5, gx86 + 0.3, 245.1, 0, 13.2);
-      addRect(gx86 - 0.3, 258.9, gx86 + 0.3, 259.5, 0, 13.2);
+      cyl82(G, 0.22, 0.22, 13.2, 0x666e78, gx86, 6.6, 243.2, 8);
+      cyl82(G, 0.22, 0.22, 13.2, 0x666e78, gx86, 6.6, 260.8, 8);
+      box82(G, 0.35, 0.35, 18.5, 0x666e78, gx86, 13.0, 252, 0.6);
+      addRect(gx86 - 0.3, 242.9, gx86 + 0.3, 243.5, 0, 13.2);
+      addRect(gx86 - 0.3, 260.5, gx86 + 0.3, 261.1, 0, 13.2);
     });
     /* ?v=86 raccord descente -> boulevard ouest x=-340 (route au sol) */
     var link86 = new THREE.Mesh(new THREE.BoxGeometry(42, 0.08, 9.5), retMat);
@@ -18159,7 +18153,7 @@ function buildV82() {
     link86.name = 'RaccordAutorouteBoulevardV86'; G.add(link86);
     addSurface(-345, 247.25, -303, 256.75, 0.08);
     /* ?v=86 garde-corps de descente, aux bords seulement */
-    [248.55, 255.45].forEach(function (rz86) {
+    [245.9, 258.1].forEach(function (rz86) { // ?v=88 bords descente 12,6 m
       var dr86 = box82(G, 65.4, 0.55, 0.35, 0xffc24d, -272.5, 4.05, rz86, 0.5);
       dr86.rotation.z = Math.atan2(7.35, 65);
     });
@@ -18249,13 +18243,7 @@ function buildV82() {
       box82(G, 4.3, 0.18, 0.68, i % 2 ? 0x767f88 : 0x858e97, mx, sy83, sz83, 0.92); // ?v=87 marches beton, pas dalle blanche
       addSurface(mx - 2.15, sz83 - 0.34, mx + 2.15, sz83 + 0.34, sy83 + 0.09);
     }
-    [-2.15, 2.15].forEach(function (off83) { // rampes metalliques inclinees
-      var hand83 = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 9.6, 8), mat82(0xd7dee6, 0.3, 0.7));
-      hand83.position.set(mx + off83, 0.15, mz - 0.1);
-      hand83.rotation.x = Math.PI / 2 - Math.atan2(2.5, 8.9); G.add(hand83);
-      for (var rp83 = 0; rp83 < 5; rp83++)
-        cyl82(G, 0.045, 0.045, 1.0, 0xd7dee6, mx + off83, 0.35 - rp83 * 0.42, mz + 3.8 - rp83 * 1.9, 6);
-    });
+    /* ?v=88 rampes diagonales construites retirees : garde-corps Fab droits seuls */
     cyl82(G, 0.09, 0.09, 3.4, 0x1d4fd1, mx - 2.7, 1.7, mz + 5.6, 8); // ?v=86 poteaux hors passage, entrée sud
     cyl82(G, 0.09, 0.09, 3.4, 0x1d4fd1, mx + 2.7, 1.7, mz + 5.6, 8);
     var sgn = signMesh('MÉTRO', 4.6, 1.15, '#1d4fd1', true);
@@ -18464,12 +18452,13 @@ function buildMetro82() {
   // station souterraine agrandie au maximum : 90 x 26 m, voûte
   box82(G, 92, 0.2, 27, 0x9aa7b4, 0, -0.1, 0, 0.95);
   box82(G, 92, 9, 0.6, 0xdfe9f2, 0, 4.5, -13.5, 0.9);
-  box82(G, 92, 9, 0.6, 0x39424c, 0, 4.5, 13.5, 0.95);
+  var metroSouth88 = box82(G, 92, 9, 0.6, 0x39424c, 0, 4.5, 13.5, 0.95);
+  metroSouth88.material.transparent = true; metroSouth88.material.opacity = 0.14; metroSouth88.material.depthWrite = false; // ?v=88 fondu mur derriere camera arrivee
   box82(G, 0.6, 9, 27, 0x39424c, -46, 4.5, 0, 0.95);
   box82(G, 0.6, 9, 27, 0x39424c, 46, 4.5, 0, 0.95);
   var vault = new THREE.Mesh(new THREE.CylinderGeometry(14, 14, 92, 24, 1, true, 0, Math.PI),
     mat82(0xc7d2dc, 0.9));
-  vault.material.side = THREE.DoubleSide;
+  vault.material.side = THREE.DoubleSide; vault.material.transparent = true; vault.material.opacity = 0.35; vault.material.depthWrite = false; // ?v=88 voute ne bouche pas la camera
   vault.rotation.z = Math.PI / 2; vault.rotation.y = Math.PI / 2;
   vault.position.y = 8.6; G.add(vault);
   addSurface(METRO82_POS.x - 46, -13.5, METRO82_POS.x + 46, 13.5, METRO82_POS.y);
@@ -18487,17 +18476,17 @@ function buildMetro82() {
   sgn.position.set(0, 7.6, -13.05); G.add(sgn);
   // portillons (f5a534ea)
   for (var gI = 0; gI < 5; gI++) {
-    var gx = -38 + gI * 2.2;
-    box82(G, 0.55, 1.15, 2.2, 0xb8c0c8, gx, 0.58, 6, 0.4);
-    box82(G, 0.5, 0.75, 0.08, 0x14b8a6, gx + 0.85, 0.62, 6.6, 0.3);
+    var gx = -40 + gI * 3.0; // ?v=88 alignes sur les vrais portillons, passages 0,9 m
+    box82(G, 0.55, 1.15, 2.2, 0xb8c0c8, gx, 0.58, 6, 0.4).visible = false; // ?v=88 vrais portillons Fab seuls
+    box82(G, 0.5, 0.75, 0.08, 0x14b8a6, gx + 0.85, 0.62, 6.6, 0.3).visible = false;
     var lamp = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6),
       new THREE.MeshBasicMaterial({ color: 0x2ee66b }));
     lamp.position.set(gx, 1.32, 5.1); G.add(lamp);
     addRect(METRO82_POS.x + gx - 0.32, 4.85, METRO82_POS.x + gx + 0.32, 7.15,
       METRO82_POS.y, METRO82_POS.y + 1.2); // ?v=83 portillons solides, passages entre eux
   }
-  addRect(METRO82_POS.x - 39.2, 5.2, METRO82_POS.x - 38.3, 6.8, METRO82_POS.y, METRO82_POS.y + 1.2);
-  addRect(METRO82_POS.x - 28.6, 5.2, METRO82_POS.x - 24, 6.8, METRO82_POS.y, METRO82_POS.y + 1.2);
+  addRect(METRO82_POS.x - 42.5, 5.2, METRO82_POS.x - 41.2, 6.8, METRO82_POS.y, METRO82_POS.y + 1.2); // ?v=88 bords ligne portillons
+  addRect(METRO82_POS.x - 26.8, 5.2, METRO82_POS.x - 24, 6.8, METRO82_POS.y, METRO82_POS.y + 1.2);
   // quai + voie + train
   box82(G, 92, 1.1, 7, 0xb8c0c8, 0, 0.55, -9.5, 0.9);
   box82(G, 92, 0.16, 0.5, 0xffc24d, 0, 1.14, -6.4, 0.8);
