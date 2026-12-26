@@ -1136,7 +1136,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '91';
+var ASSET_VERSION = '92';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1190,18 +1190,18 @@ var FILES = [
   { key: 'tunnel-leake-fab', label: 'Tunnel graffiti Leake', path: 'tunnel-leake-fab.glb', size: 358216 }, // ?v=83 vrai Fab 99f55963
   { key: 'tunnel-braithwaite-fab', label: 'Tunnel graffiti Braithwaite', path: 'tunnel-braithwaite-fab.glb', size: 344528 }, // ?v=83 vrai Fab 78132003
   { key: 'diner-fab', label: 'Diner américain', path: 'diner-fab.glb', size: 1220928 }, // ?v=83 vrai Fab 274e7e43 modules FBX assemblés
-  { key: 'restaurant-plage-fab', label: 'Restaurant de plage', path: 'restaurant-plage-fab.glb', size: 2068336 }, // ?v=83 vrai Fab 58929554
+  { key: 'restaurant-plage-fab', label: 'Restaurant de plage', path: 'restaurant-plage-fab.glb', size: 1287060 }, // ?v=83 vrai Fab 58929554
   { key: 'hopital-fab', label: 'Hôpital', path: 'hopital-fab.glb', size: 414836 }, // ?v=85 vrai Fab ecba59cb apartment complex, brique -> pierre blanche, textures 512, Draco
-  { key: 'montagne-falaise-huge-fab', label: 'Falaise nordique huge', path: 'montagne-falaise-huge-fab.glb', size: 257636 }, // ?v=90 vrai Fab, textures 8K -> 1024
-  { key: 'montagne-falaise-massive-fab', label: 'Falaise nordique massive', path: 'montagne-falaise-massive-fab.glb', size: 236760 }, // ?v=90 vrai Fab, textures 8K -> 1024
-  { key: 'rochers-mousse-fab', label: 'Rochers mousse', path: 'rochers-mousse-fab.glb', size: 210772 }, // ?v=90 vrai Fab, herbe/mousse extraite pour pelouse
-  { key: 'montagne-fab', label: 'Montagne Fab', path: 'montagne-fab.glb', size: 63288 }, // ?v=90 vrai Fab 60487a72
-  { key: 'restaurant-fab', label: 'Restaurant Burger Pizza', path: 'restaurant-fab.glb', size: 3985460 }, // ?v=90 vrai Fab gratuit CC-BY, textures -> 512
-  { key: 'superette-fab', label: 'Supérette', path: 'superette-fab.glb', size: 2347816 }, // ?v=90 vrai Fab CC-BY 6twelve, textures -> 512
-  { key: 'hall-hopital-fab', label: 'Hall de l\'hôpital', path: 'hall-hopital-fab.glb', size: 843240 }, // ?v=90 vrai Fab licence Personnel gratuite (jeu non lucratif), simplify+draco
-  { key: 'garage-maison-fab', label: 'Garage derrière la maison', path: 'garage-maison-fab.glb', size: 3264596 }, // ?v=90 Old Man's Garage Fab, 434 Mo -> simplify/textures512/draco
-  { key: 'restaurant2-fab', label: 'Deuxième restaurant', path: 'restaurant2-fab.glb', size: 1095772 }, // ?v=90 vrai Fab licence Personnel gratuite, simplify+draco
-  { key: 'maison-test-fab', label: 'Intérieur maison test', path: 'maison-test-fab.glb', size: 7139816 } // ?v=90 vrai Fab licence standard gratuite, fichier ORIGINE tel quel (test)
+  { key: 'montagne-falaise-huge-fab', label: 'Falaise nordique huge', path: 'montagne-falaise-huge-fab.glb', size: 201292 }, // ?v=90 vrai Fab, textures 8K -> 1024
+  { key: 'montagne-falaise-massive-fab', label: 'Falaise nordique massive', path: 'montagne-falaise-massive-fab.glb', size: 181388 }, // ?v=90 vrai Fab, textures 8K -> 1024
+  { key: 'rochers-mousse-fab', label: 'Rochers mousse', path: 'rochers-mousse-fab.glb', size: 177716 }, // ?v=90 vrai Fab, herbe/mousse extraite pour pelouse
+  { key: 'montagne-fab', label: 'Montagne Fab', path: 'montagne-fab.glb', size: 24292 }, // ?v=90 vrai Fab 60487a72
+  { key: 'restaurant-fab', label: 'Restaurant Burger Pizza', path: 'restaurant-fab.glb', size: 3031952 }, // ?v=90 vrai Fab gratuit CC-BY, textures -> 512
+  { key: 'superette-fab', label: 'Supérette', path: 'superette-fab.glb', size: 2146880 }, // ?v=90 vrai Fab CC-BY 6twelve, textures -> 512
+  { key: 'hall-hopital-fab', label: 'Hall de l\'hôpital', path: 'hall-hopital-fab.glb', size: 595148 }, // ?v=90 vrai Fab licence Personnel gratuite (jeu non lucratif), simplify+draco
+  { key: 'garage-maison-fab', label: 'Garage derrière la maison', path: 'garage-maison-fab.glb', size: 2539268 }, // ?v=90 Old Man's Garage Fab, 434 Mo -> simplify/textures512/draco
+  { key: 'restaurant2-fab', label: 'Deuxième restaurant', path: 'restaurant2-fab.glb', size: 550640 }, // ?v=90 vrai Fab licence Personnel gratuite, simplify+draco
+  { key: 'maison-test-fab', label: 'Intérieur maison test', path: 'maison-test-fab.glb', size: 880832 } // ?v=90 vrai Fab licence standard gratuite, fichier ORIGINE tel quel (test)
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
 var loaded = {};   // key -> { status, gltf, loadedBytes }
@@ -5211,7 +5211,7 @@ function applyAsset(key, gltf) {
           if (mt) { mt.metalness = 0; mt.needsUpdate = true; } }); }
     });
     scene.add(sc);
-    registerPerf91(sc,14,336,520);
+    registerPerf91(sc,14,336,380);
     var rsgn90 = signMesh('RESTAURANT', 15, 2.2, '#8c1d40', true);
     rsgn90.position.set(14, 6.2, 315.5); rsgn90.rotation.y = Math.PI; scene.add(rsgn90);
   } else if (key === 'superette-fab') {
@@ -5228,7 +5228,7 @@ function applyAsset(key, gltf) {
           if (mt) { mt.metalness = 0; mt.needsUpdate = true; } }); }
     });
     scene.add(sc);
-    registerPerf91(sc,135,-274,520);
+    registerPerf91(sc,135,-274,380);
     var ssgn90 = signMesh('SUPÉRETTE', 11, 1.8, '#0b7a43', true);
     ssgn90.position.set(135, 5.4, -255.5); ssgn90.rotation.y = Math.PI; scene.add(ssgn90);
   } else if (key === 'hall-hopital-fab') {
@@ -5258,7 +5258,7 @@ function applyAsset(key, gltf) {
           if (mt) { mt.metalness = 0; mt.needsUpdate = true; } }); }
     });
     scene.add(sc);
-    registerPerf91(sc,-94.5,208,520);
+    registerPerf91(sc,-94.5,208,330);
     var gsgn90 = signMesh('GARAGE', 5.5, 1.0, '#3a3f47', true);
     gsgn90.position.set(-94.5, 4.4, 199.4); gsgn90.rotation.y = Math.PI; scene.add(gsgn90);
   } else if (key === 'restaurant2-fab') {
@@ -5275,7 +5275,7 @@ function applyAsset(key, gltf) {
           if (mt) { mt.metalness = 0; mt.needsUpdate = true; } }); }
     });
     scene.add(sc);
-    registerPerf91(sc,72,336,520);
+    registerPerf91(sc,72,336,380);
     var r2sgn90 = signMesh('RESTAURANT', 13, 2.0, '#14532d', true);
     r2sgn90.position.set(72, 7.2, 315.5); r2sgn90.rotation.y = Math.PI; scene.add(r2sgn90);
   } else if (key === 'maison-test-fab') {
@@ -10984,7 +10984,9 @@ function updateVilleCouleur74(dt) {
     v74Anim.seaTex.offset.x = Math.sin(t * 0.05) * 0.01;
   }
   /* ?v=76 : vagues géométriques douces, écume qui avance/recule. */
-  if (v74Anim.seaMesh76 && v74Anim.seaBase76) {
+  v74Anim.seaTick92 = (v74Anim.seaTick92 || 0) + 1;
+  if (v74Anim.seaMesh76 && v74Anim.seaBase76 &&
+      ((player && player.position.x > 110) || (v74Anim.seaTick92 % 3) === 0)) { // ?v=92 vagues mer: plein rythme pres plage, 1/3 ailleurs
     var sp76 = v74Anim.seaMesh76.geometry.attributes.position;
     var sb76 = v74Anim.seaBase76;
     for (var si76 = 0; si76 < sp76.count; si76++) {
@@ -13697,7 +13699,7 @@ function updateTraffic(dt) {
     }
     var py82 = (S.mode === 'car' && sedan) ? sedan.group.position.y : player.position.y;
     if (!inside && Math.abs(gp.y - py82) < 3) obstacleAhead(px, pz, S.mode === 'car' ? 2.2 : 0.5);   // ?v=82 : freinage aussi sur le tablier/autoroute, jamais a travers le joueur
-    for (var n = 0; n < popNPCs.length; n++) {
+    for (var n = 0; distPlayer < 90 && n < popNPCs.length; n++) { // ?v=92 freinage PNJ seulement pres du joueur
       var npc = popNPCs[n];
       if (npc.behavior !== 'walk') continue;
       var np = npc.group.position;
@@ -19561,6 +19563,54 @@ function updatePerf91(dtRaw){
     r.visible = out && (dx*dx+dz*dz < u.d*u.d);
   }
 }
+
+/* ?v=92 PERFORMANCE (profilage v89/v90/v91) : le goulot n'etait pas
+   le pixel/ombre (v91 sans effet ressenti) mais le graphe de scene :
+   17 992 noeuds, 16 320 en matrixAutoUpdate, scene.updateMatrixWorld
+   mesure 17,9 ms/frame ici (11,6 en v89) + 761 draw calls / 624k tris
+   au spawn (342 / 327k en v89). Les GLB statiques lourds sont fusionnes
+   par materiau (maison-test 886->39 primitives, restaurant 770->72,
+   superette 231->88, restaurant-plage 566->28) et les matrices des
+   noeuds statiques sont gelees apres calcul : three ne recompose plus
+   position/quaternion/scale de milliers de noeuds immobiles chaque
+   frame. Les sous-arbres reellement animes sont exclus (joueur,
+   Versil, chien, PNJ, trafic, vehicules conduisibles, portes
+   coulissantes, ciel, bateaux, manege, guide, stade, nuit). */
+var freezeTick92 = 0;
+function freezeStatic92() {
+  if (!scene) return;
+  var dyn = new Set();
+  function mark(o) { if (o && o.traverse) o.traverse(function (n) { dyn.add(n); }); }
+  mark(player); mark(versil); mark(chien69); mark(popGroup); mark(skyGroup);
+  mark(guideLine); mark(guideDot); mark(bathWaterGroup); mark(stade81Crowd); mark(stade81Ball);
+  if (hallNpc57 && hallNpc57.group) mark(hallNpc57.group);
+  if (typeof trafficCars !== 'undefined') trafficCars.forEach(function (v) { mark(v.group); });
+  if (typeof vehicles !== 'undefined') Object.keys(vehicles).forEach(function (k) { if (vehicles[k]) mark(vehicles[k].group); });
+  if (typeof slidingDoors !== 'undefined') slidingDoors.forEach(function (d) { mark(d.node || d.mesh || d.grp); });
+  if (typeof stade81Players !== 'undefined') stade81Players.forEach(function (p) { mark(p.g); });
+  if (typeof V82_ANIM !== 'undefined') {
+    mark(V82_ANIM.carouselFab); mark(V82_ANIM.coasterTrain && V82_ANIM.coasterTrain.group);
+    (V82_ANIM.horses83 || []).forEach(mark); (V82_ANIM.bulbs83 || []).forEach(mark);
+    if (V82_ANIM.coasterTrain && V82_ANIM.coasterTrain.wagons) V82_ANIM.coasterTrain.wagons.forEach(mark);
+  }
+  if (typeof v74Anim !== 'undefined') {
+    mark(v74Anim.boat); mark(v74Anim.beam);
+    (v74Anim.canalBoats || []).forEach(mark);
+    (v74Anim.foam76 || []).forEach(function (f) { mark(f.mesh); });
+    (v74Anim.seaGlints || []).forEach(mark);
+  }
+  if (typeof night82 !== 'undefined' && night82) { mark(night82.stars); mark(night82.moon); mark(night82.halo); }
+  if (sunLight) { dyn.add(sunLight); dyn.add(sunLight.target); }
+  if (typeof lightPool60 !== 'undefined') lightPool60.forEach(function (l) { dyn.add(l); });
+  scene.updateMatrixWorld(true);
+  var frozen = 0;
+  scene.traverse(function (o) {
+    if (dyn.has(o) || o.isBone || o.isSkinnedMesh || o.isLight || o.isCamera) return;
+    if (o.matrixAutoUpdate) { o.matrixAutoUpdate = false; frozen++; }
+  });
+  window.__frozen92 = frozen;
+  return frozen;
+}
 function animate() {
   requestAnimationFrame(animate);
   /* ?v=84 : intro/accueil/chargement sont opaques — aucun rendu 3D
@@ -19568,18 +19618,26 @@ function animate() {
      « Passer l'intro » et le décodage des assets (avant : scène
      entière rendue derrière l'intro, clics retardés). */
   if (!S.started) { if (clock) clock.getDelta(); return; }
-  var dtRaw81 = Math.min(clock.getDelta(), 0.05);
-  /* ?v=81 : dt lissé (fluidité générale, moins de saccades). */
-  animate.dt81 = animate.dt81 === undefined ? dtRaw81 :
-    animate.dt81 + (dtRaw81 - animate.dt81) * 0.35;
-  var dt = Math.min(animate.dt81, 0.04);
+  /* ?v=92 : temps REEL. Avant, dt plafonne a 0,04 s lisse : a
+     10 FPS le jeu avancait a 40 % de sa vitesse = l'impression de
+     ralenti signalee par Naya, meme quand le rendu suivait. Le pas
+     de simulation suit maintenant l'horloge (plafond 0,1 s anti
+     spirale), decoupe en sous-pas <= 1/30 s pour les collisions. */
+  var dtRaw81 = Math.min(clock.getDelta(), 0.1);
+  var dt = Math.max(dtRaw81, 0.0001);
+  var steps92 = Math.max(1, Math.min(4, Math.ceil(dt / (1 / 30))));
+  var dtStep92 = dt / steps92;
   stepTweens(dt);
   if (mixer) mixer.update(dt);
   if (versilMixer) versilMixer.update(dt);
   if (S.started) {
-    updatePlayer(dt);
+    for (var st92 = 0; st92 < steps92; st92++) {
+      updatePlayer(dtStep92);
+      safeStep('car', function () { updateCar(dtStep92); });
+      safeStep('traffic92', function () { updateTraffic(dtStep92); });
+      safeStep('population92', function () { updatePopulation(dtStep92); });
+    }
     updateTransitions();
-    safeStep('car', function () { updateCar(dt); });
     safeStep('doors', function () { updateDoors(dt); });
     updateActionUI();
     safeStep('guide-prewarm', function () { maybePrewarmGuide(); });   // ?v=22 : précalcul Maison/Studio à l'entrée de zone (caches chauds avant le premier clic)
@@ -19591,9 +19649,7 @@ function animate() {
     safeStep('versil-actions', function () { updateVersilActionsUI(); });     // ?v=52
     safeStep('gauges', function () { updateGauges(dt); });
     safeStep('vegetation', function () { updateVegetationLOD(dt); });   // ?v=36 : LOD0 < 60 m, throttlé
-    safeStep('population', function () { updatePopulation(dt); });   // ?v=44 : PNJ ville
     safeStep('hall-npc', function () { updateHallNpc57(dt); });      // ?v=57 : accueil tour vivant
-    safeStep('traffic', function () { updateTraffic(dt); });         // ?v=47 : trafic boulevard + avenue
     safeStep('fountains', function () { updateFountains(dt); });     // ?v=54 : eau animée + culling distance
     safeStep('ville74', function () { updateVilleCouleur74(dt); });  // ?v=74 : bateau, canal, phare
     if (bathWaterGroup && bathWaterGroup.visible) {   // ?v=55 : léger clapotis de l'eau du bain
@@ -19612,6 +19668,7 @@ function animate() {
   updateCamera(dt);
   safeStep('zone-visibility', updateZoneVisibility59);
   safeStep('perf91', function(){ updatePerf91(dtRaw81); });   // ?v=60 : dessin strict par zone + pool lumières
+  if ((freezeTick92++ % 900) === 30) safeStep('freeze92', freezeStatic92); // ?v=92 gel matrices statiques (builders tardifs)
   /* ?v=60 performance : shadow map recalculée une frame sur deux
      (le soleil suit le joueur, un retard d'une frame est invisible,
      le coût d'ombre est divisé par deux). */
