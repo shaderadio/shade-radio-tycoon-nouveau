@@ -1136,7 +1136,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '86';
+var ASSET_VERSION = '87';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -2875,8 +2875,12 @@ function rampInfo81(x, z, py86) {
         /* ?v=86 : sous l'autoroute z252, les rampes basses z249/255
            sont plus proches en plan mais 4 m plus bas : on garde la
            surface sur laquelle on roule vraiment (hauteur réelle). */
+        /* ?v=87 : a hauteur egale, le segment le PLUS PROCHE gagne —
+           sinon le garde-corps tirait la voiture vers une extremite
+           de segment a 2,45 m et bloquait l'avance sur le tablier. */
         if (py86 !== undefined && cand86.h <= py86 + 1.05 &&
-            (!bestHigh86 || cand86.h > bestHigh86.h)) bestHigh86 = cand86;
+            (!bestHigh86 || cand86.h > bestHigh86.h + 0.01 ||
+             (Math.abs(cand86.h - bestHigh86.h) <= 0.01 && lat < bestHigh86.lat))) bestHigh86 = cand86;
       }
     }
   }
@@ -2905,8 +2909,8 @@ function groundHeightAt(x, z, py) {
     if (x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1 && s.y <= py + 0.55 && s.y > g) g = s.y;
   }
   /* ?v=83 descente metro : sol negatif reel dans la cage d'escalier. */
-  if (x >= 74.3 && x <= 78.7 && z >= -63.2 && z <= -53.4 && py < 0.7) {
-    g = -2.5 * clamp((-53.8 - z) / 8.9, 0, 1);
+  if (x >= 74.3 && x <= 78.7 && z >= -63.4 && z <= -52.6 && py < 0.7) {
+    g = z <= -62.7 ? -2.5 : -2.5 * clamp((-53.8 - z) / 8.9, 0, 1); // ?v=87 pente exacte + palier bas plat
   }
   if (x >= STAIR_RECT.x0 && x <= STAIR_RECT.x1 && z >= STAIR_RECT.z0 && z <= STAIR_RECT.z1) {
     var lz = z - SHELL_HOUSE_POS.z;
@@ -4985,7 +4989,16 @@ function applyAsset(key, gltf) {
        = cage 4,1 m de large alignee sur les marches x 74,3..78,7,
        haut des marches au niveau du trottoir, cables/poteau de rue
        du modele masques. */
-    sc.traverse(function(o86){ if(['Object_58','Object_60','Object_62','Object_64','Object_41'].indexOf(o86.name)>=0) o86.visible=false; });
+    sc.traverse(function(o87){
+      if(['Object_58','Object_60','Object_62','Object_64','Object_41','Soil_1','underground floor_38',
+          'Sewer soil_16','Sewer_15','sewer pipe 1_37','sewer pipe 2_36','iron pipe 1_22','iron pipe 2_24',
+          'gate_40','Bin_18','Car_30','wheel 1_34','wheel 2_35','wheel 3_31','wheel 4_32',
+          'street lamp 1_20','street lamp 2_33','traffic light 1_9','traffic light 2_12','traffic light pole_14',
+          'green traffic light_13','red traffic light_10','yellow traffic light_11','wood pole 1_21','wood pole 2_29',
+          'wire 1_26','wire 2_25','wire 3_28','wire 4_27','wire 5_23','wire 6_17','stairs_3','Underground_2'].indexOf(o87.name)>=0) o87.visible=false;
+      if(o87.isMesh&&o87.material){var ms87=Array.isArray(o87.material)?o87.material:[o87.material];
+        ms87.forEach(function(m87){if(m87.name==='concrete'||m87.name==='stairs'){m87.color.setHex(0x8f979e);m87.roughness=0.92;m87.metalness=0;}});}
+    }); // ?v=87 vraie entree Fab seule, aucune dalle de rue/sol bleue posee sur le trottoir
     placeFab83(sc, 'MetroEntreeFabV83', 75.44, -6.45, -57.28, 5.7, 0, 'out');
   } else if (key === 'portillons-fab') {
     buildMetro82();
@@ -12999,7 +13012,7 @@ function maybeBuildTraffic() {
   }
   // --- Voitures qui roulent : 14 par axe, espacées sur la boucle ---
   TRAFFIC_ROUTES.forEach(function (route, ri) {
-    var count74 = ri === 2 ? 10 : 11;   // ?v=82 : 10 voitures sur la grande route échangeur/autoroute
+    var count74 = ri === 2 ? 6 : 11;   // ?v=87 : 6 voitures echangeur, jamais de bouchon qui coince le joueur
     for (var i = 0; i < count74; i++) {
       var v = cloneVehicle(pickModel(i + ri * 3));
       if (!v) continue;
@@ -13436,6 +13449,22 @@ function updateTraffic(dt) {
         desired = Math.min(desired, Math.max(0, (gap - 4.5) * 0.55) + o.speed * 0.65);
       }
     }
+    /* ?v=87 DEGAGEMENT ECHANGEUR : le trafic devant le joueur accelere
+       pour liberer la voie, celui derriere recule le long de sa route
+       pour laisser la marche arriere libre. Anti-interblocage: creep. */
+    v._stuck87 = (v.speed < 0.35 && desired < 0.35) ? (v._stuck87 || 0) + dt : 0;
+    if (v._stuck87 > 4) desired = Math.max(desired, 2.4);
+    var clear87 = 0;
+    if (!inside && S.mode === 'car' && sedan && Math.abs(gp.y - sedan.group.position.y) < 3) {
+      var rx87 = px - gp.x, rz87 = pz - gp.z;
+      var ahead87 = rx87 * fx + rz87 * fz, side87 = Math.abs(rx87 * fz - rz87 * fx);
+      var dist87 = Math.hypot(rx87, rz87);
+      /* ahead87 = joueur devant CETTE voiture : >0 elle est derriere
+         le joueur (elle recule), <0 elle est devant (elle accelere). */
+      if (side87 < 3.4 && ahead87 > 4 && ahead87 < 15) clear87 = -2.6;
+      else if (side87 < 3.4 && ahead87 < -4 && ahead87 > -22) desired = Math.max(desired, Math.min(v.cruise + 3.5, 13));
+      if (dist87 < 8 && ahead87 > 0) clear87 = -3.2;
+    }
     // obstacle devant : joueur à pied, berline du joueur, piétons PNJ
     function obstacleAhead(ox, oz, radius) {
       /* ?v=48 : détection à 32 m et courbe de freinage réelle
@@ -13446,7 +13475,7 @@ function updateTraffic(dt) {
       var ahead = rx * fx + rz * fz;
       var side = Math.abs(rx * fz - rz * fx);
       if (ahead > 0 && ahead < 32 && side < 2.1 + radius) {
-        var stopAt = 5.5 + radius;
+        var stopAt = (v.routeIndex === 2 ? 10.5 : 5.5) + radius; // ?v=87 recul libre sur l'echangeur
         var d = Math.max(0, ahead - stopAt);
         desired = Math.min(desired, Math.sqrt(2 * 5.0 * d));
       }
@@ -13492,7 +13521,8 @@ function updateTraffic(dt) {
     if (v.speed < desired) v.speed = Math.min(desired, v.speed + 1.9 * dt);
     else v.speed = Math.max(desired, v.speed - 6.5 * dt);
     var prevHeading = v.heading;
-    v.s += v.speed * dt;
+    v.s += (clear87 || v.speed) * dt; // ?v=87 degagement arriere reel
+    if (clear87) v.speed = 0;
     trafficPlace(v);
     // roues + volant
     v.wheelSpin += v.speed * dt / (v.wheelRadius || 0.44);
@@ -13637,6 +13667,7 @@ function cancelWalk() { finishWalk(false); }
    Le schéma de contrôle NE CHANGE PAS : ↑ avancer, ↓ reculer,
    ←/→ tourner, dans l'orientation du personnage. */
 var moveVel = { x: 0, z: 0 };   // vitesse courante amortie (m/s, monde)
+var metroAuto87 = 0; // ?v=87 anti-rebond entree station
 var turnVel = 0;                // vitesse de virage courante amortie (rad/s)
 function dampTo(cur, target, lambda, dt) { return cur + (target - cur) * (1 - Math.exp(-lambda * dt)); }
 function updatePlayer(dt) {
@@ -13743,6 +13774,20 @@ function updatePlayer(dt) {
     if (meas52 < 0.02) playerSpeedMeasured *= 0.6;
   }
   player.rotation.y = playerHeading;
+  /* ?v=87 : au palier bas, la bouche de station s'ouvre toute seule
+     (fondu quinconce) — descendre suffit, aucun prompt a rater. */
+  if (!S.isInside && !S.inputLocked && !S.busyAction && Date.now() > metroAuto87 &&
+      player.position.x > 74.3 && player.position.x < 78.7 &&
+      player.position.z < -61.8 && player.position.z > -63.4 && player.position.y < -1.8) {
+    metroAuto87 = Date.now() + 4000;
+    buildMetro82();
+    fadeTransition(function () {
+      S.isInside = 'metro';
+      player.position.set(METRO82_POS.x - 34, METRO82_POS.y + 0.2, 9.5);
+      playerHeading = Math.PI; player.rotation.y = playerHeading; camYaw = playerHeading;
+      toast('Vous passez les portillons… Bienvenue dans la station Shade Radio !', 4600);
+    }, 140).then(function () { saveGame(); });
+  }
   // Sol
   {
     var gy = groundHeightAt(player.position.x, player.position.z, player.position.y);
@@ -15569,10 +15614,10 @@ function defineInteractables() {
   });
   /* ?v=82 : métro souterrain — entrée, portillons, station. */
   SRT2.registerInteractable({
-    id: 'metro-entree', radius: 3.4,
-    pos: function () { return { x: 76.5, z: -61.5 }; }, // ?v=83 bas des marches
-    available: function () { return S.mode === 'foot' && !S.isInside && !S.sitting; },
-    label: function () { return 'Descendre au métro'; },
+    id: 'metro-entree', radius: 4.6,
+    pos: function () { return { x: 76.5, z: -62.4 }; }, // ?v=87 palier bas, bouche de station
+    available: function () { return S.mode === 'foot' && !S.isInside && !S.sitting && player.position.y < -0.8; },
+    label: function () { return 'Entrer dans la station'; },
     sub: function () { return 'Station Shade Radio'; },
     action: function () {
       buildMetro82();
@@ -16002,7 +16047,7 @@ var wheelSpin = 0;
    0 = aucun contact. */
 function carVehiclePenetration(x, z, heading) {
   if (!sedan || !sedan.hit) return 0;
-  var a = sedan.hit, margin = 0.15;
+  var a = sedan.hit, margin = 0.05; // ?v=87 contact recuperable, recul possible
   var acx = x + Math.cos(heading) * a.cx + Math.sin(heading) * a.cz;
   var acz = z - Math.sin(heading) * a.cx + Math.cos(heading) * a.cz;
   var aAx = [[Math.cos(heading), -Math.sin(heading)], [Math.sin(heading), Math.cos(heading)]];
@@ -18201,7 +18246,7 @@ function buildV82() {
     box82(G, 4.4, 0.25, 1.2, 0x111318, mx, -2.62, mz - 4.9, 1); // fond sombre bas
     for (var i = 0; i < 14; i++) { // 14 marches, descente 2,5 m vers le nord
       var sy83 = -0.18 - i * 0.18, sz83 = mz + 4.2 - i * 0.64;
-      box82(G, 4.3, 0.18, 0.68, i % 2 ? 0x9aa7b4 : 0xb8c0c8, mx, sy83, sz83, 0.8);
+      box82(G, 4.3, 0.18, 0.68, i % 2 ? 0x767f88 : 0x858e97, mx, sy83, sz83, 0.92); // ?v=87 marches beton, pas dalle blanche
       addSurface(mx - 2.15, sz83 - 0.34, mx + 2.15, sz83 + 0.34, sy83 + 0.09);
     }
     [-2.15, 2.15].forEach(function (off83) { // rampes metalliques inclinees
@@ -18217,6 +18262,21 @@ function buildV82() {
     sgn.position.set(mx, 3.55, mz + 5.6); G.add(sgn); // ?v=86 droit, face sud
     var sgn2 = sgn.clone(); sgn2.rotation.y = Math.PI; sgn2.position.z = mz + 5.45; G.add(sgn2);
     /* ?v=84 : sgn3 supprime (panneau retire en v83, reference pendante qui tuait buildV82) */
+    /* ?v=87 FOSSE INSEREE AU SOL : parois laterales, fond, palier bas,
+       bouche sombre de station et cadre pave affleurant au trottoir.
+       Plus de dalle bleue, plus de personnage coupe par le sol. */
+    var T87 = ensureExtTex();
+    function pave87(w,d,x,z){var tx=T87.pavesDiff.clone();tx.needsUpdate=true;tx.wrapS=tx.wrapT=THREE.RepeatWrapping;tx.repeat.set(Math.max(1,w/2),Math.max(1,d/2));
+      var m=new THREE.Mesh(new THREE.BoxGeometry(w,0.08,d),new THREE.MeshStandardMaterial({map:tx,roughness:0.95}));
+      m.position.set(x,0.085,z);m.receiveShadow=true;m.name='CadreMetroV87';G.add(m);}
+    pave87(1.15,12.4,mx-2.78,mz); pave87(1.15,12.4,mx+2.78,mz);
+    pave87(6.7,1.15,mx,mz+5.95); pave87(6.7,1.15,mx,mz-5.95);
+    box82(G,0.28,2.85,10.9,0x6f777f,mx-2.28,-1.28,mz,0.95);
+    box82(G,0.28,2.85,10.9,0x6f777f,mx+2.28,-1.28,mz,0.95);
+    box82(G,4.85,0.22,1.35,0x59616a,mx,-2.58,mz-4.85,0.95); // palier bas
+    box82(G,4.85,2.85,0.28,0x39424c,mx,-1.28,mz-5.48,0.95); // fond nord
+    box82(G,3.1,2.25,0.12,0x070b12,mx,-1.42,mz-5.31,1);     // bouche sombre station
+    box82(G,4.85,0.28,0.35,0x39424c,mx,0.02,mz+5.35,0.9);   // seuil sud affleurant
     addRect(mx - 2.75, mz - 5.3, mx - 2.15, mz + 5.3, -2.8, 1.15);
     addRect(mx + 2.15, mz - 5.3, mx + 2.75, mz + 5.3, -2.8, 1.15);
     addRect(mx - 2.82, mz + 5.48, mx - 2.58, mz + 5.72, 0, 3.4);
