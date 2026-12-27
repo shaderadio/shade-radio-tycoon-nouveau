@@ -1138,7 +1138,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '100';
+var ASSET_VERSION = '101';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1467,9 +1467,9 @@ var HOUSE_FURNITURE_V36 = [
   [1.89, 5.33, 3.51, 6.17, 0.94], // Maison_IlotCuisine
   [2.11, 6.36, 2.49, 6.74, 0.75], // Maison_TabouretIlot1
   [2.91, 6.36, 3.29, 6.74, 0.75], // Maison_TabouretIlot2
-  [9.63, 2.56, 11.67, 4.24, 0.99, 'bed'], // Maison_Lit
-  [12.43, 1.86, 12.81, 2.38, 0.57], // Maison_ChevetNord
-  [12.43, 4.42, 12.81, 4.93, 0.57], // Maison_ChevetSud
+  [10.19, 2.31, 12.85, 4.49, 1.29, 'bed'], // Maison_Lit ?v=101 agrandi x1,30, tete contre mur est
+  [12.43, 1.69, 12.81, 2.21, 0.57], // Maison_ChevetNord ?v=101 ecarte du lit
+  [12.43, 4.59, 12.81, 5.11, 0.57], // Maison_ChevetSud ?v=101 ecarte du lit
   [12.16, -0.71, 12.84, 1.11, 2.30], // Maison_Armoire
   [5.40, 7.50, 5.90, 8.00, 1.66], // Maison_LampadaireChambre
   [12.07, -1.63, 12.57, -1.13, 0.96], // Maison_PlanteChambre
@@ -4750,6 +4750,15 @@ function applyAsset(key, gltf) {
      'Maison_ChaiseMangerNord2', 'Maison_ChaiseMangerSud2'].forEach(function (n) {
       var nd = sc.getObjectByName(n); if (nd) nd.position.x += 1.85;
     });
+    /* ?v=101 (photo Naya : lit trop petit, tete dans la tete de lit,
+       lit pas colle au mur) : lit x1,30 (2,65 x 2,18 m, matelas
+       ~0,65 m, echelle personnage 2,10 m), centre x 11,52 -> tete de
+       lit x 12,85 contre le mur est, pied x 10,19. Chevets ecartes
+       en z 1,95 / 4,85 pour ne pas chevaucher le lit elargi. */
+    var bed101 = sc.getObjectByName('Maison_Lit');
+    if (bed101) { bed101.scale.multiplyScalar(1.30); bed101.position.x = 11.52; }
+    var chN101 = sc.getObjectByName('Maison_ChevetNord'); if (chN101) chN101.position.z = 1.95;
+    var chS101 = sc.getObjectByName('Maison_ChevetSud'); if (chS101) chS101.position.z = 4.85;
     scene.add(sc);
     /* ?v=64 : recoloration refit réintroduite (cuisine blanche,
        canapé clair, bois clair, lit crème — matériaux clonés). */
@@ -6830,10 +6839,10 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
      SUPPRIMÉS (vraies pièces GLB : matelas ~0,50 m, chevets dessus
      0,57 m) ; lampe et livres de chevet recalés dessus. */
   var lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.18, 10), lam(0xf2b63c, { emissive: 0x6a4a00 }));
-  lampShade.position.set(12.62, 0.66, 2.12); G.add(lampShade);
-  addHalo(12.62, 0.74, 2.12, 1.1);
-  pbox(0.3, 0.04, 0.22, lam(0xa33), 12.62, 0.59, 4.68, G);                                // livres sur le vrai chevet sud
-  pbox(0.26, 0.035, 0.2, lam(0x37a), 12.62, 0.628, 4.68, G);
+  lampShade.position.set(12.62, 0.66, 1.95); G.add(lampShade);
+  addHalo(12.62, 0.74, 1.95, 1.1);
+  pbox(0.3, 0.04, 0.22, lam(0xa33), 12.62, 0.59, 4.85, G);                                // livres sur le vrai chevet sud
+  pbox(0.26, 0.035, 0.2, lam(0x37a), 12.62, 0.628, 4.85, G);
 
   /* ===== CHANTIER 7 ?v=21 — CHAMBRE SELON LA RÉFÉRENCE DE NAYA
      (chambre gamer/streamer : tête de lit capitonnée, guitares et
@@ -15699,14 +15708,14 @@ function defineInteractables() {
   });
   SRT2.registerInteractable({
     id: 'lit', radius: 2.6,
-    pos: function () { return { x: HX(10.65), z: HZ(3.4) }; },   // ?v=36 : centre du vrai lit GLB (emprise x[9,63 ; 11,67], matelas ~0,50 m : ancre couchée inchangée, tête 11,40 sur l'oreiller, orteils 9,66 au pied)
+    pos: function () { return { x: HX(11.52), z: HZ(3.4) }; },   // ?v=101 : centre du lit agrandi (emprise x[10,19 ; 12,85], matelas ~0,65 m, tete 12,35 sur l'oreiller, orteils 10,61)
     available: function () { return S.mode === 'foot' && !S.sitting && (S.lying || player.position.y < SHELL_HOUSE_POS.y + 2); },
     label: function () { return S.lying ? 'Se réveiller' : 'Se coucher dans le lit'; },
     sub: function () { return S.lying ? '' : 'Restaure l\'énergie'; },
     action: function () {
       if (S.lying) {
         S.lying = false;
-        player.position.set(HX(10.6), HOUSE_FLOOR_RDC, HZ(5.35));   // debout au pied du lit, côté sud
+        player.position.set(HX(11.5), HOUSE_FLOOR_RDC, HZ(5.35));   // debout au bord sud du lit agrandi
         playerHeading = -Math.PI / 2;   // face à la pièce
         player.rotation.y = playerHeading;
         snapInteriorCamera(); // réveil : snap de cadrage
@@ -15715,7 +15724,7 @@ function defineInteractables() {
         return;
       }
       S.inputLocked = true;
-      walkTo(HX(10.6), HZ(5.35), WALK_SPEED).then(function () {
+      walkTo(HX(11.5), HZ(5.35), WALK_SPEED).then(function () {
         /* PASSE ?v=23 (point 1, photo de Naya : couché EN TRAVERS du
            lit, dos cambré, tête dans le vide) — double cause mesurée
            dans Blender sur le GLB joueur ACTUEL (audit des clips,
@@ -15746,7 +15755,7 @@ function defineInteractables() {
            (playClip(..., false) = LoopOnce + clampWhenFinished) :
            plus AUCUN enchaînement vers lie_idle. Preuves : rendus
            Blender preuve-lit-profil.png / preuve-lit-dessus.png. */
-        player.position.set(HX(10.28), HOUSE_FLOOR_RDC - 0.05, HZ(3.4));
+        player.position.set(HX(11.23), HOUSE_FLOOR_RDC + 0.10, HZ(3.4));   // ?v=101 : tete 12,35 sur oreiller, dessous corps 0,65 = matelas agrandi
         playerHeading = -Math.PI / 2;
         player.rotation.y = playerHeading;
         snapInteriorCamera(); // couché : snap de cadrage
@@ -20289,7 +20298,7 @@ function startGame() {
         var poseSpots = [
           [7.4, -1.8, 8.7, 0.2, 8.06, 0.71],     // chaise du bureau -> recul devant le bureau
           [-9.5, -0.8, -8.2, 1.8, -10.0, 0.5],   // ?v=36 : vrai canapé -> debout devant le canapé
-          [9.5, 2.4, 11.8, 4.4, 10.6, 5.35]      // ?v=36 : vrai lit -> pied du lit
+          [10.1, 2.2, 12.9, 4.6, 11.5, 5.35]      // ?v=101 : lit agrandi -> bord sud
         ];
         for (var psi = 0; psi < poseSpots.length; psi++) {
           var ps = poseSpots[psi];
