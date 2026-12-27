@@ -1138,7 +1138,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '96';
+var ASSET_VERSION = '97';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -3072,6 +3072,36 @@ function circleHitsVehicles(x, z, r) {
    pas entrant, facade vitree, porte et murs ouest/est/nord compris.
    Depuis l'interieur (ancienne sauvegarde), la depenetration de
    collideMove laisse ressortir : jamais coince. */
+/* ?v=97 bureau metro accessible UNIQUEMENT par sa porte Fab
+   (x 2750,94..2752,09, z -0,94..-0,70 mesuree) : murs/vitre en
+   rectangles perimetriques, porte ouvrable par interaction,
+   interieur praticable, ressortie par la meme porte. */
+var metroOfficeDoor97 = { open: false, t: 0, pivot: null, rect: null };
+function setupMetroOfficeDoor97(root) {
+  if (metroOfficeDoor97.pivot || !root) return;
+  var door = null;
+  root.traverse(function (o) { if (!door && /^Door_A_01001/.test(o.name || '')) door = o; });
+  if (!door) return;
+  scene.updateMatrixWorld(true);
+  var pivot = new THREE.Group(); pivot.name = 'PorteBureauMetroV97';
+  pivot.position.set(2750.94, -55.84, -0.82);
+  scene.add(pivot); pivot.updateMatrixWorld(true);
+  pivot.attach(door);
+  door.frustumCulled = false;
+  metroOfficeDoor97.pivot = pivot;
+}
+function toggleMetroOfficeDoor97() {
+  metroOfficeDoor97.open = !metroOfficeDoor97.open;
+  if (metroOfficeDoor97.rect)
+    metroOfficeDoor97.rect.y1 = metroOfficeDoor97.open ? -99 : -52.4;
+  toast(metroOfficeDoor97.open ? 'Porte du bureau ouverte.' : 'Porte du bureau fermée.', 2200);
+  updateActionUI();
+}
+function updateMetroOfficeDoor97(dt) {
+  var d = metroOfficeDoor97;
+  d.t += clamp((d.open ? 1 : 0) - d.t, -dt * 2.4, dt * 2.4);
+  if (d.pivot) d.pivot.rotation.y = (d.t * d.t * (3 - 2 * d.t)) * 1.85;
+}
 function bureauMetro96(x, z, py) {
   return py + 1.7 >= -56.2 && py <= -52.4 &&
          x > 2745.55 && x < 2753.40 && z > -4.75 && z < -0.20;
@@ -3081,8 +3111,7 @@ function collideMove(px, pz, dx, dz, r, py, who) {
   var sx = dx / steps, sz = dz / steps;
   var cx = px, cz = pz;
   function blocked(x, z) {
-    return (who === 'player' && S.isInside === 'metro' && bureauMetro96(x, z, py)) ||
-           (!S.isInside && circleHitsGrid(x, z, r, py)) ||
+    return            (!S.isInside && circleHitsGrid(x, z, r, py)) ||
            circleHitsRects(x, z, r, py, who) ||
            circleHitsInterior(x, z, r, py) ||
            (who === 'player' && !S.isInside && circleHitsVehicles(x, z, r)) ||
@@ -5083,6 +5112,7 @@ function applyAsset(key, gltf) {
       if (Math.abs(c90.x - 2770.4) < 1.6 && Math.abs(c90.z + 4.2) < 1.2) o90.visible = false; // porte rame cote quai ouverte
     });
     buildMetroShell90(sc); // vrais materiaux Fab Floor/Tiles de la station
+    setupMetroOfficeDoor97(sc); // ?v=97 porte du bureau ouvrable
     sc.traverse(function (o) {
       if (!o.isMesh || /Door|gate|Chair|train/i.test(o.name || '')) return;
       var bb89 = new THREE.Box3().setFromObject(o);
@@ -16016,6 +16046,14 @@ function defineInteractables() {
     }
   });
   SRT2.registerInteractable({
+    id: 'bureau-metro-porte', radius: 2.4,
+    pos: function () { return { x: 2751.5, z: -0.1 }; }, // devant la porte: prioritaire sur Remonter en ville
+    available: function () { return S.mode === 'foot' && S.isInside === 'metro' && !S.sitting && player.position.y > -57; },
+    label: function () { return metroOfficeDoor97.open ? 'Fermer la porte du bureau' : 'Ouvrir la porte du bureau'; },
+    sub: function () { return 'Bureau de la station'; },
+    action: function () { toggleMetroOfficeDoor97(); }
+  });
+  SRT2.registerInteractable({
     id: 'metro-train', radius: 3.2,
     pos: function () { return { x: 2770.4, z: -3.1 }; }, // ?v=90 porte ouverte mesuree
     available: function () { return S.mode === 'foot' && S.isInside === 'metro' && !S.sitting && player.position.z > -4.2; },
@@ -18981,12 +19019,20 @@ function buildMetro82() {
   /* ?v=93 murs infranchissables : cote nord mezzanine + escalier
      (avant : chute sur la voie a z -3,51), rebord sud de l'escalier,
      bord de quai prolonge jusqu'a l'escalier. */
-  addRect(2739, -3.95, 2766, -3.45, -62, -54);       // mur/garde-corps nord mezzanine+escalier
+  addRect(2739, -3.95, 2745.85, -3.45, -62, -54);    // garde-corps nord ouest bureau
+  addRect(2753.05, -3.95, 2766, -3.45, -62, -54);    // garde-corps nord est bureau (interieur libre)
   /* ?v=96 bureau interieur : emprise pleine mesuree Fab + zone dure
      bureauMetro96 dans collideMove (tous cotes : facade vitree et
      porte sud, murs ouest/est/nord). Pas de rectangles perimetriques
      supplementaires : ils piegeraient un personnage deja dedans. */
-  addRect(2746.0, -4.30, 2752.95, -0.65, -56.2, -52.4);  // emprise pleine mesuree Fab
+  /* ?v=97 perimetre bureau : vitre/mur sud (porte x2750,94..2752,09
+     libre quand ouverte), ouest, est, nord. Interieur praticable. */
+  addRect(2745.85, -1.02, 2750.94, -0.62, -56.2, -52.4);
+  addRect(2752.09, -1.02, 2753.05, -0.62, -56.2, -52.4);
+  metroOfficeDoor97.rect = addRect(2750.94, -1.02, 2752.09, -0.62, -56.2, -52.4);
+  addRect(2745.85, -4.35, 2746.25, -0.62, -56.2, -52.4);
+  addRect(2752.72, -4.35, 2753.05, -0.62, -56.2, -52.4);
+  addRect(2745.85, -4.35, 2753.05, -3.95, -56.2, -52.4);
   addRect(2756.2, -3.60, 2766, -3.10, -62, -52.4);   // ?v=95 joue nord escalier au ras
   addRect(2756, 4.1, 2766, 5.3, -62, -54);           // rebord sud escalier, aucun passage
   addRect(2756, -3.95, 2766, -3.35, -62, -54);       // bord voie cote escalier
@@ -19882,7 +19928,7 @@ function animate() {
       safeStep('population92', function () { updatePopulation(dtStep92); });
     }
     updateTransitions();
-    safeStep('doors', function () { updateDoors(dt); });
+    safeStep('doors', function () { updateDoors(dt); updateMetroOfficeDoor97(dt); });
     updateActionUI();
     safeStep('guide-prewarm', function () { maybePrewarmGuide(); });   // ?v=22 : précalcul Maison/Studio à l'entrée de zone (caches chauds avant le premier clic)
     safeStep('guide', function () { updateGuide(dt); });
@@ -20022,6 +20068,14 @@ function startGame() {
       player.position.set(save.player.x, save.player.y || 0, save.player.z);
       playerHeading = save.player.h || 0;
       camYaw = playerHeading;
+    }
+    if (save.isInside === 'metro' && player) {
+      buildMetro82(); S.isInside = 'metro';
+      if (!(player.position.x > 2739 && player.position.x < 2810 &&
+            player.position.z > -10 && player.position.z < 16 && player.position.y < -50)) {
+        player.position.set(2751.5, -55.83, 1.34); playerHeading = Math.PI / 2; camYaw = playerHeading;
+      }
+      S.doorCooldownUntil = Date.now() + 1000;
     }
     if (save.isInside && interiorById(save.isInside)) {
       // Rechargement à l'intérieur : on rouvre dans la même coque ; si la
