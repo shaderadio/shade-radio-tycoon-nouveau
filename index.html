@@ -1138,7 +1138,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '112';
+var ASSET_VERSION = '113';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1203,6 +1203,7 @@ var FILES = [
   { key: 'plante-salon', label: 'Grande plante salon', path: 'plante-salon-v108.glb', size: 1979224 }, // ?v=108 monstera Mint.gg CC0
   { key: 'cuisine-colorful', label: 'Cuisine Colorful Designer', path: 'cuisine-colorful-v112.glb', size: 2238456 }, // ?v=109 cuisine Fab Drive de Naya entre les deux fenetres sud
   { key: 'frigo-colorful', label: 'Frigo Colorful Designer', path: 'frigo-colorful-v109.glb', size: 10300 }, // ?v=109 frigo Fab mur de gauche entre porte et fenetre
+  { key: 'chambre-viridian', label: 'Chambre Viridian Gaming Suite', path: 'chambre-viridian-v113.glb', size: 1131172 }, // ?v=113 chambre Fab Viridian (Drive de Naya), sans meuble TV ni TV
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
 var loaded = {};   // key -> { status, gltf, loadedBytes }
@@ -1443,8 +1444,20 @@ var HOUSE_FURNITURE_V36 = [
   [-0.93, 3.75, -0.47, 4.21, 1.13],             // ?v=111 chaise complete v112 ouest 2
   [0.66, 2.72, 1.12, 3.18, 1.13],               // ?v=111 chaise complete v112 est 1
   [0.66, 3.75, 1.12, 4.21, 1.13],               // ?v=111 chaise complete v112 est 2
-  [3.80, 6.20, 4.88, 7.20, 2.66]                // ?v=109 frigo Fab mur de gauche entre porte chambre et fenetre
-]; // ?v=109 salon + cuisine, autres pieces vides
+  [3.80, 6.20, 4.88, 7.20, 2.66],               // ?v=109 frigo Fab mur de gauche entre porte chambre et fenetre
+  [6.10, 1.00, 7.80, 2.80, 0.98, 'bed'],         // ?v=113 lit Viridian diagonal, moitie nord-ouest (tete)
+  [7.80, 2.80, 9.47, 4.49, 0.98],                // ?v=113 lit Viridian diagonal, moitie sud-est (pied), porte degagee
+  [5.63, 2.36, 6.47, 3.17, 0.63],                // ?v=113 chevet 1
+  [8.10, 0.56, 8.95, 1.37, 0.63],                // ?v=113 chevet 2
+  [7.85, -1.76, 9.73, -0.28, 1.39, 'desk'],      // ?v=113 bureau gaming Viridian mur nord
+  [5.85, -1.82, 7.71, -1.22, 2.61],              // ?v=113 dressing ouvert Viridian
+  [11.77, 2.05, 12.46, 4.75, 0.90],              // ?v=113 banquette fenetre mur est
+  [11.29, 5.62, 12.15, 6.50, 1.20],              // ?v=113 fauteuil 1
+  [11.29, 0.30, 12.15, 1.18, 1.20],              // ?v=113 fauteuil 2
+  [10.32, -0.85, 11.10, -0.07, 0.99],            // ?v=113 table piedestal + fougere
+  [6.49, 5.76, 6.95, 6.22, 1.10],                // ?v=113 palmier (pot)
+  [5.60, 7.63, 5.68, 8.32, 2.33]                 // ?v=113 miroir plein pied coin sud-ouest
+]; // ?v=113 salon + cuisine + chambre Viridian, salle de bain vide
 /* ?v=36 — emprises showroom MadRidaz (manifeste §6, locales cellule
    30 x 18 m) : 9 voitures, 3 vélos, mobilier. Même format. */
 var MADRIDAZ_FURNITURE = [
@@ -2444,6 +2457,7 @@ function buildCollidersAndSurfaces() {
     if (f[5] === 'sofa') SOFA_RECT = rc;              // ignoré quand on est assis dessus
     if (f[5] === 'bed') BED_RECT = rc;                // ignoré quand on est couché dedans
     if (f[5] === 'bath') BATH_RECT = rc;              // ?v=53 suite : ignoré quand on est dans le bain
+    if (f[5] === 'desk') DESK_RECT = rc;              // ?v=113 ignoré pendant l'action bureau
   });
   /* Sol unique de la maison agrandie (plain-pied) */
   hSurf(-13, -8.5, 13, 8.5, HOUSE_FLOOR_RDC);
@@ -3904,7 +3918,7 @@ var ASSET_ZONE60 = {
   'ville': 'out', 'maison': 'out', 'studio': 'studio', 'bureau': 'maison',
   'entree': 'out', 'perso': 'always', 'versil': 'madridaz,out',
   'mobilier': 'studio', 'streamer': 'studio', 'porte': 'out', 'avions': 'out',
-  'mobilier-maison': 'maison', 'salon-colorful': 'maison', 'plante-salon': 'maison', 'cuisine-colorful': 'maison', 'frigo-colorful': 'maison', 'mobilier-tour-v36': 'studio,madridaz',
+  'mobilier-maison': 'maison', 'salon-colorful': 'maison', 'plante-salon': 'maison', 'cuisine-colorful': 'maison', 'frigo-colorful': 'maison', 'chambre-viridian': 'maison', 'mobilier-tour-v36': 'studio,madridaz',
   'madridaz-facade': 'out', 'madridaz-lowriders': 'madridaz,out',
   'madridaz-mobilier': 'madridaz,out', 'vegetation': 'out',
   'population': 'outonly', 'portes-bois': 'always', 'billard-maison': 'maison',
@@ -4035,7 +4049,7 @@ function applyAsset(key, gltf) {
   if (!scene) return;
   var sc = gltf.scene;
   sc.userData.srtZone60 = ASSET_ZONE60[key] || 'out';
-  var interiorAsset60 = /^(studio|bureau|mobilier|streamer|mobilier-maison|salon-colorful|plante-salon|cuisine-colorful|frigo-colorful|mobilier-tour-v36|madridaz-lowriders|madridaz-mobilier|chien|billard-maison|livres-maison|mobilier-hopital)$/.test(key);
+  var interiorAsset60 = /^(studio|bureau|mobilier|streamer|mobilier-maison|salon-colorful|plante-salon|cuisine-colorful|frigo-colorful|chambre-viridian|mobilier-tour-v36|madridaz-lowriders|madridaz-mobilier|chien|billard-maison|livres-maison|mobilier-hopital)$/.test(key);
   noCull58(sc, interiorAsset60);   // ?v=60 : bornes recalculées, intérieurs non cullés (dessin par zone)
   if (key === 'ville') {
     textureCityExterior(sc);
@@ -5418,6 +5432,23 @@ function applyAsset(key, gltf) {
     sc.name = 'FrigoColorfulV109'; sc.userData.srtZone60 = 'maison';
     sc.scale.setScalar(1.26); sc.rotation.y = Math.PI;
     sc.position.set(SHELL_HOUSE_POS.x - 0.23, HOUSE_FLOOR_RDC, SHELL_HOUSE_POS.z + 8.023);
+    sc.traverse(function (o) {
+      if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) { if (mt) { mt.metalness = 0; } }); }
+    });
+    scene.add(sc);
+    registerShellFurniture(sc, function () { return 'maison'; }, function () { return null; });
+  } else if (key === 'chambre-viridian') {
+    /* ?v=113 chambre Viridian Gaming Suite (Fab, fichier Drive de
+       Naya) refaite dans la chambre de la maison, SANS meuble TV ni
+       TV (mur media, ecran, sideboard, soundbar, collectibles media
+       retires a l'extraction, comme coque/balcon/jardin/rideaux).
+       Disposition d'origine conservee, echelle reelle 1, pivotee
+       +90 degres : emprise locale x[-4,92;5,22] z[-3,26;3,73] ->
+       chambre x[5,51;12,50] z[-1,82;8,32], porte ouest degagee. */
+    sc.name = 'ChambreViridianV113'; sc.userData.srtZone60 = 'maison';
+    sc.scale.setScalar(1.0); sc.rotation.y = Math.PI / 2;
+    sc.position.set(SHELL_HOUSE_POS.x + 8.765, HOUSE_FLOOR_RDC, SHELL_HOUSE_POS.z + 3.40);
     sc.traverse(function (o) {
       if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false;
         (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) { if (mt) { mt.metalness = 0; } }); }
@@ -9605,7 +9636,7 @@ function applyFallback(key) {
      (coques procédurales), la végétation du pack reste en place tant
      que le remplacement n'est pas chargé (jamais d'arbres retirés
      sans remplacement). */
-  if (key === 'mobilier-maison' || key === 'salon-colorful' || key === 'plante-salon' || key === 'cuisine-colorful' || key === 'frigo-colorful' || key === 'mobilier-tour-v36' || key === 'madridaz-lowriders' ||
+  if (key === 'mobilier-maison' || key === 'salon-colorful' || key === 'plante-salon' || key === 'cuisine-colorful' || key === 'frigo-colorful' || key === 'chambre-viridian' || key === 'mobilier-tour-v36' || key === 'madridaz-lowriders' ||
       key === 'madridaz-mobilier' || key === 'vegetation') return;  // échec = pas de bureau / avions procéduraux de secours, jamais d'écran noir
   if (key === 'ville') {
     var g = new THREE.Group();
@@ -15239,8 +15270,8 @@ function defineInteractables() {
   });
   SRT2.registerInteractable({
     id: 'bureau-maison', radius: 3.0,
-    pos: function () { return { x: HX(8.06), z: HZ(-1.16) }; },   // PASSE RESTRUCTURATION 2026-12-21 : chaise du bureau moderne dans le COIN STUDIO DE LA CHAMBRE (groupe en (7,56 ; -0,70) contre la cloison z = -2, chaise intégrée centrée en (8,06 ; -1,16))
-    available: function () { return false; }, // ?v=105 maison vide
+    pos: function () { return { x: HX(8.8), z: HZ(-0.6) }; },   // ?v=113 bureau gaming Viridian contre le mur nord de la chambre
+    available: function () { return S.isInside === 'maison' && S.mode === 'foot' && !S.deskSit; }, // ?v=113 bureau Viridian
     label: function () { return cdLeft('bureau-maison') ? 'Bureau — repos ' + cdLeft('bureau-maison') + ' s' : 'Travailler au bureau'; },
     sub: function () { return '+10 $'; },
     disabled: function () { return cdLeft('bureau-maison') > 0; },
@@ -15252,8 +15283,8 @@ function defineInteractables() {
          même, et la pose finale est insensible au blocage). */
       if (S.deskSit) return;
       S.inputLocked = true; S.deskSit = true;
-      walkTo(HX(8.06), HZ(0.45), WALK_SPEED).then(function () {   // devant le bureau, côté pièce (mêmes décalages relatifs à la chaise que l'ancien placement validé)
-        return walkTo(HX(8.06), HZ(-0.32), WALK_SPEED);            // puis glissement vers la chaise
+      walkTo(HX(8.8), HZ(0.6), WALK_SPEED).then(function () {   // ?v=113 devant le bureau Viridian, cote piece
+        return walkTo(HX(8.8), HZ(-0.1), WALK_SPEED);            // puis glissement vers la chaise
       }).then(function () {
         /* PASSE ?v=23 (points 5 + 2, retour réel de Naya : « je
            m'assois face au mur et non face à l'ordi ») — mesures
@@ -15273,8 +15304,8 @@ function defineInteractables() {
            orteils à z -0,55, sous le plateau ; regard droit sur
            l'ultrawide (écran vivant reposé dessus). Preuves :
            rendus preuve-bureau-dos.png / preuve-bureau-cote.png. */
-        player.position.set(HX(7.99), HOUSE_FLOOR_RDC + 0.17, HZ(-1.11));
-        playerHeading = 0;   // face à l'écran ultrawide du bureau (+Z, sud) — ?v=23 point 5 (avant : π, face à la cloison)
+        player.position.set(HX(8.8), HOUSE_FLOOR_RDC + 0.08, HZ(-0.55));   // ?v=113 assise chaise gaming, face aux ecrans mur nord
+        playerHeading = Math.PI;   // face au mur nord et aux ecrans du bureau Viridian
         player.rotation.y = playerHeading;
         snapInteriorCamera(); // recadrage d'action : snap explicite
         playClip('type');
@@ -15283,7 +15314,7 @@ function defineInteractables() {
       }).then(function () {
         playClip('idle');
         S.deskSit = false;
-        player.position.set(HX(8.06), HOUSE_FLOOR_RDC, HZ(0.71));   // recul devant le bureau : à 0,55 m du bord du DESK_RECT — le cercle du joueur (0,45 m) ne doit JAMAIS chevaucher le RECT après la pose exacte, sinon collideMove refuse tous ses pas et il reste coincé (le test de circleHitsRects se fait sur la position CIBLE de chaque sous-pas)
+        player.position.set(HX(8.8), HOUSE_FLOOR_RDC, HZ(0.6));   // ?v=113 recul devant le bureau Viridian   // recul devant le bureau : à 0,55 m du bord du DESK_RECT — le cercle du joueur (0,45 m) ne doit JAMAIS chevaucher le RECT après la pose exacte, sinon collideMove refuse tous ses pas et il reste coincé (le test de circleHitsRects se fait sur la position CIBLE de chaque sous-pas)
         /* PASSE CANAPÉ (chantier 3, « retour de caméra en douceur
            pour TOUTES les actions assises ») : plus de snap au retour
            du bureau — la caméra suit en lissage depuis sa position
@@ -15410,15 +15441,15 @@ function defineInteractables() {
     }
   });
   SRT2.registerInteractable({
-    id: 'lit', radius: 2.6,
-    pos: function () { return { x: HX(11.52), z: HZ(3.4) }; },   // ?v=101 : centre du lit agrandi (emprise x[10,19 ; 12,85], matelas ~0,65 m, tete 12,35 sur l'oreiller, orteils 10,61)
-    available: function () { return S.lying; }, // ?v=105 : sortie d'ancienne sauvegarde seulement
+    id: 'lit', radius: 3.4, // ?v=113 grand lit diagonal Viridian
+    pos: function () { return { x: HX(7.85), z: HZ(2.8) }; },   // ?v=113 centre du lit Viridian diagonal (tete nord-ouest, pied sud-est)
+    available: function () { return S.lying || (S.isInside === 'maison' && S.mode === 'foot'); }, // ?v=113 lit Viridian
     label: function () { return S.lying ? 'Se réveiller' : 'Se coucher dans le lit'; },
     sub: function () { return S.lying ? '' : 'Restaure l\'énergie'; },
     action: function () {
       if (S.lying) {
         S.lying = false;
-        player.position.set(HX(11.5), HOUSE_FLOOR_RDC, HZ(5.35));   // debout au bord sud du lit agrandi
+        player.position.set(HX(7.85), HOUSE_FLOOR_RDC, HZ(5.2));   // ?v=113 debout au sud du lit Viridian
         playerHeading = -Math.PI / 2;   // face à la pièce
         player.rotation.y = playerHeading;
         snapInteriorCamera(); // réveil : snap de cadrage
@@ -15427,7 +15458,7 @@ function defineInteractables() {
         return;
       }
       S.inputLocked = true;
-      walkTo(HX(11.5), HZ(5.35), WALK_SPEED).then(function () {
+      walkTo(HX(7.85), HZ(5.2), WALK_SPEED).then(function () {   // ?v=113 approche par le sud du lit
         /* PASSE ?v=23 (point 1, photo de Naya : couché EN TRAVERS du
            lit, dos cambré, tête dans le vide) — double cause mesurée
            dans Blender sur le GLB joueur ACTUEL (audit des clips,
@@ -15458,8 +15489,8 @@ function defineInteractables() {
            (playClip(..., false) = LoopOnce + clampWhenFinished) :
            plus AUCUN enchaînement vers lie_idle. Preuves : rendus
            Blender preuve-lit-profil.png / preuve-lit-dessus.png. */
-        player.position.set(HX(11.23), HOUSE_FLOOR_RDC + 0.10, HZ(3.4));   // ?v=101 : tete 12,35 sur oreiller, dessous corps 0,65 = matelas agrandi
-        playerHeading = -Math.PI / 2;
+        player.position.set(HX(7.85), HOUSE_FLOOR_RDC + 0.06, HZ(2.8));   // ?v=113 tete sur oreiller a l'ouest, dessous corps 0,61 = matelas Viridian
+        playerHeading = Math.PI / 2;   // ?v=113 axe du lit ouest-est, tete a l'ouest
         player.rotation.y = playerHeading;
         snapInteriorCamera(); // couché : snap de cadrage
         S.lying = true;
