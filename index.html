@@ -1138,7 +1138,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '99';
+var ASSET_VERSION = '100';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -3087,10 +3087,21 @@ function setupMetroOfficeDoor97(root) {
   if (!door) return;
   scene.updateMatrixWorld(true);
   var pivot = new THREE.Group(); pivot.name = 'PorteBureauMetroV97';
+  /* ?v=100 : racine de scene en zone metro, sinon rootZones60 la
+     classe salle-cinema (x>1450, y<-40) et la porte reste invisible
+     dans le metro : on traversait un battant ferme absent a l'ecran. */
+  pivot.userData.srtZone60 = 'metro';
   pivot.position.set(2750.94, -55.84, -0.82);
   scene.add(pivot); pivot.updateMatrixWorld(true);
   pivot.attach(door);
-  door.frustumCulled = false;
+  /* ?v=100 : tout le battant visible, jamais cullé (le groupe seul
+     ne suffit pas, le mesh enfant disparaissait à l'écran). */
+  door.traverse(function (o) { o.frustumCulled = false; o.visible = true;
+    o.matrixAutoUpdate = true; });
+  /* ?v=100 : le pivot de la porte ne doit JAMAIS etre gele par
+     freezeStatic92, sinon la porte s'ouvre en collision tout en
+     restant fermee a l'ecran (photo PC v99 : traversee du mur). */
+  pivot.matrixAutoUpdate = true; door.matrixAutoUpdate = true;
   metroOfficeDoor97.pivot = pivot;
 }
 function toggleMetroOfficeDoor97() {
@@ -3103,7 +3114,8 @@ function toggleMetroOfficeDoor97() {
 function updateMetroOfficeDoor97(dt) {
   var d = metroOfficeDoor97;
   d.t += clamp((d.open ? 1 : 0) - d.t, -dt * 2.4, dt * 2.4);
-  if (d.pivot) d.pivot.rotation.y = (d.t * d.t * (3 - 2 * d.t)) * 1.85;
+  if (d.pivot) { d.pivot.matrixAutoUpdate = true;
+    d.pivot.rotation.y = (d.t * d.t * (3 - 2 * d.t)) * 1.85; }
 }
 function bureauMetro96(x, z, py) {
   return py + 1.7 >= -56.2 && py <= -52.4 &&
@@ -3121,9 +3133,9 @@ function bureauMetro96(x, z, py) {
    couloir de la porte (x 2750,94..2752,09) reste la seule entree. */
 function bureauBand98(x, z, py) {
   if (py + 1.7 < -62 || py > -52.4) return null;
-  if (z >= -1.02 && z <= -0.62 && x >= 2745.85 && x <= 2753.05 &&
+  if (z >= -1.10 && z <= -0.55 && x >= 2745.85 && x <= 2753.05 &&
       !(metroOfficeDoor97.open && x > 2750.94 && x < 2752.09))
-    return { axis: 'z', mid: -0.82 };
+    return { axis: 'z', mid: -0.825 }; // ?v=100 facade complete epaissie
   if (z >= -4.35 && z <= -3.95 && x >= 2745.85 && x <= 2753.05)
     return { axis: 'z', mid: -4.15 };
   if (x >= 2745.85 && x <= 2746.25 && z >= -4.35 && z <= -0.62)
@@ -3145,9 +3157,20 @@ function bureauStep98(px, pz, nx, nz, py) {
    repose du cote le plus proche, rayon joueur degage. */
 function bureauPush99() {
   if (!player || S.isInside !== 'metro') return;
-  var p = player.position, b = bureauBand98(p.x, p.z, p.y);
+  var p = player.position;
+  /* ?v=100 : facade sud dilatee du rayon joueur (0,45). Le corps ne
+     peut pas rester visuellement dans la vitre/le mur/la porte
+     fermee, quelle que soit la voie d'entree. Seul le couloir de la
+     porte ouverte est libre. */
+  if (p.y > -57 && p.y <= -52.4 && p.x >= 2745.85 && p.x <= 2753.05 &&
+      p.z > -1.55 && p.z < -0.10 &&
+      !(metroOfficeDoor97.open && p.x > 2750.94 && p.x < 2752.09)) {
+    p.z = p.z >= -0.825 ? -0.10 : -1.55;
+    return;
+  }
+  var b = bureauBand98(p.x, p.z, p.y);
   if (!b) return;
-  if (b.axis === 'z') p.z = b.mid > -2 ? (p.z >= b.mid ? -0.17 : -1.47)
+  if (b.axis === 'z') p.z = b.mid > -2 ? (p.z >= b.mid ? -0.10 : -1.55)
                                        : (p.z >= b.mid ? -3.50 : -4.80);
   else p.x = b.mid < 2749 ? (p.x >= b.mid ? 2746.70 : 2745.40)
                           : (p.x >= b.mid ? 2753.50 : 2752.27);
@@ -19028,10 +19051,30 @@ function buildMetroShell90(sc90) {
      lambeaux blancs (photo PC v98). Panneau carrelage du bureau
      (tile_tile) plein, du sol au haut du mur, facade affleurante
      z -0,69 (cadre -0,67, porte -0,70), aucun trou. */
-  var seg99 = new THREE.Mesh(new THREE.BoxGeometry(0.60, 4.71, 0.26),
-    mat90(officeMat99 || tileMat90, 0.3, 2.35, 0xffffff));
-  seg99.name = 'MurBureauMetroV99'; seg99.position.set(2750.655, -53.475, -0.82);
-  seg99.receiveShadow = true; seg99.frustumCulled = false; G90.add(seg99);
+  /* ?v=100 facade du bureau ENTIERE (photo PC v99 : mur toujours
+     pas entier). Panneaux carrelage du bureau (tile_tile) affleurants
+     z -0,55 devant le cadre Fab (-0,67), epaisseur jusqu'a -1,10 :
+     segment fenetre-porte elargi recouvrant les cadres, linteau
+     pleine largeur au-dessus fenetre+porte, allege sous la fenetre,
+     jambages ouest et est pleine hauteur. Seules ouvertures : la
+     vitre (x 2746,53..2750,37, y -54,72..-53,13) et la porte
+     (x 2750,94..2752,09, y -55,84..-53,14). Aucun trou, aucun
+     lambeau, facade lisible d'un seul tenant. */
+  function panneau100(x0, x1, y0, y1) {
+    var w100 = x1 - x0, h100 = y1 - y0;
+    var m100 = new THREE.Mesh(new THREE.BoxGeometry(w100, h100, 0.55),
+      mat90(officeMat99 || tileMat90, Math.max(0.15, w100 / 2),
+            Math.max(0.15, h100 / 2), 0xffffff));
+    m100.name = 'MurBureauMetroV100';
+    m100.position.set((x0 + x1) / 2, (y0 + y1) / 2, -0.825);
+    m100.receiveShadow = true; m100.frustumCulled = false; G90.add(m100);
+    return m100;
+  }
+  panneau100(2750.28, 2751.02, -55.83, -51.12); // segment fenetre-porte
+  panneau100(2746.03, 2753.05, -53.09, -51.12); // linteau pleine largeur
+  panneau100(2746.03, 2750.94, -55.83, -54.72); // allege sous fenetre
+  panneau100(2746.03, 2746.53, -55.83, -51.12); // jambage ouest
+  panneau100(2752.09, 2753.05, -55.83, -51.12); // jambage est de la porte
   addInteriorBackdrop(G90, 2773.8, -55.1, -1.4, 70, 12.5, 17, 'FondMetroV94');
   // Bandeau pierre sombre + liseret bleu station, continu sur le mur sud
   var band90 = new THREE.Mesh(new THREE.BoxGeometry(68, 0.55, 0.12),
@@ -19040,6 +19083,35 @@ function buildMetroShell90(sc90) {
   var trim90 = new THREE.Mesh(new THREE.BoxGeometry(68, 0.16, 0.14),
     new THREE.MeshStandardMaterial({ color: 0xd8b25c, roughness: 0.45, metalness: 0.25 }));
   trim90.name = 'LiseretMetroV90'; trim90.position.set(2773.8, -56.3, 5.17); G90.add(trim90);
+}
+/* ?v=100 voyageurs du metro (photo PC v99 : capsules jaune/rose).
+   Cause : buildMetro82() est appele au chargement de la station,
+   avant population-v44b.glb ; person82 retombait sur sa capsule de
+   secours. On differe la creation jusqu'a l'arrivee des vrais
+   modeles population (updateV82 reessaie chaque frame) et on refuse
+   tout groupe contenant une CapsuleGeometry. */
+var metroVoyageurs100 = null, metroVoyageursFaits100 = false;
+function ensureMetroVoyageurs100() {
+  if (metroVoyageursFaits100 || !metroVoyageurs100) return;
+  if (typeof popTemplates === 'undefined' || !popTemplates ||
+      !Object.keys(popTemplates).length) return;
+  var spots100 = [[2778, 2.5, 0xe63946], [2792, 1.2, 0xffc24d], [2801, 3.2, 0x1d7fd1]];
+  var made100 = [];
+  for (var i100 = 0; i100 < spots100.length; i100++) {
+    var g100 = person82(metroVoyageurs100, spots100[i100][0], -60,
+                        spots100[i100][1], Math.PI, false, spots100[i100][2]);
+    g100.name = 'VoyageurMetroV100';
+    var capsule100 = false, skinned100 = 0;
+    g100.traverse(function (o100) {
+      if (o100.isSkinnedMesh) skinned100++;
+      if (o100.isMesh && o100.geometry &&
+          o100.geometry.type === 'CapsuleGeometry') capsule100 = true;
+      if (o100.isMesh) { o100.castShadow = true; o100.frustumCulled = false; }
+    });
+    if (capsule100 || !skinned100) { metroVoyageurs100.remove(g100); return; }
+    made100.push(g100);
+  }
+  if (made100.length === spots100.length) metroVoyageursFaits100 = true;
 }
 function buildMetro82() {
   if (!scene || scene.getObjectByName('MetroV82')) return;
@@ -19086,9 +19158,9 @@ function buildMetro82() {
      supplementaires : ils piegeraient un personnage deja dedans. */
   /* ?v=97 perimetre bureau : vitre/mur sud (porte x2750,94..2752,09
      libre quand ouverte), ouest, est, nord. Interieur praticable. */
-  addRect(2745.85, -1.02, 2750.94, -0.62, -62, -52.4);
-  addRect(2752.09, -1.02, 2753.05, -0.62, -62, -52.4);
-  metroOfficeDoor97.rect = addRect(2750.94, -1.02, 2752.09, -0.62, -62, -52.4);
+  addRect(2745.85, -1.10, 2750.94, -0.55, -62, -52.4); // ?v=100 facade complete
+  addRect(2752.09, -1.10, 2753.05, -0.55, -62, -52.4);
+  metroOfficeDoor97.rect = addRect(2750.94, -1.10, 2752.09, -0.55, -62, -52.4);
   addRect(2745.85, -4.35, 2746.25, -0.62, -62, -52.4);
   addRect(2752.72, -4.35, 2753.05, -0.62, -62, -52.4);
   addRect(2745.85, -4.35, 2753.05, -3.95, -62, -52.4);
@@ -19136,12 +19208,15 @@ function buildMetro82() {
     new THREE.MeshBasicMaterial({ map: sgnTex95 }));
   sgn.name = 'PanneauStationMetroV95';
   sgn.position.set(2786, -56.55, 5.08); sgn.rotation.y = Math.PI; G.add(sgn);
-  // voyageurs sur le quai Fab (y -60), jamais sur la voie
-  person82(G, 2778, -60, 2.5, Math.PI, false, 0xe63946);
-  person82(G, 2792, -60, 1.2, Math.PI, false, 0xffc24d);
-  person82(G, 2801, -60, 3.2, Math.PI, false, 0x1d7fd1);
+  // ?v=100 voyageurs sur le quai Fab (y -60), jamais sur la voie :
+  // vrais personnages population, creation differee (voir plus haut).
+  metroVoyageurs100 = new THREE.Group();
+  metroVoyageurs100.name = 'VoyageursMetroV100';
+  G.add(metroVoyageurs100);
+  ensureMetroVoyageurs100();
 }
 function updateV82(dt) {
+  ensureMetroVoyageurs100(); // ?v=100 vrais voyageurs des que la population est chargee
   V82_ANIM.t += dt;
   var t = V82_ANIM.t;
   if (V82_ANIM.carouselFab) V82_ANIM.carouselFab.rotation.y = -t * 0.38; // ?v=83 vrai manege Fab, chevaux sens de marche
@@ -19933,6 +20008,12 @@ function freezeStatic92() {
   mark(player); mark(versil); mark(chien69); mark(popGroup); mark(skyGroup);
   mark(guideLine); mark(guideDot); mark(bathWaterGroup); mark(stade81Crowd); mark(stade81Ball);
   if (hallNpc57 && hallNpc57.group) mark(hallNpc57.group);
+  /* ?v=100 : porte du bureau du metro et voyageurs du quai animes,
+     jamais geles (sinon porte ouverte en collision, fermee a l'ecran). */
+  if (typeof metroOfficeDoor97 !== 'undefined' && metroOfficeDoor97.pivot)
+    mark(metroOfficeDoor97.pivot);
+  if (typeof metroVoyageurs100 !== 'undefined' && metroVoyageurs100)
+    mark(metroVoyageurs100);
   if (typeof trafficCars !== 'undefined') trafficCars.forEach(function (v) { mark(v.group); });
   if (typeof vehicles !== 'undefined') Object.keys(vehicles).forEach(function (k) { if (vehicles[k]) mark(vehicles[k].group); });
   if (typeof slidingDoors !== 'undefined') slidingDoors.forEach(function (d) { mark(d.node || d.mesh || d.grp); });
