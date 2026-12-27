@@ -1138,7 +1138,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '109';
+var ASSET_VERSION = '110';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1201,7 +1201,7 @@ var FILES = [
   { key: 'restaurant2-fab', label: 'Deuxième restaurant', path: 'restaurant2-fab.glb', size: 550640 }, // ?v=90 vrai Fab licence Personnel gratuite, simplify+draco
   { key: 'salon-colorful', label: 'Salon Colorful Designer', path: 'salon-colorful-v107.glb', size: 2418876 }, // ?v=106 ensemble Fab Drive de Naya : meuble TV + TV + canape + table basse + tapis
   { key: 'plante-salon', label: 'Grande plante salon', path: 'plante-salon-v108.glb', size: 1979224 }, // ?v=108 monstera Mint.gg CC0
-  { key: 'cuisine-colorful', label: 'Cuisine Colorful Designer', path: 'cuisine-colorful-v109.glb', size: 2126540 }, // ?v=109 cuisine Fab Drive de Naya entre les deux fenetres sud
+  { key: 'cuisine-colorful', label: 'Cuisine Colorful Designer', path: 'cuisine-colorful-v110.glb', size: 2188876 }, // ?v=109 cuisine Fab Drive de Naya entre les deux fenetres sud
   { key: 'frigo-colorful', label: 'Frigo Colorful Designer', path: 'frigo-colorful-v109.glb', size: 10300 }, // ?v=109 frigo Fab mur de gauche entre porte et fenetre
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
@@ -1437,8 +1437,12 @@ var HOUSE_FURNITURE_V36 = [
   [-8.70, -1.81, -6.96, 0.21, 0.61],             // ?v=107 table basse centree face TV z=0,5
   [-8.24, -2.39, -4.65, 3.39, 1.31, 'sofa'],     // ?v=107 canape centre face TV z=0,5
   [-12.55, -8.15, -11.35, -6.95, 2.6],          // ?v=108 grande plante coin nord-ouest
-  [-3.22, 7.35, 1.21, 8.35, 2.91],              // ?v=109 cuisine Fab entre les deux fenetres sud : meubles + plan
-  [-1.04, 5.20, 1.03, 7.05, 1.42],              // ?v=109 bar + tabourets Fab
+  [-5.50, 7.35, 3.45, 8.35, 2.91],              // ?v=110 cuisine Fab de la fenetre gauche a la fenetre droite
+  [-0.99, 1.60, 1.18, 5.33, 2.20],              // ?v=110 table a manger x2 verticale, reculee de 3 m
+  [-2.00, 2.05, -1.07, 2.97, 2.26],             // ?v=110 chaise x2 ouest 1
+  [-2.00, 3.95, -1.07, 4.87, 2.26],             // ?v=110 chaise x2 ouest 2
+  [1.27, 2.05, 2.20, 2.97, 2.26],               // ?v=110 chaise x2 est 1
+  [1.27, 3.95, 2.20, 4.87, 2.26],               // ?v=110 chaise x2 est 2
   [3.80, 6.20, 4.88, 7.20, 2.66]                // ?v=109 frigo Fab mur de gauche entre porte chambre et fenetre
 ]; // ?v=109 salon + cuisine, autres pieces vides
 /* ?v=36 — emprises showroom MadRidaz (manifeste §6, locales cellule
@@ -15201,8 +15205,8 @@ function defineInteractables() {
   consumeInteractable({
     id: 'gaziniere-maison', radius: 2.6, label: 'Faire à manger (5 €)', price: 5, clip: 'search_high', dur: 4,
     gauge: 'faim', gain: 40, color: '#ffb37a', toast: 'Tu te fais à manger',
-    x: HX(-1.46), y: HOUSE_FLOOR_RDC, z: HZ(6.6), h: 0,   // ?v=109 devant la plaque Fab, face sud
-    via: [[HX(-2.2), HZ(5.2)], [HX(-1.46), HZ(6.0)]],
+    x: HX(-1.29), y: HOUSE_FLOOR_RDC, z: HZ(6.6), h: 0,   // ?v=110 devant la plaque Fab, face sud
+    via: [[HX(-2.6), HZ(5.6)], [HX(-1.29), HZ(6.0)]],
     available: function () { return footFree() && S.isInside === 'maison'; } // ?v=109 cuisine Fab
   });
   consumeInteractable({
