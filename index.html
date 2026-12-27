@@ -1136,7 +1136,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '94';
+var ASSET_VERSION = '95';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -14913,6 +14913,83 @@ function camZoomOnWheel(deltaY) {
   var maxF = camZoomMode === 1 ? (10 / CAM_INT_DIST) : (16 / CAM_DIST);
   camZoomT = clamp(camZoomT * f, minF, maxF);
 }
+
+/* ?v=95 CAMERA METRO OBSTACLES : bras de camera raccourci par les
+   volumes reels (murs, plafonds, escaliers, rame, sieges, poteaux),
+   comme les pieces des batiments. La camera suit le personnage en
+   descente/remontee et dans le wagon sans se perdre ni traverser. */
+var CAM_OBST95 = [
+  // station : murs ouest/est/sud, bureau nord, joue escalier
+  [2739,-62,-10,2740.45,-50,16],[2806.55,-62,-10,2808,-50,16],
+  [2739,-62,5.05,2808,-50,16],[2739,-62,-10,2766,-50,-3.02],[2746,-56.2,-4.3,2752.95,-52.4,-0.65],
+  // paroi rame cote quai, ouverture porte x2769,35..2771,45 libre
+  [2751.5,-61.5,-8.1,2769.35,-56.8,-4.0],[2771.45,-61.5,-8.1,2775.3,-56.8,-4.0],
+  [2751.5,-61.5,-8.1,2775.3,-56.8,-7.72],
+  [2751.5,-61.5,-8.1,2752.05,-56.8,-4.0],[2774.75,-61.5,-8.1,2775.3,-56.8,-4.0],
+  // plafonds reels par segment
+   [2739,-52.85,-10,2756.2,-49,16],[2766,-55.35,-10,2808,-49,16],
+  [2751.5,-57.72,-8.1,2775.3,-55,-4.0],
+  // sols/dalles : jamais sous le sol du segment
+  [2739,-62,-3.6,2756.4,-55.90,5.3],[2766,-62,-3.6,2808,-60.08,5.3],
+  [2751.5,-62,-8.1,2775.3,-60.38,-4.0],[2763.5,-55.95,-3.4,2766.6,-55.30,4.1], // dalle mezzanine au-dessus escalier
+  // sieges rame, distributeur, colonnes quai, portillons
+  [2752.2,-60.45,-5.0,2769.35,-59.1,-4.2],[2771.45,-60.45,-5.0,2774.6,-59.1,-4.2],
+  [2752.2,-60.45,-7.8,2774.6,-59.1,-7.0],
+  [2785.65,-60.1,4.32,2787.15,-57.6,5.25],
+  [2771.25,-60.2,-1.9,2772.15,-55.4,-0.95],[2783.75,-60.2,-1.9,2784.65,-55.4,-0.95],
+  [2796.25,-60.2,-1.9,2797.15,-55.4,-0.95],
+  [2754.45,-55.9,-3.5,2756.05,-54.55,-0.62],[2754.45,-55.9,3.3,2756.05,-54.55,5.2]
+];
+for (var cs95 = 0; cs95 < 10; cs95++) { // massif sous l'escalier station, par tranches
+  var cx95 = 2756 + cs95;
+  CAM_OBST95.push([cx95,-62,-3.4,cx95+1.02,-55.83-4.17*((cx95+0.5-2756)/10)-0.04,4.1]);
+}
+for (var cc95 = 0; cc95 < 10; cc95++) { // plafond incline au-dessus de l'escalier
+  var qx95 = 2756 + cc95;
+  CAM_OBST95.push([qx95,-52.85-2.55*((qx95-2756)/10),-10,qx95+1.02,-49,16]);
+}
+// poteaux rame volontairement hors raycast : fins, ils ne doivent
+// ni raccourcir ni perturber la camera (murs/sieges/toit suffisent).
+var CAM_DESC95 = [
+  [70,-3,-65,74.15,4,-48],[78.85,-3,-65,82,4,-48], // parois laterales fosse
+  [74.15,-3,-63.75,78.85,4,-63.35],                 // fond nord
+  [70,-3,-52.75,82,0.10,-47],                       // trottoir sud
+  [70,-3,-66,82,-0.02,-63.4]                        // sol nord
+];
+for (var cd95 = 0; cd95 < 9; cd95++) { // massif marches descente ville
+  var cz95 = -52.9 - cd95 * 0.88;
+  CAM_DESC95.push([74.2,-3,cz95-0.92,78.8,0.12-2.62*clamp((-52.9-(cz95-0.44))/7.75,0,1)-0.03,cz95]);
+}
+function cameraObstacle95(tx95, lookY95, tz95, boxes95, maxLen95, yMin95, yMax95) {
+  var ox95 = tx95, oy95 = lookY95, oz95 = tz95;
+  var dx95 = camera.position.x - ox95, dy95 = camera.position.y - oy95, dz95 = camera.position.z - oz95;
+  var len95 = Math.hypot(dx95, dy95, dz95);
+  if (len95 > maxLen95) { var k95 = maxLen95 / len95; dx95 *= k95; dy95 *= k95; dz95 *= k95; }
+  var t95 = 1;
+  for (var i95 = 0; i95 < boxes95.length; i95++) {
+    var b95 = boxes95[i95];
+    if (ox95 > b95[0] && ox95 < b95[3] && oy95 > b95[1] && oy95 < b95[4] && oz95 > b95[2] && oz95 < b95[5]) continue;
+    var t0 = 0, t1 = 1, ok95 = true;
+    var oo95 = [ox95, oy95, oz95], dd95 = [dx95, dy95, dz95];
+    for (var a95 = 0; a95 < 3; a95++) {
+      var lo95 = b95[a95], hi95 = b95[a95 + 3];
+      if (Math.abs(dd95[a95]) < 1e-9) { if (oo95[a95] < lo95 || oo95[a95] > hi95) { ok95 = false; break; } }
+      else {
+        var ta95 = (lo95 - oo95[a95]) / dd95[a95], tb95 = (hi95 - oo95[a95]) / dd95[a95];
+        if (ta95 > tb95) { var tt95 = ta95; ta95 = tb95; tb95 = tt95; }
+        if (ta95 > t0) t0 = ta95;
+        if (tb95 < t1) t1 = tb95;
+        if (t0 > t1) { ok95 = false; break; }
+      }
+    }
+    if (ok95 && t0 > 0.02 && t0 < t95) t95 = t0;
+  }
+  var use95 = Math.max(0.16, t95 * 0.92);
+  camera.position.set(ox95 + dx95 * use95, oy95 + dy95 * use95, oz95 + dz95 * use95);
+  camera.position.y = clamp(camera.position.y, yMin95, yMax95);
+  camPos.copy(camera.position);
+}
+
 function updateCamera(dt) {
   if (!camera || !player) return;
   camTime += dt;
@@ -15020,6 +15097,12 @@ function updateCamera(dt) {
     camera.position.y = target.y + 0.45;
     camPos.copy(camera.position);
   }
+  // ?v=95 descente entree metro : camera contenue par les parois,
+  // les marches et le trottoir, elle suit sans se perdre dedans.
+  if (!inCar && wantBlend === 0 && player.position.x > 71 && player.position.x < 82 &&
+      player.position.z > -66 && player.position.z < -47 && player.position.y < 1.2) {
+    cameraObstacle95(target.x, lookY, target.z, CAM_DESC95, 6.8, target.y + 0.45, 3.6);
+  }
   /* PASSE ?v=23 (point 3c) — GARDE-FOU INTÉRIEUR : la caméra ne
      sort JAMAIS de la pièce où se trouve le joueur. La formule
      d'orbite (6,8 m en intérieur) peut la pousser hors de la coque
@@ -15058,32 +15141,47 @@ function updateCamera(dt) {
     } else if (playerZone() === 'studio') {   // ?v=27 : cellule quinconce 10,0 x 5,0 m
       floorY = STUDIO_FLOOR_RDC; ceilH = 3.20;
       room = { x0: -5.0, z0: -2.5, x1: 5.0, z1: 2.5 };
-    } else if (playerZone() === 'metro') { // ?v=94 immersion: camera contenue dans les volumes reels, jamais a travers un mur
+    } else if (playerZone() === 'metro') { // ?v=95 camera obstacles reels par segment
       room = null;
-      var metroRects94 = [
-        [2740.55, -3.05, 2756.30, 4.85],   // mezzanine + portillons
-        [2755.80, -3.05, 2766.60, 3.75],   // escalier station
-        [2766.00, -3.05, 2806.55, 4.85],   // quai
-        [2752.45, -7.35, 2774.35, -4.55],  // rame
-        [2769.80, -4.70, 2771.00, -2.90]   // porte rame ouverte
+      var seg95 = player.position.z < -4.2 ? 'rame'
+        : (player.position.x < 2755.8 ? 'mezzanine'
+        : (player.position.x < 2766.6 ? 'escalier' : 'quai'));
+      var maxLen95 = seg95 === 'rame' ? 3.4 : (seg95 === 'escalier' ? 4.6 : 5.6);
+      var ceil95 = seg95 === 'rame' ? -57.92
+        : (seg95 === 'mezzanine' ? -53.05
+        : (seg95 === 'escalier'
+          ? -55.83 - 4.17 * clamp((player.position.x - 2756) / 10, 0, 1) + 2.55
+          : -55.52));
+      var floor95 = seg95 === 'rame' ? -60.25
+        : (seg95 === 'mezzanine' ? -55.78
+        : (seg95 === 'escalier'
+          ? -55.83 - 4.17 * clamp((player.position.x - 2756) / 10, 0, 1) + 0.05
+          : -59.95));
+      cameraObstacle95(target.x, lookY, target.z, CAM_OBST95, maxLen95, floor95 + 0.45, ceil95);
+      // containment horizontal de securite (volumes connectes reels)
+      var metroRects95 = [
+        [2740.55, -3.02, 2756.30, 4.85],
+        [2755.80, -3.02, 2766.60, 3.75],
+        [2766.00, -3.02, 2806.55, 4.85],
+        [2752.45, -7.35, 2774.35, -4.55],
+        [2769.80, -4.70, 2771.00, -2.90]
       ];
-      function inMetro94(x94, z94) {
-        for (var mi94 = 0; mi94 < metroRects94.length; mi94++) {
-          var mr94 = metroRects94[mi94];
-          if (x94 >= mr94[0] && x94 <= mr94[2] && z94 >= mr94[1] && z94 <= mr94[3]) return true;
+      function inMetro95(x95, z95) {
+        for (var mi95 = 0; mi95 < metroRects95.length; mi95++) {
+          var mr95 = metroRects95[mi95];
+          if (x95 >= mr95[0] && x95 <= mr95[2] && z95 >= mr95[1] && z95 <= mr95[3]) return true;
         }
         return false;
       }
-      var camDx94 = camera.position.x - target.x, camDz94 = camera.position.z - target.z;
-      var camT94 = 1;
-      for (var cs94 = 1; cs94 <= 100; cs94++) {
-        var ct94 = cs94 / 100;
-        if (!inMetro94(target.x + camDx94 * ct94, target.z + camDz94 * ct94)) { camT94 = Math.max(0.12, (cs94 - 1) / 100); break; }
+      var camDx95 = camera.position.x - target.x, camDz95 = camera.position.z - target.z;
+      var camT95 = 1;
+      for (var cs95b = 1; cs95b <= 100; cs95b++) {
+        var ct95 = cs95b / 100;
+        if (!inMetro95(target.x + camDx95 * ct95, target.z + camDz95 * ct95)) { camT95 = Math.max(0.12, (cs95b - 1) / 100); break; }
       }
-      camera.position.x = target.x + camDx94 * camT94;
-      camera.position.z = target.z + camDz94 * camT94;
-      var metroCeil94 = player.position.z < -4.2 ? -57.55 : -50.45;
-      camera.position.y = clamp(camera.position.y, target.y + 0.45, metroCeil94);
+      camera.position.x = target.x + camDx95 * camT95;
+      camera.position.z = target.z + camDz95 * camT95;
+      camera.position.y = clamp(camera.position.y, floor95 + 0.45, ceil95);
       camPos.copy(camera.position);
     } else {   // hall du rez-de-chaussée
       floorY = STUDIO_FLOOR_RDC; ceilH = 3.90;
@@ -15896,7 +15994,7 @@ function defineInteractables() {
     action: function () {
       fadeTransition(function () {
         S.isInside = null;
-        player.position.set(76.5, 0, -50);
+        player.position.set(76.5, 0.125, -50); // ?v=95 pieds sur le trottoir
         playerHeading = 0; player.rotation.y = playerHeading; camYaw = playerHeading;
       }, 140).then(function () { saveGame(); });
     }
@@ -18535,10 +18633,16 @@ function buildV82() {
       box82(G, 4.3, 0.035, 0.07, 0x22282e, mx, top89 + 0.012, -52.93 - si89 * 0.43, 0.9); // nez de marche lisible
     } // ?v=89 15 marches droites pleine largeur, pieds exactement sur le sol de descente
     [-2.05, 2.05].forEach(function (rx89) {
-      var rail89 = box82(G, 0.08, 0.08, 8.2, 0x2b3138, mx + rx89, -0.35, mz + 1.2, 0.5);
-      rail89.rotation.x = Math.atan2(2.62, 7.75);
-      for (var pi89 = 0; pi89 < 5; pi89++)
-        cyl82(G, 0.035, 0.035, 0.95, 0x2b3138, mx + rx89, 0.55 - pi89 * 0.55, -53.2 - pi89 * 1.8, 6);
+      // ?v=95 rambardes dans le sens de la pente : hautes au sud
+      // (trottoir), basses au nord (bas des marches), comme l'escalier.
+      var rail89 = box82(G, 0.08, 0.08, 8.2, 0x2b3138, mx + rx89, -0.24, mz + 1.2, 0.5);
+      rail89.name = 'RambardeMetroV95';
+      rail89.rotation.x = -Math.atan2(2.62, 7.75);
+      for (var pi89 = 0; pi89 < 5; pi89++) {
+        var pz95 = -53.2 - pi89 * 1.8;
+        var pg95 = 0.12 - 2.62 * clamp((-52.9 - pz95) / 7.75, 0, 1);
+        cyl82(G, 0.035, 0.035, 0.95, 0x2b3138, mx + rx89, pg95 + 0.475, pz95, 6);
+      }
     });
     /* ?v=88 rampes diagonales construites retirees : garde-corps Fab droits seuls */
     cyl82(G, 0.09, 0.09, 3.4, 0x1d4fd1, mx - 2.7, 1.7, mz + 5.6, 8); // ?v=86 poteaux hors passage, entrée sud
@@ -18556,6 +18660,12 @@ function buildV82() {
       m.position.set(x,0.085,z);m.receiveShadow=true;m.name='CadreMetroV87';G.add(m);}
     pave87(1.15,12.4,mx-2.78,mz); pave87(1.15,12.4,mx+2.78,mz);
     pave87(6.7,1.15,mx,mz+5.95); pave87(6.7,1.15,mx,mz-5.95);
+    // ?v=95 pieds sur le trottoir/cadre pave (dessus 0,125) autour
+    // de la fosse, fosse elle-meme exclue : plus de pieds enfonces.
+    addSurface(mx - 3.4, mz - 6.6, mx - 2.2, mz + 6.6, 0.125);
+    addSurface(mx + 2.2, mz - 6.6, mx + 3.4, mz + 6.6, 0.125);
+    addSurface(mx - 3.4, mz + 5.3, mx + 3.4, mz + 8.4, 0.125);
+    addSurface(mx - 3.4, mz - 8.4, mx + 3.4, mz - 5.3, 0.125);
     box82(G,0.28,2.85,10.9,0x6f777f,mx-2.28,-1.28,mz,0.95);
     box82(G,0.28,2.85,10.9,0x6f777f,mx+2.28,-1.28,mz,0.95);
     box82(G,4.85,0.22,10.9,0x59616a,mx,-2.62,mz,0.95); // ?v=89 fond fosse beton sous escalier, jamais bleu/ciel
@@ -18852,6 +18962,8 @@ function buildMetro82() {
      (avant : chute sur la voie a z -3,51), rebord sud de l'escalier,
      bord de quai prolonge jusqu'a l'escalier. */
   addRect(2739, -3.95, 2766, -3.45, -62, -54);       // mur/garde-corps nord mezzanine+escalier
+  addRect(2746.0, -4.30, 2752.95, -0.65, -56.2, -52.4); // ?v=95 bureau interieur mesure Fab (facade vitree z-0,7, porte x2751), solide
+  addRect(2756.2, -3.60, 2766, -3.10, -62, -52.4);   // ?v=95 joue nord escalier au ras
   addRect(2756, 4.1, 2766, 5.3, -62, -54);           // rebord sud escalier, aucun passage
   addRect(2756, -3.95, 2766, -3.35, -62, -54);       // bord voie cote escalier
   /* ?v=94 distributeur friandises Fab solide (mesure x2786,4 mur sud). */
@@ -18878,8 +18990,23 @@ function buildMetro82() {
   var lintel94 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 2.66),
     new THREE.MeshStandardMaterial({ color: 0x2e7d46, roughness: 0.55 }));
   lintel94.name = 'CadreSortieMetroV94'; lintel94.position.set(2740.34, -53.08, 1.34); G.add(lintel94);
-  var sgn = signMesh('STATION SHADE RADIO', 8.5, 1.05, '#1d4fd1', true);
-  sgn.position.set(2786, -55.35, 5.08); sgn.rotation.y = Math.PI; G.add(sgn);
+  // ?v=95 panneau plus petit et plus bas, texte entier visible :
+  // texture dediee 1024 px, police ajustee a la largeur (avant :
+  // 512 px a 64 px de police, texte tronque des deux cotes).
+  var sgnTex95 = canvasTexture(1024, 128, function (ctx, w, h) {
+    ctx.fillStyle = '#1d4fd1'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 5; ctx.strokeRect(7, 7, w - 14, h - 14);
+    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    var fs95 = 76; ctx.font = 'bold ' + fs95 + 'px sans-serif';
+    while (ctx.measureText('STATION SHADE RADIO').width > w - 70 && fs95 > 20) {
+      fs95 -= 4; ctx.font = 'bold ' + fs95 + 'px sans-serif';
+    }
+    ctx.fillText('STATION SHADE RADIO', w / 2, h / 2 + 3);
+  }, 1, 1);
+  var sgn = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 0.72),
+    new THREE.MeshBasicMaterial({ map: sgnTex95 }));
+  sgn.name = 'PanneauStationMetroV95';
+  sgn.position.set(2786, -56.55, 5.08); sgn.rotation.y = Math.PI; G.add(sgn);
   // voyageurs sur le quai Fab (y -60), jamais sur la voie
   person82(G, 2778, -60, 2.5, Math.PI, false, 0xe63946);
   person82(G, 2792, -60, 1.2, Math.PI, false, 0xffc24d);
