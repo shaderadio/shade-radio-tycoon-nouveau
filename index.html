@@ -1136,7 +1136,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '93';
+var ASSET_VERSION = '94';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -9739,7 +9739,7 @@ function placeVehicle(key, sc) {
     if (!o.isMesh || !o.material) return;
     (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
       if (mt && /^Glass/.test(mt.name || '')) {
-        mt.transparent = true; mt.opacity = 0.32; mt.depthWrite = false; mt.needsUpdate = true;
+        mt.transparent = true; mt.opacity = 0.32; mt.depthWrite = true; mt.needsUpdate = true; // ?v=94 anti-scintillement vitres
       }
     });
   });
@@ -14794,9 +14794,9 @@ function updateWallFade(dt) {
        fondre. Avant, TOUTES les entrées (toutes coques) étaient
        testées contre le segment caméra : une emprise étrangère
        contenant la caméra fondait son maillage à distance. */
-    var spaceOk60 = !indoor || e.space === zone ||
+    var spaceOk60 = zone !== 'metro' && (!indoor || e.space === zone ||
       (zone === 'maison' && e.space === 'bureau') ||
-      ((zone === 'hall' || zone === 'studio') && e.space === 'studio');
+      ((zone === 'hall' || zone === 'studio') && e.space === 'studio')); // ?v=94 metro: aucun fondu, camera contenue
     var occluded = indoor && spaceOk60 && (segHitsBox(cx, cy, cz, px, pyChest, pz, e) || segHitsBox(cx, cy, cz, px, pyHead, pz, e));
     if (e.forceHide) e.target = 0.45;
     else if (furnExempt) e.target = 1;
@@ -15058,14 +15058,33 @@ function updateCamera(dt) {
     } else if (playerZone() === 'studio') {   // ?v=27 : cellule quinconce 10,0 x 5,0 m
       floorY = STUDIO_FLOOR_RDC; ceilH = 3.20;
       room = { x0: -5.0, z0: -2.5, x1: 5.0, z1: 2.5 };
-    } else if (playerZone() === 'metro') { // ?v=89 station Fab: clamp dans la station, jamais hall studio
-      if (player.position.z < -4.2) { // ?v=90 dans la rame: camera dans la rame
-        floorY = -60.3; ceilH = 3.1;
-        room = { x0: -20.5, z0: -9.7, x1: 1.8, z1: -6.3 };
-      } else {
-        floorY = -60; ceilH = 10.5;
-        room = { x0: -33, z0: -10, x1: 34, z1: 13 };
+    } else if (playerZone() === 'metro') { // ?v=94 immersion: camera contenue dans les volumes reels, jamais a travers un mur
+      room = null;
+      var metroRects94 = [
+        [2740.55, -3.05, 2756.30, 4.85],   // mezzanine + portillons
+        [2755.80, -3.05, 2766.60, 3.75],   // escalier station
+        [2766.00, -3.05, 2806.55, 4.85],   // quai
+        [2752.45, -7.35, 2774.35, -4.55],  // rame
+        [2769.80, -4.70, 2771.00, -2.90]   // porte rame ouverte
+      ];
+      function inMetro94(x94, z94) {
+        for (var mi94 = 0; mi94 < metroRects94.length; mi94++) {
+          var mr94 = metroRects94[mi94];
+          if (x94 >= mr94[0] && x94 <= mr94[2] && z94 >= mr94[1] && z94 <= mr94[3]) return true;
+        }
+        return false;
       }
+      var camDx94 = camera.position.x - target.x, camDz94 = camera.position.z - target.z;
+      var camT94 = 1;
+      for (var cs94 = 1; cs94 <= 100; cs94++) {
+        var ct94 = cs94 / 100;
+        if (!inMetro94(target.x + camDx94 * ct94, target.z + camDz94 * ct94)) { camT94 = Math.max(0.12, (cs94 - 1) / 100); break; }
+      }
+      camera.position.x = target.x + camDx94 * camT94;
+      camera.position.z = target.z + camDz94 * camT94;
+      var metroCeil94 = player.position.z < -4.2 ? -57.55 : -50.45;
+      camera.position.y = clamp(camera.position.y, target.y + 0.45, metroCeil94);
+      camPos.copy(camera.position);
     } else {   // hall du rez-de-chaussée
       floorY = STUDIO_FLOOR_RDC; ceilH = 3.90;
       room = { x0: 3.35, z0: -18.15, x1: 14.15, z1: 18.15 };
@@ -15081,8 +15100,11 @@ function updateCamera(dt) {
   }
   camera.lookAt(target.x, lookY, target.z);
   if (sunLight) {
-    sunLight.position.set(target.x + 45, target.y + 70, target.z + 28);
-    sunLight.target.position.set(target.x, target.y, target.z);
+    var sunSnap94 = 0.5; // ?v=94 anti-scintillement ombres en roulant
+    var stx94 = Math.round(target.x / sunSnap94) * sunSnap94;
+    var stz94 = Math.round(target.z / sunSnap94) * sunSnap94;
+    sunLight.position.set(stx94 + 45, target.y + 70, stz94 + 28);
+    sunLight.target.position.set(stx94, target.y, stz94);
     sunLight.target.updateMatrixWorld();
     /* PASSE ?v=25 (look GTA, plainte de Naya « lumière très vive ») :
        le soleil traversait les coques intérieures à pleine puissance
@@ -15176,7 +15198,8 @@ function defineInteractables() {
          via + segment final MARCHÉ si l'A* échoue. JAMAIS de
          position.set : arrivée marchée ou échec sans récompense. */
       var zone52 = cfg.id === 'distributeur-madridaz' ? 'madridaz'
-        : cfg.id === 'distributeur-hall' ? 'hall' : 'maison';
+        : cfg.id === 'distributeur-hall' ? 'hall'
+        : cfg.id === 'friandises-metro' ? 'metro' : 'maison';
       var gi52 = interiorGridFor(zone52, player.position.y);
       var path52 = gi52 >= 0 ? astarInterior(gi52, player.position.x, player.position.z, cfg.x, cfg.z) : null;
       function segOk52(a, b) {
@@ -15200,7 +15223,9 @@ function defineInteractables() {
         pts52 = cfg.via.map(function (wp) { return { x: wp[0], z: wp[1] }; });
         pts52.push({ x: cfg.x, z: cfg.z });
       }
-      walkTo(cfg.x, cfg.z, WALK_SPEED, { path: pts52, finalHeading: cfg.h, tolerance: 0.18 }).then(function (arrived52) {
+      var already94 = Math.hypot(player.position.x - cfg.x, player.position.z - cfg.z) < 0.35;
+      (already94 ? Promise.resolve(true)
+        : walkTo(cfg.x, cfg.z, WALK_SPEED, { path: pts52, finalHeading: cfg.h, tolerance: 0.18 })).then(function (arrived52) {
         var finalDist52 = Math.hypot(player.position.x - cfg.x, player.position.z - cfg.z);
         if (!arrived52 || finalDist52 >= 0.35) {
           playClip('idle');
@@ -15274,6 +15299,13 @@ function defineInteractables() {
     x: SX(5.45), y: STUDIO_FLOOR_RDC, z: SZ(13.15), h: -Math.PI / 2,
     via: [[SX(6.4), SZ(13.15)]],
     available: function () { return footFree() && S.isInside === 'studio' && !S.inStudioCell; }
+  });
+  consumeInteractable({
+    id: 'friandises-metro', radius: 2.8, label: 'Manger une friandise (5 €)', price: 5, clip: 'drink', dur: 3,
+    gauge: 'faim', gain: 40, color: '#ffb37a', toast: 'Tu manges une friandise au distributeur du métro',
+    x: 2786.4, y: -60, z: 3.55, h: 0, // ?v=94 devant le distributeur Fab, face au mur sud
+    via: [[2786.4, 2.9]],
+    available: function () { return footFree() && S.isInside === 'metro' && player.position.z > -4.2; }
   });
   SRT2.registerInteractable({
     id: 'bureau-maison', radius: 3.0,
@@ -15856,11 +15888,11 @@ function defineInteractables() {
     }
   });
   SRT2.registerInteractable({
-    id: 'metro-sortie', radius: 3,
-    pos: function () { return { x: 2751.5, z: 1.34 }; }, // ?v=89 sortie a l'arrivee mezzanine
-    available: function () { return S.mode === 'foot' && S.isInside === 'metro' && !S.sitting; },
+    id: 'metro-sortie', radius: 4.6,
+    pos: function () { return { x: 2750.6, z: 1.34 }; }, // ?v=94 porte de sortie ouest, apres les portillons
+    available: function () { return S.mode === 'foot' && S.isInside === 'metro' && !S.sitting && player.position.x < 2754.2; },
     label: function () { return 'Remonter en ville'; },
-    sub: function () { return ''; },
+    sub: function () { return 'Sortie du métro'; },
     action: function () {
       fadeTransition(function () {
         S.isInside = null;
@@ -18735,7 +18767,7 @@ function buildMetroShell90(sc90) {
     return m90;
   }
   function plane90(name90, w90, h90, x90, y90, z90, rx90, ry90, base90, repX90, repY90, fade90) {
-    var mesh90 = new THREE.Mesh(new THREE.PlaneGeometry(w90, h90), mat90(base90, repX90, repY90, base90 === floorMat90 ? 0x8f979c : 0xb9bfc2));
+    var mesh90 = new THREE.Mesh(new THREE.PlaneGeometry(w90, h90), mat90(base90, repX90, repY90, base90 === floorMat90 ? 0xd6dade : 0xb9bfc2));
     mesh90.name = name90; mesh90.position.set(x90, y90, z90); mesh90.rotation.set(rx90, ry90, 0);
     mesh90.receiveShadow = true; mesh90.frustumCulled = false; G90.add(mesh90);
     if (fade90) registerFadeWall(mesh90, x90 - w90 / 2, z90 - 0.25, x90 + w90 / 2, z90 + 0.25, 'metro', y90 - h90 / 2, y90 + h90 / 2, 'wall');
@@ -18752,6 +18784,28 @@ function buildMetroShell90(sc90) {
   plane90('MurOuestMetroV90', 13.8, 10.2, 2740.1, -55.1, -1.4, 0, Math.PI / 2, tileMat90, 7, 5, true);
   plane90('MurEstMetroV90', 13.8, 10.2, 2807.4, -55.1, -1.4, 0, -Math.PI / 2, tileMat90, 7, 5, true);
   plane90('PlafondMetroV90', 68, 13.8, 2773.8, -50.05, -1.4, Math.PI / 2, 0, tileMat90, 34, 7, true);
+  /* ?v=94 finition sol/escalier : paliers raccordes, sous-face
+     inclinee fermee, joues laterales et nez de marches lisibles.
+     Aucun plan horizontal dans la descente. */
+  plane90('PalierHautMetroV94', 1.8, 8.8, 2756.4, -55.812, 0.85, -Math.PI / 2, 0, floorMat90 || tileMat90, 1, 4.5, false);
+  plane90('PalierBasMetroV94', 2.2, 8.8, 2766.2, -59.982, 0.85, -Math.PI / 2, 0, floorMat90 || tileMat90, 1.2, 4.5, false);
+  function box94(name94, w94, h94, d94, x94, y94, z94, rz94, base94) {
+    var m94 = new THREE.Mesh(new THREE.BoxGeometry(w94, h94, d94),
+      mat90(base94, Math.max(1, w94 / 2), Math.max(1, d94 / 2), base94 === floorMat90 ? 0xd6dade : 0xb9bfc2));
+    m94.name = name94; m94.position.set(x94, y94, z94); m94.rotation.z = rz94 || 0;
+    m94.receiveShadow = true; m94.frustumCulled = false; G90.add(m94); return m94;
+  }
+  var stairAng94 = Math.atan2(-4.17, 10);
+  box94('SousFaceEscalierMetroV94', 10.95, 0.22, 8.55, 2761, -58.22, 0.85, stairAng94, tileMat90);
+  box94('JoueNordEscalierMetroV94', 10.95, 1.05, 0.28, 2761, -57.62, -3.32, stairAng94, tileMat90);
+  box94('JoueSudEscalierMetroV94', 10.95, 1.05, 0.28, 2761, -57.62, 4.02, stairAng94, tileMat90);
+  for (var ns94 = 0; ns94 < 14; ns94++) {
+    var nx94 = 2756.75 + ns94 * 0.68;
+    var ny94 = -55.83 - 4.17 * clamp((nx94 - 2756) / 10, 0, 1);
+    box94('NezMarcheMetroV94', 0.09, 0.045, 7.35, nx94, ny94 + 0.025, 0.35, 0, floorMat90);
+  }
+  box94('PlintheSudMetroV94', 68, 0.28, 0.10, 2773.8, -59.86, 5.20, 0, tileMat90);
+  addInteriorBackdrop(G90, 2773.8, -55.1, -1.4, 70, 12.5, 17, 'FondMetroV94');
   // Bandeau pierre sombre + liseret bleu station, continu sur le mur sud
   var band90 = new THREE.Mesh(new THREE.BoxGeometry(68, 0.55, 0.12),
     new THREE.MeshStandardMaterial({ color: 0x24425f, roughness: 0.65 }));
@@ -18800,36 +18854,32 @@ function buildMetro82() {
   addRect(2739, -3.95, 2766, -3.45, -62, -54);       // mur/garde-corps nord mezzanine+escalier
   addRect(2756, 4.1, 2766, 5.3, -62, -54);           // rebord sud escalier, aucun passage
   addRect(2756, -3.95, 2766, -3.35, -62, -54);       // bord voie cote escalier
-  /* ?v=93 SORTIE indiquee partout sur le trajet de sortie :
-     quai -> escalier -> portillons -> remontee en ville. */
-  function sortie93(x, y, z, ry, w) {
-    var sg = signMesh('SORTIE', w || 3.4, 0.85, '#137333', true);
-    sg.name = 'SortieMetroV93'; sg.position.set(x, y, z); sg.rotation.y = ry;
+  /* ?v=94 distributeur friandises Fab solide (mesure x2786,4 mur sud). */
+  addRect(2785.72, 4.32, 2787.08, 5.25, -60.1, -57.85);
+  /* ?v=94 SORTIE : trois petits panneaux seulement, bien places,
+     aucun sur le wagon, aucun chevron au sol. */
+  function sortie94(x, y, z) {
+    var sg = signMesh('SORTIE', 1.55, 0.40, '#137333', true);
+    sg.name = 'SortieMetroV94'; sg.position.set(x, y, z); sg.rotation.y = Math.PI / 2;
     sg.frustumCulled = false; G.add(sg);
-    var back = signMesh('SORTIE', w || 3.4, 0.85, '#137333', true);
-    back.name = 'SortieMetroV93'; back.position.set(x, y, z); back.rotation.y = ry + Math.PI;
-    back.frustumCulled = false; G.add(back);
   }
-  sortie93(2798, -56.6, 0.6, Math.PI / 2);   // quai est, face aux voyageurs qui reviennent
-  sortie93(2782, -56.6, 0.6, Math.PI / 2);   // quai centre
-  sortie93(2768, -56.6, 0.6, Math.PI / 2);   // bas de l'escalier
-  sortie93(2753.6, -53.1, 1.34, Math.PI / 2); // au-dessus des portillons
-  sortie93(2741.2, -53.1, 1.34, Math.PI / 2, 4.2); // mur ouest, point de remontee
-  sortie93(2770.4, -58.15, -4.02, Math.PI, 2.6); // dans la rame, au-dessus de la porte
-  // chevrons verts au sol, pointe vers l'ouest (sens de la sortie)
-  function chevron93(x, y, z) {
-    [-0.42, 0.42].forEach(function (off) {
-      var bar = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.03, 0.28),
-        new THREE.MeshBasicMaterial({ color: 0x1fae54 }));
-      bar.name = 'SortieMetroV93Fleche';
-      bar.position.set(x + 0.2, y, z + off); bar.rotation.y = off > 0 ? 0.72 : -0.72;
-      bar.frustumCulled = false; G.add(bar);
-    });
-  }
-  chevron93(2792, -59.96, 0.8); chevron93(2778, -59.96, 0.8);
-  chevron93(2768.5, -59.96, 1.34); chevron93(2748, -55.79, 1.34);
-  var sgn = signMesh('STATION SHADE RADIO', 16, 2.1, '#1d4fd1', true);
-  sgn.position.set(2786, -56.2, 5.05); sgn.rotation.y = Math.PI; G.add(sgn);
+  sortie94(2767.4, -56.85, 1.34);  // bas de l'escalier, face au quai
+  sortie94(2753.7, -53.35, 1.34);  // au-dessus des portillons
+  sortie94(2740.58, -53.45, 1.34); // ?v=94 sur la porte, dans le champ // au-dessus de la porte de sortie ouest
+  // Porte de sortie visible dans le mur ouest (cadre + ouverture sombre)
+  var exitDoor94 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.65, 2.25),
+    new THREE.MeshStandardMaterial({ color: 0x10161d, roughness: 0.9 }));
+  exitDoor94.name = 'PorteSortieMetroV94'; exitDoor94.position.set(2740.28, -54.50, 1.34); G.add(exitDoor94);
+  [[-1.22], [1.22]].forEach(function (off94) {
+    var jamb94 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.85, 0.22),
+      new THREE.MeshStandardMaterial({ color: 0x2e7d46, roughness: 0.55 }));
+    jamb94.name = 'CadreSortieMetroV94'; jamb94.position.set(2740.34, -54.40, 1.34 + off94[0]); G.add(jamb94);
+  });
+  var lintel94 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 2.66),
+    new THREE.MeshStandardMaterial({ color: 0x2e7d46, roughness: 0.55 }));
+  lintel94.name = 'CadreSortieMetroV94'; lintel94.position.set(2740.34, -53.08, 1.34); G.add(lintel94);
+  var sgn = signMesh('STATION SHADE RADIO', 8.5, 1.05, '#1d4fd1', true);
+  sgn.position.set(2786, -55.35, 5.08); sgn.rotation.y = Math.PI; G.add(sgn);
   // voyageurs sur le quai Fab (y -60), jamais sur la voie
   person82(G, 2778, -60, 2.5, Math.PI, false, 0xe63946);
   person82(G, 2792, -60, 1.2, Math.PI, false, 0xffc24d);
@@ -19053,7 +19103,7 @@ function ensureNight82() {
   halo.scale.set(260, 260, 1); halo.frustumCulled = false;
   var heads = [];
   [-0.72, 0.72].forEach(function () {
-    var sp = new THREE.SpotLight(0xffe9bb, 0, 42, 0.34, 0.9, 1.8); // ?v=83 phares tres legers fins
+    var sp = new THREE.SpotLight(0xffe9bb, 0, 34, 0.21, 0.55, 1.8); // ?v=94 cone fin centre devant, plus de halo lateral
     sp.castShadow = false;
     scene.add(sp); scene.add(sp.target);
     heads.push(sp);
@@ -19078,14 +19128,22 @@ function updateNight82(dt) {
   }
   var on = out && S.mode === 'car' && sedan && nf > 0.18;
   night82.heads.forEach(function (sp, i) {
-    sp.intensity = on ? 1.55 * Math.min(1, Math.max(0, (nf - 0.18) / 0.6)) : 0; // ?v=83 (260 = 100x trop fort legacy)
+    sp.intensity = on ? 1.15 * Math.min(1, Math.max(0, (nf - 0.18) / 0.6)) : 0; // ?v=94 phares face route, pas sur le cote
     if (!on) return;
-    var gp = sedan.group.position, hd = sedan.heading;
+    /* ?v=94 (photo AAE302B8 : halo sur le cote, pas devant) : source
+       et cible calculees dans le repere local de la voiture conduite
+       (avant = +Z local, nez via hit), cone resserre : le faisceau
+       tombe sur la chaussee devant le pare-chocs, quel que soit le
+       modele conduit et son cap. */
     var side = i === 0 ? -0.72 : 0.72;
-    var fx = Math.sin(hd), fz = Math.cos(hd);
-    var rx = Math.cos(hd), rz = -Math.sin(hd);
-    sp.position.set(gp.x + fx * 2.6 + rx * side, gp.y + 0.72, gp.z + fz * 2.6 + rz * side);
-    sp.target.position.set(gp.x + fx * 23 + rx * side * 1.1, gp.y + 0.0, gp.z + fz * 23 + rz * side * 1.1);
+    var hit94 = sedan.hit || { cz: 0, hz: 3.1 };
+    var nose94 = (hit94.cz || 0) + (hit94.hz || 3.1);
+    sedan.group.updateMatrixWorld();
+    var src94 = sedan.group.localToWorld(new THREE.Vector3(side, 0.72, nose94 - 0.15));
+    var tgt94 = sedan.group.localToWorld(new THREE.Vector3(side * 1.15, -0.35, nose94 + 15));
+    sp.position.copy(src94);
+    sp.target.position.copy(tgt94);
+    sp.target.updateMatrixWorld();
   });
 }
 
@@ -19707,7 +19765,13 @@ function animate() {
   /* ?v=60 performance : shadow map recalculée une frame sur deux
      (le soleil suit le joueur, un retard d'une frame est invisible,
      le coût d'ombre est divisé par deux). */
-  if (renderer) { frameCount60++; if ((frameCount60 & 1) === 0) renderer.shadowMap.needsUpdate = true; } // ?v=91 ombre 1 frame/2
+  if (renderer) { frameCount60++;
+    /* ?v=94 (retour Naya : voiture qui scintille en roulant) : en
+       conduite, ombre recalculee chaque frame ; a pied, 1 frame/2
+       comme avant pour garder la performance. */
+    var carMoving94 = S.mode === 'car' && sedan && Math.abs(sedan.speed || 0) > 0.3;
+    if (carMoving94 || (frameCount60 & 1) === 0) renderer.shadowMap.needsUpdate = true;
+  }
   safeStep('wall-fade', function () { updateWallFade(dt); });    // PASSE CORRECTIVE : transparence des murs occlusants en intérieur — APRÈS updateCamera, sur la position caméra finale de la frame (la caméra ne bouge pas pour ça)
   if (renderer) renderer.render(scene, camera);
 }
