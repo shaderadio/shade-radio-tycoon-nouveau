@@ -1046,7 +1046,7 @@ function sanitizeSave74(save) {
   save.gauges = { faim: num(g.faim, 100, 0, 100), soif: num(g.soif, 100, 0, 100),
     energie: num(g.energie, 100, 0, 100) };
   save.guideStep = Math.floor(num(save.guideStep, 0, 0, 4));
-  if (!save.isInside || !interiorById(save.isInside)) {
+  if (save.isInside !== 'metro' && (!save.isInside || !interiorById(save.isInside))) { // ?v=99 metro hors registre mais sauvegarde valide
     save.isInside = null; save.inStudioCell = false; save.inCinemaSalle = false;
     if (save.player && !(save.player.x >= -240 && save.player.x <= 310 && Math.abs(save.player.z) <= 300)) save.player = null;   // ?v=81 : plage incluse
   }
@@ -1054,7 +1054,7 @@ function sanitizeSave74(save) {
   if (save.isInside !== 'cinema') save.inCinemaSalle = false;
   if (save.player) {
     var p = save.player;
-    if (!isFinite(p.x) || !isFinite(p.z) || Math.abs(p.x) > 1700 || Math.abs(p.z) > 400) save.player = null;
+    if (!isFinite(p.x) || !isFinite(p.z) || Math.abs(p.x) > 2900 || Math.abs(p.z) > 400) save.player = null; // ?v=99 station x~2750
     else { p.y = num(p.y, 0, -70, 5); p.h = num(p.h, 0, -1e4, 1e4); }
   }
   if (save.car) {
@@ -1138,7 +1138,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '98';
+var ASSET_VERSION = '99';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -3138,6 +3138,19 @@ function bureauStep98(px, pz, nx, nz, py) {
   if (!bureauBand98(px, pz, py)) return false;
   if (b.axis === 'z') return pz >= b.mid ? nz > pz : nz < pz;
   return px >= b.mid ? nx > px : nx < px;
+}
+/* ?v=99 photo PC v98 : personnage encore dans la vitre. Quelle que
+   soit la voie d'entree (sauvegarde, porte refermee, glissement),
+   le centre ne reste jamais dans l'epaisseur d'un mur du bureau :
+   repose du cote le plus proche, rayon joueur degage. */
+function bureauPush99() {
+  if (!player || S.isInside !== 'metro') return;
+  var p = player.position, b = bureauBand98(p.x, p.z, p.y);
+  if (!b) return;
+  if (b.axis === 'z') p.z = b.mid > -2 ? (p.z >= b.mid ? -0.17 : -1.47)
+                                       : (p.z >= b.mid ? -3.50 : -4.80);
+  else p.x = b.mid < 2749 ? (p.x >= b.mid ? 2746.70 : 2745.40)
+                          : (p.x >= b.mid ? 2753.50 : 2752.27);
 }
 function collideMove(px, pz, dx, dz, r, py, who) {
   var steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.18));
@@ -14071,6 +14084,7 @@ function updatePlayer(dt) {
     playerSpeedMeasured = playerSpeedMeasured * 0.65 + meas52 * 0.35;
     if (meas52 < 0.02) playerSpeedMeasured *= 0.6;
   }
+  bureauPush99(); // ?v=99 jamais coince dans un mur du bureau
   player.rotation.y = playerHeading;
   /* ?v=87 : au palier bas, la bouche de station s'ouvre toute seule
      (fondu quinconce) — descendre suffit, aucun prompt a rater. */
@@ -18947,7 +18961,7 @@ function buildDiner82() {
 
 function buildMetroShell90(sc90) {
   if (!scene || scene.getObjectByName('MetroShellV90')) return;
-  var floorMat90 = null, tileMat90 = null;
+  var floorMat90 = null, tileMat90 = null, officeMat99 = null;
   sc90.traverse(function (o90) {
     if (!o90.isMesh || !o90.material) return;
     var mats90 = Array.isArray(o90.material) ? o90.material : [o90.material];
@@ -18955,6 +18969,7 @@ function buildMetroShell90(sc90) {
       if (!m90) return;
       if (m90.name === 'Floor' && !floorMat90) floorMat90 = m90;
       if (m90.name === 'Tiles' && !tileMat90) tileMat90 = m90;
+      if (m90.name === 'tile_tile' && !officeMat99) officeMat99 = m90; // ?v=99 carrelage du bureau Fab
     });
   });
   var G90 = new THREE.Group(); G90.name = 'MetroShellV90'; G90.userData.srtZone60 = 'metro'; scene.add(G90);
@@ -19008,6 +19023,15 @@ function buildMetroShell90(sc90) {
     box94('NezMarcheMetroV94', 0.09, 0.045, 7.35, nx94, ny94 + 0.025, 0.35, 0, floorMat90);
   }
   box94('PlintheSudMetroV94', 68, 0.28, 0.10, 2773.8, -59.86, 5.20, 0, tileMat90);
+  /* ?v=99 mur entre fenetre et porte du bureau termine : le Fab
+     laisse un trou (vitre x..2750,37, porte x2750,94..) avec des
+     lambeaux blancs (photo PC v98). Panneau carrelage du bureau
+     (tile_tile) plein, du sol au haut du mur, facade affleurante
+     z -0,69 (cadre -0,67, porte -0,70), aucun trou. */
+  var seg99 = new THREE.Mesh(new THREE.BoxGeometry(0.60, 4.71, 0.26),
+    mat90(officeMat99 || tileMat90, 0.3, 2.35, 0xffffff));
+  seg99.name = 'MurBureauMetroV99'; seg99.position.set(2750.655, -53.475, -0.82);
+  seg99.receiveShadow = true; seg99.frustumCulled = false; G90.add(seg99);
   addInteriorBackdrop(G90, 2773.8, -55.1, -1.4, 70, 12.5, 17, 'FondMetroV94');
   // Bandeau pierre sombre + liseret bleu station, continu sur le mur sud
   var band90 = new THREE.Mesh(new THREE.BoxGeometry(68, 0.55, 0.12),
@@ -20106,7 +20130,13 @@ function startGame() {
     }
     if (save.isInside === 'metro' && player) {
       buildMetro82(); S.isInside = 'metro';
-      if (!(player.position.x > 2739 && player.position.x < 2810 &&
+      if (player.position.x >= 2745.85 && player.position.x <= 2753.05 &&
+          player.position.z >= -4.35 && player.position.z <= -0.62) {
+        // ?v=99 sauvegarde dans le bureau (ou dans son mur) : repose
+        // devant le bureau, face a la facade, jamais dedans.
+        player.position.set(2749.5, -55.83, 0.6);
+        playerHeading = Math.PI; player.rotation.y = playerHeading; camYaw = playerHeading;
+      } else if (!(player.position.x > 2739 && player.position.x < 2810 &&
             player.position.z > -10 && player.position.z < 16 && player.position.y < -50)) {
         player.position.set(2751.5, -55.83, 1.34); playerHeading = Math.PI / 2; camYaw = playerHeading;
       }
