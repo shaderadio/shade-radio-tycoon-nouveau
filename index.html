@@ -486,6 +486,7 @@ var HOUSE_POS = { x: -92.65, z: 186.24 };      // origine du groupe maison (cent
 var HOUSE_ANCHOR = { x: HOUSE_POS.x, z: HOUSE_POS.z - 5.34, h: Math.PI }; // ?v=53 suite : entrée NORD face à la rue du modèle (z 180,9), sortie face route, accès direct sans contourner par le garage/l'arrière
 var PLAYER_START = { x: -101.45, z: 179.7, h: 0 };  // devant le portail de la maison
 var CHAR_SCALE = 2.10;                         // modèle haut de 1,0 -> 2,10 m dans le jeu
+var PLAYER_SCALE = 2.10 / 1.90307;             // ?v=118 nouveau perso NAYA NEW PERSO haut de 1,903 m -> 2,10 m
 /* PASSE ?v=28 — PERSONNAGE « MIXAMO PUR » validé par Naya (« c'est
    parfait, mets-le dans le jeu ») : le GLB joueur est désormais le
    personnage exactement tel qu'il l'a envoyé via Mixamo, textures
@@ -1138,13 +1139,13 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '116';
+var ASSET_VERSION = '118';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
   { key: 'studio',    label: 'Studio de la tour',  path: 'studio-interieur.glb',      size: 7993948 },
   { key: 'entree',    label: 'Entrée vitrée de la tour', path: 'entree-verre.glb',    size: 153164 },
-  { key: 'perso',     label: 'Personnage',         path: 'personnage-naya-jeu.glb',   size: 7047224 },
+  { key: 'perso',     label: 'Personnage',         path: 'personnage-naya-v118.glb',  size: 7601740 }, // ?v=118 nouveau perso corrige (poches/cotes blouson), animations existantes retargetees
   { key: 'versil',    label: 'Versil (Local MadRidaz)', path: 'personnage-versil-jeu.glb', size: 8732560 },
   { key: 'mobilier', label: 'Mobilier de la tour', path: 'mobilier-tour.glb', size: 6868868 },
   { key: 'streamer', label: 'Studio streamer + disque d\'or', path: 'studio-streamer.glb', size: 2756268 },  // ?v=30 : bureau réaliste ggajh151422 + chaise + plaque disque d'or
@@ -1205,6 +1206,8 @@ var FILES = [
   { key: 'frigo-colorful', label: 'Frigo Colorful Designer', path: 'frigo-colorful-v109.glb', size: 10300 }, // ?v=109 frigo Fab mur de gauche entre porte et fenetre
   { key: 'chambre-viridian', label: 'Chambre Viridian Gaming Suite', path: 'chambre-viridian-v116.glb', size: 3641984 }, // ?v=116 chambre: elements contre murs, plante coin dressing, papier peint vert
   { key: 'bureau-studio-gaming', label: 'Bureau Studio Gaming', path: 'bureau-studio-gaming-v115.glb', size: 2380568 }, // ?v=115 bureau Studio Gaming de nos fichiers (studio-streamer sans plaque), chambre mur nord
+  { key: 'armoire-chambre', label: 'Armoire chambre', path: 'armoire-chambre-v117.glb', size: 163708 }, // ?v=117 Sliding Door Wardrobe Mint.gg CC0 1.0 0 $ verifie page detail, textures 512, Draco, coin sud-ouest chambre photo1
+  { key: 'tapis-chambre', label: 'Grand tapis chambre', path: 'tapis-chambre-v117.glb', size: 202380 } // ?v=117 Area Rug Mint/Kenney CC0 + texture Carpet016 ambientCG CC0 PBR, 3,8 x 2,8 m centre chambre photo2
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
 var loaded = {};   // key -> { status, gltf, loadedBytes }
@@ -1453,7 +1456,8 @@ var HOUSE_FURNITURE_V36 = [
   [5.85, -1.86, 7.71, -1.26, 2.61],              // ?v=116 dressing colle mur nord (-0,04)
   [12.00, -0.85, 12.78, -0.07, 0.99],            // ?v=116 table piedestal + fougere contre mur est
   [5.25, -1.71, 5.71, -1.25, 1.10],              // ?v=116 palmier coin nord-ouest pres dressing t-shirt
-  [7.50, 8.02, 10.50, 8.37, 3.06]                // ?v=116 rideaux Fab colles mur sud fenetre
+  [7.50, 8.02, 10.50, 8.37, 3.06],               // ?v=116 rideaux Fab colles mur sud fenetre
+  [5.15, 6.40, 5.86, 8.30, 2.40]                // ?v=117 armoire Mint coin sud-ouest contre mur ouest photo1
 ]; // ?v=114 salon + cuisine + chambre Viridian lit mur est, salle de bain vide
 /* ?v=36 — emprises showroom MadRidaz (manifeste §6, locales cellule
    30 x 18 m) : 9 voitures, 3 vélos, mobilier. Même format. */
@@ -3915,7 +3919,7 @@ var ASSET_ZONE60 = {
   'ville': 'out', 'maison': 'out', 'studio': 'studio', 'bureau': 'maison',
   'entree': 'out', 'perso': 'always', 'versil': 'madridaz,out',
   'mobilier': 'studio', 'streamer': 'studio', 'porte': 'out', 'avions': 'out',
-  'mobilier-maison': 'maison', 'salon-colorful': 'maison', 'plante-salon': 'maison', 'cuisine-colorful': 'maison', 'frigo-colorful': 'maison', 'chambre-viridian': 'maison', 'bureau-studio-gaming': 'maison', 'mobilier-tour-v36': 'studio,madridaz',
+  'mobilier-maison': 'maison', 'salon-colorful': 'maison', 'plante-salon': 'maison', 'cuisine-colorful': 'maison', 'frigo-colorful': 'maison', 'chambre-viridian': 'maison', 'bureau-studio-gaming': 'maison', 'armoire-chambre': 'maison', 'tapis-chambre': 'maison', 'mobilier-tour-v36': 'studio,madridaz',
   'madridaz-facade': 'out', 'madridaz-lowriders': 'madridaz,out',
   'madridaz-mobilier': 'madridaz,out', 'vegetation': 'out',
   'population': 'outonly', 'portes-bois': 'always', 'billard-maison': 'maison',
@@ -4046,7 +4050,7 @@ function applyAsset(key, gltf) {
   if (!scene) return;
   var sc = gltf.scene;
   sc.userData.srtZone60 = ASSET_ZONE60[key] || 'out';
-  var interiorAsset60 = /^(studio|bureau|mobilier|streamer|mobilier-maison|salon-colorful|plante-salon|cuisine-colorful|frigo-colorful|chambre-viridian|bureau-studio-gaming|mobilier-tour-v36|madridaz-lowriders|madridaz-mobilier|chien|billard-maison|livres-maison|mobilier-hopital)$/.test(key);
+  var interiorAsset60 = /^(studio|bureau|mobilier|streamer|mobilier-maison|salon-colorful|plante-salon|cuisine-colorful|frigo-colorful|chambre-viridian|bureau-studio-gaming|armoire-chambre|tapis-chambre|mobilier-tour-v36|madridaz-lowriders|madridaz-mobilier|chien|billard-maison|livres-maison|mobilier-hopital)$/.test(key);
   noCull58(sc, interiorAsset60);   // ?v=60 : bornes recalculées, intérieurs non cullés (dessin par zone)
   if (key === 'ville') {
     textureCityExterior(sc);
@@ -5443,7 +5447,7 @@ function applyAsset(key, gltf) {
        Disposition d'origine conservee, echelle reelle 1, pivotee
        +90 degres : emprise locale x[-4,92;5,22] z[-3,26;3,73] ->
        chambre x[5,51;12,50] z[-1,82;8,32], porte ouest degagee. */
-    sc.name = 'ChambreViridianV116'; sc.userData.srtZone60 = 'maison';
+    sc.name = 'ChambreViridianV117'; sc.userData.srtZone60 = 'maison';
     sc.scale.setScalar(1.0); sc.rotation.y = Math.PI / 2;
     sc.position.set(SHELL_HOUSE_POS.x + 8.765, HOUSE_FLOOR_RDC, SHELL_HOUSE_POS.z + 3.40);
     sc.traverse(function (o) {
@@ -5460,7 +5464,7 @@ function applyAsset(key, gltf) {
        x maison = z fichier + 9,35 -> x[7,70;9,90] centre 8,8 ;
        z maison = -x fichier + 3,05 -> z[-1,80;-0,05], bureau au nord,
        chaise au sud face aux ecrans. */
-    sc.name = 'BureauStudioGamingV116'; sc.userData.srtZone60 = 'maison';
+    sc.name = 'BureauStudioGamingV117'; sc.userData.srtZone60 = 'maison';
     sc.rotation.y = Math.PI / 2;
     sc.position.set(SHELL_HOUSE_POS.x - 290.65, HOUSE_FLOOR_RDC, SHELL_HOUSE_POS.z + 2.97);   // ?v=116 colle mur nord (-0,08)
     var envG = ensureHouseEnv();
@@ -5468,6 +5472,31 @@ function applyAsset(key, gltf) {
       if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false;
         (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
           if (mt && envG && 'envMap' in mt) { mt.envMap = envG; mt.envMapIntensity = 0.55; } }); }
+    });
+    scene.add(sc);
+    registerShellFurniture(sc, function () { return 'maison'; }, function () { return null; });
+  } else if (key === 'armoire-chambre') {
+    /* ?v=117 armoire coulissante Mint.gg CC0 (1,51 x 1,90 x 0,56 m)
+       echelle 1,26 -> 1,90 large, 2,40 haut, 0,71 profond, coin
+       sud-ouest de la chambre (photo1), dos contre mur ouest,
+       facade vers l'est, emprise x[5,15;5,86] z[6,40;8,30]. */
+    sc.name = 'ArmoireChambreV117'; sc.userData.srtZone60 = 'maison';
+    sc.scale.setScalar(1.26); sc.rotation.y = Math.PI / 2;
+    sc.position.set(SHELL_HOUSE_POS.x + 5.505, HOUSE_FLOOR_RDC + 1.20, SHELL_HOUSE_POS.z + 7.35);
+    sc.traverse(function (o) {
+      if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) { if (mt) { mt.metalness = 0; } }); }
+    });
+    scene.add(sc);
+    registerShellFurniture(sc, function () { return 'maison'; }, function () { return null; });
+  } else if (key === 'tapis-chambre') {
+    /* ?v=117 grand tapis 3,8 x 2,8 m au sol centre chambre
+       (photo2), centre x=8,4 z=3,4, aucun collider (on marche dessus). */
+    sc.name = 'TapisChambreV117'; sc.userData.srtZone60 = 'maison';
+    sc.position.set(SHELL_HOUSE_POS.x + 8.4, HOUSE_FLOOR_RDC + 0.006, SHELL_HOUSE_POS.z + 3.4);
+    sc.traverse(function (o) {
+      if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) { if (mt) { mt.metalness = 0; mt.roughness = 1; } }); }
     });
     scene.add(sc);
     registerShellFurniture(sc, function () { return 'maison'; }, function () { return null; });
@@ -9669,7 +9698,7 @@ function applyFallback(key) {
      (coques procédurales), la végétation du pack reste en place tant
      que le remplacement n'est pas chargé (jamais d'arbres retirés
      sans remplacement). */
-  if (key === 'mobilier-maison' || key === 'salon-colorful' || key === 'plante-salon' || key === 'cuisine-colorful' || key === 'frigo-colorful' || key === 'chambre-viridian' || key === 'bureau-studio-gaming' || key === 'mobilier-tour-v36' || key === 'madridaz-lowriders' ||
+  if (key === 'mobilier-maison' || key === 'salon-colorful' || key === 'plante-salon' || key === 'cuisine-colorful' || key === 'frigo-colorful' || key === 'chambre-viridian' || key === 'bureau-studio-gaming' || key === 'armoire-chambre' || key === 'tapis-chambre' || key === 'mobilier-tour-v36' || key === 'madridaz-lowriders' ||
       key === 'madridaz-mobilier' || key === 'vegetation') return;  // échec = pas de bureau / avions procéduraux de secours, jamais d'écran noir
   if (key === 'ville') {
     var g = new THREE.Group();
@@ -9761,7 +9790,7 @@ function buildPlayer(gltf) {
   if (gltf) {
     var inner = gltf.scene;
     playerInner = inner;   // ?v=50 : échelle réduite en conduite (tête sous le toit)
-    inner.scale.setScalar(CHAR_SCALE);
+    inner.scale.setScalar(PLAYER_SCALE); // ?v=118
     noCull58(inner);   // ?v=59 : personnage skinné jamais cullé
     setShadow(inner, true, false);
     player.add(inner);
@@ -13658,7 +13687,7 @@ function updateTraffic(dt) {
    (pas d'attache au groupe : sauvegarde et culling restent justes). */
 var CAR_DRIVER_SCALE = 0.80;   // ?v=50 : demande de Naya, réduit en voiture, normal à la sortie
 function setDriverScale(inCar) {
-  if (playerInner) playerInner.scale.setScalar(CHAR_SCALE * (inCar ? CAR_DRIVER_SCALE : 1));
+  if (playerInner) playerInner.scale.setScalar(PLAYER_SCALE * (inCar ? CAR_DRIVER_SCALE : 1)); // ?v=118
 }
 function placeDriverInCar() {
   if (!sedan || !player) return;
