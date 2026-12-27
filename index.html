@@ -1138,7 +1138,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '97';
+var ASSET_VERSION = '98';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -2944,6 +2944,9 @@ function groundHeightAt(x, z, py) {
   if (py < -20 && x >= 2739 && x <= 2810 && z >= -10 && z <= 16) {
     // ?v=90 interieur rame Fab praticable (future mission objet)
     if (x >= 2752 && x <= 2774.8 && z >= -7.7 && z <= -4.2) return -60.3;
+    /* ?v=98 sol du bureau : sans ceci, z<-3,5 basculait au niveau
+       voie (-61,41) dans le bureau, desactivant ses murs nord. */
+    if (x >= 2745.85 && x <= 2753.05 && z >= -4.35 && z <= -0.62) return -55.83;
     if (z < -3.5) return -61.41;
     if (x < 2756) return -55.83;
     if (x < 2766 && z <= 5.2) return -55.83 - 4.17 * clamp((x - 2756) / 10, 0, 1);
@@ -3106,6 +3109,36 @@ function bureauMetro96(x, z, py) {
   return py + 1.7 >= -56.2 && py <= -52.4 &&
          x > 2745.55 && x < 2753.40 && z > -4.75 && z < -0.20;
 }
+/* ?v=98 garde dure perimetre bureau (photo PC v97 : personnage dans
+   le segment de mur entre vitre et porte). La depenetration de
+   collideMove laissait glisser le long de l'epaisseur du mur quand
+   le centre y etait deja (porte refermee sur le seuil) : score de
+   penetration constant en glissant vers l'ouest/est, donc traversee
+   du segment. Ici : aucun pas n'entre dans l'epaisseur des murs
+   (sud vitre+segment+porte fermee, ouest, est, nord) ; si le centre
+   y est deja, seul un pas qui ressort vers le cote le plus proche
+   passe, jamais un glissement le long du mur. Porte ouverte : le
+   couloir de la porte (x 2750,94..2752,09) reste la seule entree. */
+function bureauBand98(x, z, py) {
+  if (py + 1.7 < -62 || py > -52.4) return null;
+  if (z >= -1.02 && z <= -0.62 && x >= 2745.85 && x <= 2753.05 &&
+      !(metroOfficeDoor97.open && x > 2750.94 && x < 2752.09))
+    return { axis: 'z', mid: -0.82 };
+  if (z >= -4.35 && z <= -3.95 && x >= 2745.85 && x <= 2753.05)
+    return { axis: 'z', mid: -4.15 };
+  if (x >= 2745.85 && x <= 2746.25 && z >= -4.35 && z <= -0.62)
+    return { axis: 'x', mid: 2746.05 };
+  if (x >= 2752.72 && x <= 2753.05 && z >= -4.35 && z <= -0.62)
+    return { axis: 'x', mid: 2752.885 };
+  return null;
+}
+function bureauStep98(px, pz, nx, nz, py) {
+  var b = bureauBand98(nx, nz, py);
+  if (!b) return true;
+  if (!bureauBand98(px, pz, py)) return false;
+  if (b.axis === 'z') return pz >= b.mid ? nz > pz : nz < pz;
+  return px >= b.mid ? nx > px : nx < px;
+}
 function collideMove(px, pz, dx, dz, r, py, who) {
   var steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.18));
   var sx = dx / steps, sz = dz / steps;
@@ -3124,13 +3157,15 @@ function collideMove(px, pz, dx, dz, r, py, who) {
   var startScore = blocked(cx, cz) ? collisionScore(cx, cz, r, py, who) : 0;
   for (var i = 0; i < steps; i++) {
     var nx = cx + sx;
-    if (blocked(nx, cz)) {
+    if (who === 'player' && !bureauStep98(cx, cz, nx, cz, py)) nx = cx;
+    else if (blocked(nx, cz)) {
       if (startScore > 0 && collisionScore(nx, cz, r, py, who) <= startScore + 1e-6) {
         startScore = collisionScore(nx, cz, r, py, who);
       } else nx = cx;
     } else startScore = 0;
     var nz = cz + sz;
-    if (blocked(nx, nz)) {
+    if (who === 'player' && !bureauStep98(nx, cz, nx, nz, py)) nz = cz;
+    else if (blocked(nx, nz)) {
       if (startScore > 0 && collisionScore(nx, nz, r, py, who) <= startScore + 1e-6) {
         startScore = collisionScore(nx, nz, r, py, who);
       } else nz = cz;
@@ -19027,12 +19062,12 @@ function buildMetro82() {
      supplementaires : ils piegeraient un personnage deja dedans. */
   /* ?v=97 perimetre bureau : vitre/mur sud (porte x2750,94..2752,09
      libre quand ouverte), ouest, est, nord. Interieur praticable. */
-  addRect(2745.85, -1.02, 2750.94, -0.62, -56.2, -52.4);
-  addRect(2752.09, -1.02, 2753.05, -0.62, -56.2, -52.4);
-  metroOfficeDoor97.rect = addRect(2750.94, -1.02, 2752.09, -0.62, -56.2, -52.4);
-  addRect(2745.85, -4.35, 2746.25, -0.62, -56.2, -52.4);
-  addRect(2752.72, -4.35, 2753.05, -0.62, -56.2, -52.4);
-  addRect(2745.85, -4.35, 2753.05, -3.95, -56.2, -52.4);
+  addRect(2745.85, -1.02, 2750.94, -0.62, -62, -52.4);
+  addRect(2752.09, -1.02, 2753.05, -0.62, -62, -52.4);
+  metroOfficeDoor97.rect = addRect(2750.94, -1.02, 2752.09, -0.62, -62, -52.4);
+  addRect(2745.85, -4.35, 2746.25, -0.62, -62, -52.4);
+  addRect(2752.72, -4.35, 2753.05, -0.62, -62, -52.4);
+  addRect(2745.85, -4.35, 2753.05, -3.95, -62, -52.4);
   addRect(2756.2, -3.60, 2766, -3.10, -62, -52.4);   // ?v=95 joue nord escalier au ras
   addRect(2756, 4.1, 2766, 5.3, -62, -54);           // rebord sud escalier, aucun passage
   addRect(2756, -3.95, 2766, -3.35, -62, -54);       // bord voie cote escalier
