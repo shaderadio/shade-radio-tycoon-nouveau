@@ -1138,7 +1138,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '113';
+var ASSET_VERSION = '114';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1203,7 +1203,7 @@ var FILES = [
   { key: 'plante-salon', label: 'Grande plante salon', path: 'plante-salon-v108.glb', size: 1979224 }, // ?v=108 monstera Mint.gg CC0
   { key: 'cuisine-colorful', label: 'Cuisine Colorful Designer', path: 'cuisine-colorful-v112.glb', size: 2238456 }, // ?v=109 cuisine Fab Drive de Naya entre les deux fenetres sud
   { key: 'frigo-colorful', label: 'Frigo Colorful Designer', path: 'frigo-colorful-v109.glb', size: 10300 }, // ?v=109 frigo Fab mur de gauche entre porte et fenetre
-  { key: 'chambre-viridian', label: 'Chambre Viridian Gaming Suite', path: 'chambre-viridian-v113.glb', size: 1131172 }, // ?v=113 chambre Fab Viridian (Drive de Naya), sans meuble TV ni TV
+  { key: 'chambre-viridian', label: 'Chambre Viridian Gaming Suite', path: 'chambre-viridian-v114.glb', size: 5457484 }, // ?v=114 chambre Fab Viridian, lit mur est, textures origine 1024
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
 var loaded = {};   // key -> { status, gltf, loadedBytes }
@@ -1445,19 +1445,15 @@ var HOUSE_FURNITURE_V36 = [
   [0.66, 2.72, 1.12, 3.18, 1.13],               // ?v=111 chaise complete v112 est 1
   [0.66, 3.75, 1.12, 4.21, 1.13],               // ?v=111 chaise complete v112 est 2
   [3.80, 6.20, 4.88, 7.20, 2.66],               // ?v=109 frigo Fab mur de gauche entre porte chambre et fenetre
-  [6.10, 1.00, 7.80, 2.80, 0.98, 'bed'],         // ?v=113 lit Viridian diagonal, moitie nord-ouest (tete)
-  [7.80, 2.80, 9.47, 4.49, 0.98],                // ?v=113 lit Viridian diagonal, moitie sud-est (pied), porte degagee
-  [5.63, 2.36, 6.47, 3.17, 0.63],                // ?v=113 chevet 1
-  [8.10, 0.56, 8.95, 1.37, 0.63],                // ?v=113 chevet 2
+  [9.46, 2.24, 11.93, 4.57, 0.98, 'bed'],        // ?v=114 lit Viridian tete mur est (photo D9A60408), pied ouest
+  [11.38, 1.56, 11.94, 2.21, 0.63],              // ?v=114 chevet nord du lit
+  [11.69, 4.60, 12.25, 5.25, 0.63],              // ?v=114 chevet sud du lit
   [7.85, -1.76, 9.73, -0.28, 1.39, 'desk'],      // ?v=113 bureau gaming Viridian mur nord
   [5.85, -1.82, 7.71, -1.22, 2.61],              // ?v=113 dressing ouvert Viridian
-  [11.77, 2.05, 12.46, 4.75, 0.90],              // ?v=113 banquette fenetre mur est
-  [11.29, 5.62, 12.15, 6.50, 1.20],              // ?v=113 fauteuil 1
-  [11.29, 0.30, 12.15, 1.18, 1.20],              // ?v=113 fauteuil 2
   [10.32, -0.85, 11.10, -0.07, 0.99],            // ?v=113 table piedestal + fougere
   [6.49, 5.76, 6.95, 6.22, 1.10],                // ?v=113 palmier (pot)
   [5.60, 7.63, 5.68, 8.32, 2.33]                 // ?v=113 miroir plein pied coin sud-ouest
-]; // ?v=113 salon + cuisine + chambre Viridian, salle de bain vide
+]; // ?v=114 salon + cuisine + chambre Viridian lit mur est, salle de bain vide
 /* ?v=36 — emprises showroom MadRidaz (manifeste §6, locales cellule
    30 x 18 m) : 9 voitures, 3 vélos, mobilier. Même format. */
 var MADRIDAZ_FURNITURE = [
@@ -5446,12 +5442,12 @@ function applyAsset(key, gltf) {
        Disposition d'origine conservee, echelle reelle 1, pivotee
        +90 degres : emprise locale x[-4,92;5,22] z[-3,26;3,73] ->
        chambre x[5,51;12,50] z[-1,82;8,32], porte ouest degagee. */
-    sc.name = 'ChambreViridianV113'; sc.userData.srtZone60 = 'maison';
+    sc.name = 'ChambreViridianV114'; sc.userData.srtZone60 = 'maison';
     sc.scale.setScalar(1.0); sc.rotation.y = Math.PI / 2;
     sc.position.set(SHELL_HOUSE_POS.x + 8.765, HOUSE_FLOOR_RDC, SHELL_HOUSE_POS.z + 3.40);
     sc.traverse(function (o) {
       if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false;
-        (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) { if (mt) { mt.metalness = 0; } }); }
+        /* ?v=114 textures/couleurs/metalness d'origine Fab conservees */ }
     });
     scene.add(sc);
     registerShellFurniture(sc, function () { return 'maison'; }, function () { return null; });
@@ -15441,16 +15437,16 @@ function defineInteractables() {
     }
   });
   SRT2.registerInteractable({
-    id: 'lit', radius: 3.4, // ?v=113 grand lit diagonal Viridian
-    pos: function () { return { x: HX(7.85), z: HZ(2.8) }; },   // ?v=113 centre du lit Viridian diagonal (tete nord-ouest, pied sud-est)
-    available: function () { return S.lying || (S.isInside === 'maison' && S.mode === 'foot'); }, // ?v=113 lit Viridian
+    id: 'lit', radius: 3.4, // ?v=114 lit Viridian tete mur est
+    pos: function () { return { x: HX(10.7), z: HZ(3.4) }; },   // ?v=114 centre du lit Viridian, tete a l'est
+    available: function () { return S.lying || (S.isInside === 'maison' && S.mode === 'foot'); }, // ?v=114 lit Viridian
     label: function () { return S.lying ? 'Se réveiller' : 'Se coucher dans le lit'; },
     sub: function () { return S.lying ? '' : 'Restaure l\'énergie'; },
     action: function () {
       if (S.lying) {
         S.lying = false;
-        player.position.set(HX(7.85), HOUSE_FLOOR_RDC, HZ(5.2));   // ?v=113 debout au sud du lit Viridian
-        playerHeading = -Math.PI / 2;   // face à la pièce
+        player.position.set(HX(8.9), HOUSE_FLOOR_RDC, HZ(3.4));   // ?v=114 debout au pied ouest du lit
+        playerHeading = Math.PI / 2;   // ?v=114 face au lit, vers l'est
         player.rotation.y = playerHeading;
         snapInteriorCamera(); // réveil : snap de cadrage
         playClip('idle');
@@ -15458,7 +15454,7 @@ function defineInteractables() {
         return;
       }
       S.inputLocked = true;
-      walkTo(HX(7.85), HZ(5.2), WALK_SPEED).then(function () {   // ?v=113 approche par le sud du lit
+      walkTo(HX(8.9), HZ(3.4), WALK_SPEED).then(function () {   // ?v=114 approche par le pied ouest du lit
         /* PASSE ?v=23 (point 1, photo de Naya : couché EN TRAVERS du
            lit, dos cambré, tête dans le vide) — double cause mesurée
            dans Blender sur le GLB joueur ACTUEL (audit des clips,
@@ -15489,8 +15485,8 @@ function defineInteractables() {
            (playClip(..., false) = LoopOnce + clampWhenFinished) :
            plus AUCUN enchaînement vers lie_idle. Preuves : rendus
            Blender preuve-lit-profil.png / preuve-lit-dessus.png. */
-        player.position.set(HX(7.85), HOUSE_FLOOR_RDC + 0.06, HZ(2.8));   // ?v=113 tete sur oreiller a l'ouest, dessous corps 0,61 = matelas Viridian
-        playerHeading = Math.PI / 2;   // ?v=113 axe du lit ouest-est, tete a l'ouest
+        player.position.set(HX(10.7), HOUSE_FLOOR_RDC + 0.06, HZ(3.4));   // ?v=114 tete sur oreiller a l'est, dessous corps 0,61 = matelas Viridian
+        playerHeading = -Math.PI / 2;   // ?v=114 axe du lit est-ouest, tete a l'est
         player.rotation.y = playerHeading;
         snapInteriorCamera(); // couché : snap de cadrage
         S.lying = true;
