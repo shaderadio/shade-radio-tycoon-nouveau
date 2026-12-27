@@ -1139,7 +1139,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '120';
+var ASSET_VERSION = '121';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1204,8 +1204,8 @@ var FILES = [
   { key: 'plante-salon', label: 'Grande plante salon', path: 'plante-salon-v108.glb', size: 1979224 }, // ?v=108 monstera Mint.gg CC0
   { key: 'cuisine-colorful', label: 'Cuisine Colorful Designer', path: 'cuisine-colorful-v112.glb', size: 2238456 }, // ?v=109 cuisine Fab Drive de Naya entre les deux fenetres sud
   { key: 'frigo-colorful', label: 'Frigo Colorful Designer', path: 'frigo-colorful-v109.glb', size: 10300 }, // ?v=109 frigo Fab mur de gauche entre porte et fenetre
-  { key: 'chambre-viridian', label: 'Chambre Viridian Gaming Suite', path: 'chambre-viridian-v120.glb', size: 3730004 }, // ?v=120 chambre: texture tableau derriere le lit (motif vert/gris d'origine Viridian, absent du GLB Fab) sur panneau Headboard sampled_wall_art
-  { key: 'bureau-studio-gaming', label: 'Bureau Studio Gaming', path: 'bureau-studio-gaming-v115.glb', size: 2380568 }, // ?v=115 bureau Studio Gaming de nos fichiers (studio-streamer sans plaque), chambre mur nord
+  { key: 'chambre-viridian', label: 'Chambre Viridian Gaming Suite', path: 'chambre-viridian-v121.glb', size: 3726276 }, // ?v=120 chambre: texture tableau derriere le lit (motif vert/gris d'origine Viridian, absent du GLB Fab) sur panneau Headboard sampled_wall_art
+  { key: 'bureau-studio-gaming', label: 'Bureau Studio Gaming', path: 'bureau-studio-gaming-v121.glb', size: 2380572 }, // ?v=115 bureau Studio Gaming de nos fichiers (studio-streamer sans plaque), chambre mur nord
   { key: 'armoire-chambre', label: 'Armoire chambre', path: 'armoire-chambre-v117.glb', size: 163708 }, // ?v=117 Sliding Door Wardrobe Mint.gg CC0 1.0 0 $ verifie page detail, textures 512, Draco, coin sud-ouest chambre photo1
   { key: 'tapis-chambre', label: 'Grand tapis chambre', path: 'tapis-chambre-v119.glb', size: 603764 } // ?v=119 grand tapis chambre texture bleu/or geometrique fournie par Naya (photo 2FCCB186), geometrie Area Rug CC0 3,8 x 2,8 m centre chambre
 ];
@@ -15366,7 +15366,7 @@ function defineInteractables() {
            orteils à z -0,55, sous le plateau ; regard droit sur
            l'ultrawide (écran vivant reposé dessus). Preuves :
            rendus preuve-bureau-dos.png / preuve-bureau-cote.png. */
-        player.position.set(HX(8.8), HOUSE_FLOOR_RDC + 0.08, HZ(-0.53));   // ?v=116 assise chaise bureau colle mur nord
+        player.position.set(HX(8.83), HOUSE_FLOOR_RDC + 0.08, HZ(-0.65));   // ?v=121 assise chaise redressee droite face bureau (assise mesuree 8,83/-0,72)
         playerHeading = Math.PI;   // face au mur nord et aux ecrans du bureau Viridian
         player.rotation.y = playerHeading;
         snapInteriorCamera(); // recadrage d'action : snap explicite
