@@ -1138,7 +1138,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '107';
+var ASSET_VERSION = '108';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1200,6 +1200,7 @@ var FILES = [
   { key: 'garage-maison-fab', label: 'Garage derrière la maison', path: 'garage-maison-fab.glb', size: 2539268 }, // ?v=90 Old Man's Garage Fab, 434 Mo -> simplify/textures512/draco
   { key: 'restaurant2-fab', label: 'Deuxième restaurant', path: 'restaurant2-fab.glb', size: 550640 }, // ?v=90 vrai Fab licence Personnel gratuite, simplify+draco
   { key: 'salon-colorful', label: 'Salon Colorful Designer', path: 'salon-colorful-v107.glb', size: 2418876 }, // ?v=106 ensemble Fab Drive de Naya : meuble TV + TV + canape + table basse + tapis
+  { key: 'plante-salon', label: 'Grande plante salon', path: 'plante-salon-v108.glb', size: 1979224 }, // ?v=108 monstera Mint.gg CC0
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
 var loaded = {};   // key -> { status, gltf, loadedBytes }
@@ -1432,7 +1433,8 @@ var TOWER_FURNITURE = [
 var HOUSE_FURNITURE_V36 = [
   [-12.82, -2.04, -11.92, 2.31, 3.38],          // ?v=106 meuble TV + TV contre mur ouest (panneaux noirs photo)
   [-8.70, -1.81, -6.96, 0.21, 0.61],             // ?v=107 table basse centree face TV z=0,5
-  [-8.24, -2.39, -4.65, 3.39, 1.31, 'sofa']      // ?v=107 canape centre face TV z=0,5
+  [-8.24, -2.39, -4.65, 3.39, 1.31, 'sofa'],     // ?v=107 canape centre face TV z=0,5
+  [-12.55, -8.15, -11.35, -6.95, 2.6]           // ?v=108 grande plante coin nord-ouest
 ]; // ?v=106 ensemble salon seulement, autres pieces vides
 /* ?v=36 — emprises showroom MadRidaz (manifeste §6, locales cellule
    30 x 18 m) : 9 voitures, 3 vélos, mobilier. Même format. */
@@ -3893,7 +3895,7 @@ var ASSET_ZONE60 = {
   'ville': 'out', 'maison': 'out', 'studio': 'studio', 'bureau': 'maison',
   'entree': 'out', 'perso': 'always', 'versil': 'madridaz,out',
   'mobilier': 'studio', 'streamer': 'studio', 'porte': 'out', 'avions': 'out',
-  'mobilier-maison': 'maison', 'salon-colorful': 'maison', 'salon-colorful': 'maison', 'mobilier-tour-v36': 'studio,madridaz',
+  'mobilier-maison': 'maison', 'salon-colorful': 'maison', 'plante-salon': 'maison', 'mobilier-tour-v36': 'studio,madridaz',
   'madridaz-facade': 'out', 'madridaz-lowriders': 'madridaz,out',
   'madridaz-mobilier': 'madridaz,out', 'vegetation': 'out',
   'population': 'outonly', 'portes-bois': 'always', 'billard-maison': 'maison',
@@ -4024,7 +4026,7 @@ function applyAsset(key, gltf) {
   if (!scene) return;
   var sc = gltf.scene;
   sc.userData.srtZone60 = ASSET_ZONE60[key] || 'out';
-  var interiorAsset60 = /^(studio|bureau|mobilier|streamer|mobilier-maison|salon-colorful|mobilier-tour-v36|madridaz-lowriders|madridaz-mobilier|chien|billard-maison|livres-maison|mobilier-hopital)$/.test(key);
+  var interiorAsset60 = /^(studio|bureau|mobilier|streamer|mobilier-maison|salon-colorful|plante-salon|mobilier-tour-v36|madridaz-lowriders|madridaz-mobilier|chien|billard-maison|livres-maison|mobilier-hopital)$/.test(key);
   noCull58(sc, interiorAsset60);   // ?v=60 : bornes recalculées, intérieurs non cullés (dessin par zone)
   if (key === 'ville') {
     textureCityExterior(sc);
@@ -5373,6 +5375,18 @@ function applyAsset(key, gltf) {
     });
     scene.add(sc);
     registerShellFurniture(sc, function () { return 'maison'; }, function () { return 'canape'; });
+  } else if (key === 'plante-salon') {
+    /* ?v=108 grande plante verte realiste (monstera Mint.gg CC0)
+       dans le coin nord-ouest du salon (photo Naya), hauteur 2,6 m. */
+    sc.name = 'PlanteSalonV108'; sc.userData.srtZone60 = 'maison';
+    var bb108 = new THREE.Box3().setFromObject(sc); var sz108 = new THREE.Vector3(); bb108.getSize(sz108);
+    sc.scale.setScalar(2.6 / (sz108.y || 1));
+    bb108.setFromObject(sc); var ct108 = new THREE.Vector3(); bb108.getCenter(ct108);
+    sc.position.set(SHELL_HOUSE_POS.x - 11.95 - ct108.x, HOUSE_FLOOR_RDC - bb108.min.y, SHELL_HOUSE_POS.z - 7.55 - ct108.z);
+    sc.traverse(function (o) { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false;
+      (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) { if (mt) mt.metalness = 0; }); } });
+    scene.add(sc);
+    registerShellFurniture(sc, function () { return 'maison'; }, function () { return null; });
   } else if (key === 'maison-test-fab') {
     /* ?v=90 INTERIEUR MAISON TEST FAB (licence standard gratuite) :
        fichier ORIGINE tel quel, textures et placement natifs
@@ -6540,6 +6554,12 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
   var tvWallPanel = pbox(0.05, WH, 17.0, std({ map: tvWallDiff, roughness: 0.85, metalness: 0.0 }, 0.35), -12.82, WH / 2, 0, G);
   tvWallPanel.name = 'MurTVTasseauxNayaV107';
   registerFadeWall(tvWallPanel, HX(-13.15), HZ(-8.5), HX(-12.85), HZ(8.5), 'maison');
+  /* ?v=108 cadre photo cocooning sur le mur tasseaux, cote coin plante */
+  var cadre108 = pbox(0.06, 1.7, 1.36, std({ color: 0x6b4a2f, roughness: 0.7 }), -12.76, 1.95, -4.6, G);
+  cadre108.name = 'CadreCocooningV108';
+  var photo108 = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.54),
+    new THREE.MeshStandardMaterial({ map: houseTex('maison-cadre-cocooning-v108.jpg', true, 1, 1), roughness: 0.9 }));
+  photo108.rotation.y = Math.PI / 2; photo108.position.set(-12.72, 1.95, -4.6); photo108.name = 'PhotoCocooningV108'; G.add(photo108);
   /* Plafond relevé (3,55 m) + disques lumineux chauds + halos, poutres du salon */
   /* PASSE ?v=22 : la dalle de plafond est ENREGISTRÉE dans le système
      d'occlusion (kind 'ceil-house', emprise 3D complète) — en ?v=21
@@ -9548,7 +9568,7 @@ function applyFallback(key) {
      (coques procédurales), la végétation du pack reste en place tant
      que le remplacement n'est pas chargé (jamais d'arbres retirés
      sans remplacement). */
-  if (key === 'mobilier-maison' || key === 'salon-colorful' || key === 'mobilier-tour-v36' || key === 'madridaz-lowriders' ||
+  if (key === 'mobilier-maison' || key === 'salon-colorful' || key === 'plante-salon' || key === 'mobilier-tour-v36' || key === 'madridaz-lowriders' ||
       key === 'madridaz-mobilier' || key === 'vegetation') return;  // échec = pas de bureau / avions procéduraux de secours, jamais d'écran noir
   if (key === 'ville') {
     var g = new THREE.Group();
