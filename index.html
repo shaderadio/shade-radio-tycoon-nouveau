@@ -1139,7 +1139,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '118';
+var ASSET_VERSION = '120';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1204,10 +1204,10 @@ var FILES = [
   { key: 'plante-salon', label: 'Grande plante salon', path: 'plante-salon-v108.glb', size: 1979224 }, // ?v=108 monstera Mint.gg CC0
   { key: 'cuisine-colorful', label: 'Cuisine Colorful Designer', path: 'cuisine-colorful-v112.glb', size: 2238456 }, // ?v=109 cuisine Fab Drive de Naya entre les deux fenetres sud
   { key: 'frigo-colorful', label: 'Frigo Colorful Designer', path: 'frigo-colorful-v109.glb', size: 10300 }, // ?v=109 frigo Fab mur de gauche entre porte et fenetre
-  { key: 'chambre-viridian', label: 'Chambre Viridian Gaming Suite', path: 'chambre-viridian-v116.glb', size: 3641984 }, // ?v=116 chambre: elements contre murs, plante coin dressing, papier peint vert
+  { key: 'chambre-viridian', label: 'Chambre Viridian Gaming Suite', path: 'chambre-viridian-v120.glb', size: 3730004 }, // ?v=120 chambre: texture tableau derriere le lit (motif vert/gris d'origine Viridian, absent du GLB Fab) sur panneau Headboard sampled_wall_art
   { key: 'bureau-studio-gaming', label: 'Bureau Studio Gaming', path: 'bureau-studio-gaming-v115.glb', size: 2380568 }, // ?v=115 bureau Studio Gaming de nos fichiers (studio-streamer sans plaque), chambre mur nord
   { key: 'armoire-chambre', label: 'Armoire chambre', path: 'armoire-chambre-v117.glb', size: 163708 }, // ?v=117 Sliding Door Wardrobe Mint.gg CC0 1.0 0 $ verifie page detail, textures 512, Draco, coin sud-ouest chambre photo1
-  { key: 'tapis-chambre', label: 'Grand tapis chambre', path: 'tapis-chambre-v117.glb', size: 202380 } // ?v=117 Area Rug Mint/Kenney CC0 + texture Carpet016 ambientCG CC0 PBR, 3,8 x 2,8 m centre chambre photo2
+  { key: 'tapis-chambre', label: 'Grand tapis chambre', path: 'tapis-chambre-v119.glb', size: 603764 } // ?v=119 grand tapis chambre texture bleu/or geometrique fournie par Naya (photo 2FCCB186), geometrie Area Rug CC0 3,8 x 2,8 m centre chambre
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
 var loaded = {};   // key -> { status, gltf, loadedBytes }
@@ -5490,9 +5490,9 @@ function applyAsset(key, gltf) {
     scene.add(sc);
     registerShellFurniture(sc, function () { return 'maison'; }, function () { return null; });
   } else if (key === 'tapis-chambre') {
-    /* ?v=117 grand tapis 3,8 x 2,8 m au sol centre chambre
+    /* ?v=119 grand tapis texture Naya bleu/or, 3,8 x 2,8 m au sol centre chambre
        (photo2), centre x=8,4 z=3,4, aucun collider (on marche dessus). */
-    sc.name = 'TapisChambreV117'; sc.userData.srtZone60 = 'maison';
+    sc.name = 'TapisChambreV119'; sc.userData.srtZone60 = 'maison';
     sc.position.set(SHELL_HOUSE_POS.x + 8.4, HOUSE_FLOOR_RDC + 0.006, SHELL_HOUSE_POS.z + 3.4);
     sc.traverse(function (o) {
       if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false;
