@@ -1138,7 +1138,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '108';
+var ASSET_VERSION = '109';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1201,6 +1201,8 @@ var FILES = [
   { key: 'restaurant2-fab', label: 'Deuxième restaurant', path: 'restaurant2-fab.glb', size: 550640 }, // ?v=90 vrai Fab licence Personnel gratuite, simplify+draco
   { key: 'salon-colorful', label: 'Salon Colorful Designer', path: 'salon-colorful-v107.glb', size: 2418876 }, // ?v=106 ensemble Fab Drive de Naya : meuble TV + TV + canape + table basse + tapis
   { key: 'plante-salon', label: 'Grande plante salon', path: 'plante-salon-v108.glb', size: 1979224 }, // ?v=108 monstera Mint.gg CC0
+  { key: 'cuisine-colorful', label: 'Cuisine Colorful Designer', path: 'cuisine-colorful-v109.glb', size: 2126540 }, // ?v=109 cuisine Fab Drive de Naya entre les deux fenetres sud
+  { key: 'frigo-colorful', label: 'Frigo Colorful Designer', path: 'frigo-colorful-v109.glb', size: 10300 }, // ?v=109 frigo Fab mur de gauche entre porte et fenetre
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
 var loaded = {};   // key -> { status, gltf, loadedBytes }
@@ -1434,8 +1436,11 @@ var HOUSE_FURNITURE_V36 = [
   [-12.82, -2.04, -11.92, 2.31, 3.38],          // ?v=106 meuble TV + TV contre mur ouest (panneaux noirs photo)
   [-8.70, -1.81, -6.96, 0.21, 0.61],             // ?v=107 table basse centree face TV z=0,5
   [-8.24, -2.39, -4.65, 3.39, 1.31, 'sofa'],     // ?v=107 canape centre face TV z=0,5
-  [-12.55, -8.15, -11.35, -6.95, 2.6]           // ?v=108 grande plante coin nord-ouest
-]; // ?v=106 ensemble salon seulement, autres pieces vides
+  [-12.55, -8.15, -11.35, -6.95, 2.6],          // ?v=108 grande plante coin nord-ouest
+  [-3.22, 7.35, 1.21, 8.35, 2.91],              // ?v=109 cuisine Fab entre les deux fenetres sud : meubles + plan
+  [-1.04, 5.20, 1.03, 7.05, 1.42],              // ?v=109 bar + tabourets Fab
+  [3.80, 6.20, 4.88, 7.20, 2.66]                // ?v=109 frigo Fab mur de gauche entre porte chambre et fenetre
+]; // ?v=109 salon + cuisine, autres pieces vides
 /* ?v=36 — emprises showroom MadRidaz (manifeste §6, locales cellule
    30 x 18 m) : 9 voitures, 3 vélos, mobilier. Même format. */
 var MADRIDAZ_FURNITURE = [
@@ -3895,7 +3900,7 @@ var ASSET_ZONE60 = {
   'ville': 'out', 'maison': 'out', 'studio': 'studio', 'bureau': 'maison',
   'entree': 'out', 'perso': 'always', 'versil': 'madridaz,out',
   'mobilier': 'studio', 'streamer': 'studio', 'porte': 'out', 'avions': 'out',
-  'mobilier-maison': 'maison', 'salon-colorful': 'maison', 'plante-salon': 'maison', 'mobilier-tour-v36': 'studio,madridaz',
+  'mobilier-maison': 'maison', 'salon-colorful': 'maison', 'plante-salon': 'maison', 'cuisine-colorful': 'maison', 'frigo-colorful': 'maison', 'mobilier-tour-v36': 'studio,madridaz',
   'madridaz-facade': 'out', 'madridaz-lowriders': 'madridaz,out',
   'madridaz-mobilier': 'madridaz,out', 'vegetation': 'out',
   'population': 'outonly', 'portes-bois': 'always', 'billard-maison': 'maison',
@@ -4026,7 +4031,7 @@ function applyAsset(key, gltf) {
   if (!scene) return;
   var sc = gltf.scene;
   sc.userData.srtZone60 = ASSET_ZONE60[key] || 'out';
-  var interiorAsset60 = /^(studio|bureau|mobilier|streamer|mobilier-maison|salon-colorful|plante-salon|mobilier-tour-v36|madridaz-lowriders|madridaz-mobilier|chien|billard-maison|livres-maison|mobilier-hopital)$/.test(key);
+  var interiorAsset60 = /^(studio|bureau|mobilier|streamer|mobilier-maison|salon-colorful|plante-salon|cuisine-colorful|frigo-colorful|mobilier-tour-v36|madridaz-lowriders|madridaz-mobilier|chien|billard-maison|livres-maison|mobilier-hopital)$/.test(key);
   noCull58(sc, interiorAsset60);   // ?v=60 : bornes recalculées, intérieurs non cullés (dessin par zone)
   if (key === 'ville') {
     textureCityExterior(sc);
@@ -5385,6 +5390,34 @@ function applyAsset(key, gltf) {
     sc.position.set(SHELL_HOUSE_POS.x - 11.95 - ct108.x, HOUSE_FLOOR_RDC - bb108.min.y, SHELL_HOUSE_POS.z - 7.55 - ct108.z);
     sc.traverse(function (o) { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false;
       (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) { if (mt) mt.metalness = 0; }); } });
+    scene.add(sc);
+    registerShellFurniture(sc, function () { return 'maison'; }, function () { return null; });
+  } else if (key === 'cuisine-colorful') {
+    /* ?v=109 cuisine complete du pack Fab Colorful Designer (Drive
+       de Naya), extraite du baked : frigo, meubles bas et hauts,
+       plan de travail, credence, evier, plaque, bar et tabourets.
+       Contre le mur sud, ENTRE les deux fenetres (x[-3,70 ; 1,70],
+       fenetres a x=-5,5 et x=3,45 non couvertes), echelle 1,26. */
+    sc.name = 'CuisineColorfulV109'; sc.userData.srtZone60 = 'maison';
+    sc.scale.setScalar(1.26); sc.rotation.y = Math.PI / 2;
+    sc.position.set(SHELL_HOUSE_POS.x + 0.387, HOUSE_FLOOR_RDC, SHELL_HOUSE_POS.z + 3.227);
+    sc.traverse(function (o) {
+      if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) { if (mt) { mt.metalness = 0; } }); }
+    });
+    scene.add(sc);
+    registerShellFurniture(sc, function () { return 'maison'; }, function () { return null; });
+  } else if (key === 'frigo-colorful') {
+    /* ?v=109 frigo du pack Fab, sur le mur de gauche (cloison P3)
+       entre la porte de la chambre (z[3,4 ; 5,0]) et la fenetre
+       sud, face ouest, echelle 1,26. */
+    sc.name = 'FrigoColorfulV109'; sc.userData.srtZone60 = 'maison';
+    sc.scale.setScalar(1.26); sc.rotation.y = Math.PI;
+    sc.position.set(SHELL_HOUSE_POS.x - 0.23, HOUSE_FLOOR_RDC, SHELL_HOUSE_POS.z + 8.023);
+    sc.traverse(function (o) {
+      if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) { if (mt) { mt.metalness = 0; } }); }
+    });
     scene.add(sc);
     registerShellFurniture(sc, function () { return 'maison'; }, function () { return null; });
   } else if (key === 'maison-test-fab') {
@@ -9568,7 +9601,7 @@ function applyFallback(key) {
      (coques procédurales), la végétation du pack reste en place tant
      que le remplacement n'est pas chargé (jamais d'arbres retirés
      sans remplacement). */
-  if (key === 'mobilier-maison' || key === 'salon-colorful' || key === 'plante-salon' || key === 'mobilier-tour-v36' || key === 'madridaz-lowriders' ||
+  if (key === 'mobilier-maison' || key === 'salon-colorful' || key === 'plante-salon' || key === 'cuisine-colorful' || key === 'frigo-colorful' || key === 'mobilier-tour-v36' || key === 'madridaz-lowriders' ||
       key === 'madridaz-mobilier' || key === 'vegetation') return;  // échec = pas de bureau / avions procéduraux de secours, jamais d'écran noir
   if (key === 'ville') {
     var g = new THREE.Group();
@@ -15161,16 +15194,16 @@ function defineInteractables() {
   consumeInteractable({
     id: 'frigo-maison', radius: 2.6, label: 'Boire un coup', clip: 'drink', dur: 3,
     gauge: 'soif', gain: 35, color: '#8fd0ff', toast: 'Tu bois un coup au frigo',
-    x: HX(4.35), y: HOUSE_FLOOR_RDC, z: HZ(6.85), h: 0,   // approche manifeste (4,44 ; 6,85) décalée de 9 cm : la cloison P3 était à 0,44 m, dans le rayon du joueur
-    via: [[HX(2.7), HZ(4.55)], [HX(4.35), HZ(5.55)]],      // contourne l'îlot par le nord
-    available: function () { return false; } // ?v=105 maison vide
+    x: HX(3.25), y: HOUSE_FLOOR_RDC, z: HZ(6.7), h: Math.PI / 2,   // ?v=109 devant le frigo Fab mur de gauche, face est
+    via: [[HX(2.6), HZ(5.6)], [HX(3.25), HZ(6.7)]],
+    available: function () { return footFree() && S.isInside === 'maison'; } // ?v=109 cuisine Fab
   });
   consumeInteractable({
     id: 'gaziniere-maison', radius: 2.6, label: 'Faire à manger (5 €)', price: 5, clip: 'search_high', dur: 4,
     gauge: 'faim', gain: 40, color: '#ffb37a', toast: 'Tu te fais à manger',
-    x: HX(-2.35), y: HOUSE_FLOOR_RDC, z: HZ(6.95), h: 0,   // approche manifeste, face à la gazinière (sud)
-    via: [[HX(-2.35), HZ(5.3)]],
-    available: function () { return false; } // ?v=105 maison vide
+    x: HX(-1.46), y: HOUSE_FLOOR_RDC, z: HZ(6.6), h: 0,   // ?v=109 devant la plaque Fab, face sud
+    via: [[HX(-2.2), HZ(5.2)], [HX(-1.46), HZ(6.0)]],
+    available: function () { return footFree() && S.isInside === 'maison'; } // ?v=109 cuisine Fab
   });
   consumeInteractable({
     id: 'distributeur-hall', radius: 2.6, label: 'Boire un coup (2 €)', price: 2, clip: 'drink', dur: 3,
