@@ -1138,7 +1138,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '110';
+var ASSET_VERSION = '111';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1201,7 +1201,7 @@ var FILES = [
   { key: 'restaurant2-fab', label: 'Deuxième restaurant', path: 'restaurant2-fab.glb', size: 550640 }, // ?v=90 vrai Fab licence Personnel gratuite, simplify+draco
   { key: 'salon-colorful', label: 'Salon Colorful Designer', path: 'salon-colorful-v107.glb', size: 2418876 }, // ?v=106 ensemble Fab Drive de Naya : meuble TV + TV + canape + table basse + tapis
   { key: 'plante-salon', label: 'Grande plante salon', path: 'plante-salon-v108.glb', size: 1979224 }, // ?v=108 monstera Mint.gg CC0
-  { key: 'cuisine-colorful', label: 'Cuisine Colorful Designer', path: 'cuisine-colorful-v110.glb', size: 2188876 }, // ?v=109 cuisine Fab Drive de Naya entre les deux fenetres sud
+  { key: 'cuisine-colorful', label: 'Cuisine Colorful Designer', path: 'cuisine-colorful-v111.glb', size: 2187468 }, // ?v=109 cuisine Fab Drive de Naya entre les deux fenetres sud
   { key: 'frigo-colorful', label: 'Frigo Colorful Designer', path: 'frigo-colorful-v109.glb', size: 10300 }, // ?v=109 frigo Fab mur de gauche entre porte et fenetre
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
@@ -1438,11 +1438,11 @@ var HOUSE_FURNITURE_V36 = [
   [-8.24, -2.39, -4.65, 3.39, 1.31, 'sofa'],     // ?v=107 canape centre face TV z=0,5
   [-12.55, -8.15, -11.35, -6.95, 2.6],          // ?v=108 grande plante coin nord-ouest
   [-5.50, 7.35, 3.45, 8.35, 2.91],              // ?v=110 cuisine Fab de la fenetre gauche a la fenetre droite
-  [-0.99, 1.60, 1.18, 5.33, 2.20],              // ?v=110 table a manger x2 verticale, reculee de 3 m
-  [-2.00, 2.05, -1.07, 2.97, 2.26],             // ?v=110 chaise x2 ouest 1
-  [-2.00, 3.95, -1.07, 4.87, 2.26],             // ?v=110 chaise x2 ouest 2
-  [1.27, 2.05, 2.20, 2.97, 2.26],               // ?v=110 chaise x2 est 1
-  [1.27, 3.95, 2.20, 4.87, 2.26],               // ?v=110 chaise x2 est 2
+  [-0.45, 2.53, 0.64, 4.40, 1.47],              // ?v=111 table a manger taille normale verticale, reculee de 3 m
+  [-0.93, 2.72, -0.47, 3.18, 1.13],             // ?v=111 chaise taille normale ouest 1
+  [-0.93, 3.75, -0.47, 4.21, 1.13],             // ?v=111 chaise taille normale ouest 2
+  [0.66, 2.72, 1.12, 3.18, 1.13],               // ?v=111 chaise taille normale est 1
+  [0.66, 3.75, 1.12, 4.21, 1.13],               // ?v=111 chaise taille normale est 2
   [3.80, 6.20, 4.88, 7.20, 2.66]                // ?v=109 frigo Fab mur de gauche entre porte chambre et fenetre
 ]; // ?v=109 salon + cuisine, autres pieces vides
 /* ?v=36 — emprises showroom MadRidaz (manifeste §6, locales cellule
@@ -3775,10 +3775,10 @@ function lightPresets60(zone) {
     [mX(0, -5.5), MADRIDAZ_FLOOR + 4.0, mZ(0, -5.5), 1.0, 21, 1.6, 0xf2f6ff]
   ];
   if (zone === 'maison') return [
-    [HX(-8.2), HOUSE_FLOOR_RDC + 3.15, HZ(0.5), 1.45, 23, 2, 0xfff1dd],
-    [HX(0.75), HOUSE_FLOOR_RDC + 3.15, HZ(-5.25), 0.9, 15, 2, 0xfff1dd],
-    [HX(0.75), HOUSE_FLOOR_RDC + 3.15, HZ(3.25), 1.05, 16, 2, 0xfff1dd],
-    [HX(9), HOUSE_FLOOR_RDC + 3.15, HZ(3.25), 1.1, 16, 2, 0xfff1dd]
+    [HX(-8.2), HOUSE_FLOOR_RDC + 3.45, HZ(0.5), 1.45, 23, 2, 0xfff1dd],
+    [HX(0.75), HOUSE_FLOOR_RDC + 3.45, HZ(-5.25), 0.9, 15, 2, 0xfff1dd],
+    [HX(0.75), HOUSE_FLOOR_RDC + 3.45, HZ(3.25), 1.05, 16, 2, 0xfff1dd],
+    [HX(9), HOUSE_FLOOR_RDC + 3.45, HZ(3.25), 1.1, 16, 2, 0xfff1dd]
   ];
   if (zone === 'studio') return [
     [SX(8.6), STUDIO_FLOOR_RDC + 3.1, SZ(0), 0.62, 20, 1.6, 0xffe2b0],
@@ -6630,9 +6630,9 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
     registerFadeWall(bm64, HX(bx64 - 0.12), HZ(-8.3), HX(bx64 + 0.12), HZ(8.3), 'maison', HOUSE_FLOOR_RDC + 3.28, HOUSE_FLOOR_RDC + 3.58, 'beam');
   });
   [[-12.78, -3.7, Math.PI / 2], [-12.78, 4.7, Math.PI / 2], [4.8, 0.6, -Math.PI / 2], [-7.5, 8.28, Math.PI]].forEach(function (ap64) {
-    var sconce64 = pbox(0.07, 0.22, 0.16, std({ color: 0xffe2b0, emissive: 0xffb45e, emissiveIntensity: 1.6, roughness: 0.6 }), ap64[0], 2.25, ap64[1], G);
+    var sconce64 = pbox(0.07, 0.22, 0.16, std({ color: 0xffe2b0, emissive: 0xffb45e, emissiveIntensity: 1.6, roughness: 0.6 }), ap64[0], 3.42, ap64[1], G);
     sconce64.rotation.y = ap64[2];
-    addHalo(ap64[0], 2.25, ap64[1], 1.1);
+    addHalo(ap64[0], 3.42, ap64[1], 1.1);
   });
   /* Montants dorés des ouvertures (finition) */
   function trimV(x, z) { pbox(0.1, 2.42, 0.1, trimGold, x, 1.21, z, G); }
@@ -6726,10 +6726,10 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
 
   /* ----- SALON VIDE ?v=105 ----- */
   var dCone = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.24, 12), black);              // suspension au-dessus de la table
-  dCone.position.set(-6.0, 2.52, 5.6); G.add(dCone);
+  dCone.position.set(-6.0, 3.43, 5.6); G.add(dCone);
   var dBulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffe9b8 }));
-  dBulb.position.set(-6.0, 2.36, 5.6); G.add(dBulb);
-  addHalo(-6.0, 2.36, 5.6, 1.15);
+  dBulb.position.set(-6.0, 3.30, 5.6); G.add(dBulb);
+  addHalo(-6.0, 3.30, 5.6, 1.15);
   // (L'affiche Shade Radio qui pendait sur la cloison P1 du salon a été
   // retirée avec la cloison ; celle du bureau est déplacée sur le mur
   // nord de l'espace ouvert, voir plus bas — aucun élément flottant.)
@@ -6741,19 +6741,19 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
      îlot au même endroit (2,7 ; 5,75)) ; suspensions conservées. */
   [[2.25], [3.15]].forEach(function (xp) {                                                // suspensions de l'îlot
     var cone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.22, 12), black);
-    cone.position.set(xp[0], 2.5, 5.75); G.add(cone);
+    cone.position.set(xp[0], 3.44, 5.75); G.add(cone);
     var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffe9b8 }));
-    bulb.position.set(xp[0], 2.36, 5.75); G.add(bulb);
-    addHalo(xp[0], 2.36, 5.75, 0.95);
+    bulb.position.set(xp[0], 3.31, 5.75); G.add(bulb);
+    addHalo(xp[0], 3.31, 5.75, 0.95);
   });
   /* ----- SALLE À MANGER (centre-nord de l'espace ouvert, à la place
      de l'ancien bureau) : table procédurale, tapis, suspension ----- */
   /* ?v=36 : table + 4 chaises procédurales SUPPRIMÉES (vraies pièces GLB) ; tapis et suspension conservés. */
   var dCone2 = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.24, 12), black);                       // suspension au-dessus de la table
-  dCone2.position.set(2.60, 2.52, -5.25); G.add(dCone2);   // ?v=55 : suit la table
+  dCone2.position.set(2.60, 3.43, -5.25); G.add(dCone2);   // ?v=55 : suit la table
   var dBulb2 = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffe9b8 }));
-  dBulb2.position.set(2.60, 2.36, -5.25); G.add(dBulb2);
-  addHalo(2.60, 2.36, -5.25, 1.15);
+  dBulb2.position.set(2.60, 3.30, -5.25); G.add(dBulb2);
+  addHalo(2.60, 3.30, -5.25, 1.15);
 
   /* ----- SALLE DE BAIN VIDE ?v=105 ----- */
   bathWaterGroup = new THREE.Group(); bathWaterGroup.visible = false; G.add(bathWaterGroup);
