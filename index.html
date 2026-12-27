@@ -1138,7 +1138,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '115';
+var ASSET_VERSION = '116';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1203,7 +1203,7 @@ var FILES = [
   { key: 'plante-salon', label: 'Grande plante salon', path: 'plante-salon-v108.glb', size: 1979224 }, // ?v=108 monstera Mint.gg CC0
   { key: 'cuisine-colorful', label: 'Cuisine Colorful Designer', path: 'cuisine-colorful-v112.glb', size: 2238456 }, // ?v=109 cuisine Fab Drive de Naya entre les deux fenetres sud
   { key: 'frigo-colorful', label: 'Frigo Colorful Designer', path: 'frigo-colorful-v109.glb', size: 10300 }, // ?v=109 frigo Fab mur de gauche entre porte et fenetre
-  { key: 'chambre-viridian', label: 'Chambre Viridian Gaming Suite', path: 'chambre-viridian-v115.glb', size: 3642900 }, // ?v=115 chambre Fab: rideaux fenetre sud, miroir/bureau/etageres retires, appliques plafond
+  { key: 'chambre-viridian', label: 'Chambre Viridian Gaming Suite', path: 'chambre-viridian-v116.glb', size: 3641984 }, // ?v=116 chambre: elements contre murs, plante coin dressing, papier peint vert
   { key: 'bureau-studio-gaming', label: 'Bureau Studio Gaming', path: 'bureau-studio-gaming-v115.glb', size: 2380568 }, // ?v=115 bureau Studio Gaming de nos fichiers (studio-streamer sans plaque), chambre mur nord
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
@@ -1446,14 +1446,14 @@ var HOUSE_FURNITURE_V36 = [
   [0.66, 2.72, 1.12, 3.18, 1.13],               // ?v=111 chaise complete v112 est 1
   [0.66, 3.75, 1.12, 4.21, 1.13],               // ?v=111 chaise complete v112 est 2
   [3.80, 6.20, 4.88, 7.20, 2.66],               // ?v=109 frigo Fab mur de gauche entre porte chambre et fenetre
-  [9.46, 2.24, 11.93, 4.57, 0.98, 'bed'],        // ?v=114 lit Viridian tete mur est (photo D9A60408), pied ouest
-  [11.38, 1.56, 11.94, 2.21, 0.63],              // ?v=114 chevet nord du lit
-  [11.69, 4.60, 12.25, 5.25, 0.63],              // ?v=114 chevet sud du lit
-  [7.70, -1.80, 9.90, -0.05, 1.49, 'desk'],      // ?v=115 bureau Studio Gaming mur nord (remplace bureau+etageres Viridian)
-  [5.85, -1.82, 7.71, -1.22, 2.61],              // ?v=113 dressing ouvert Viridian
-  [10.32, -0.85, 11.10, -0.07, 0.99],            // ?v=113 table piedestal + fougere
-  [6.49, 5.76, 6.95, 6.22, 1.10],                // ?v=113 palmier (pot)
-  [7.50, 7.95, 10.50, 8.30, 3.06]                // ?v=115 rideaux Fab fenetre sud chambre (miroir supprime)
+  [9.81, 2.24, 12.28, 4.57, 0.98, 'bed'],        // ?v=116 lit+chevets contre mur est (+0,35)
+  [11.73, 1.56, 12.29, 2.21, 0.63],              // ?v=116 chevet nord contre mur est
+  [12.04, 4.60, 12.60, 5.25, 0.63],              // ?v=116 chevet sud contre mur est
+  [7.70, -1.88, 9.90, -0.13, 1.49, 'desk'],      // ?v=116 bureau Studio Gaming colle mur nord (-0,08)
+  [5.85, -1.86, 7.71, -1.26, 2.61],              // ?v=116 dressing colle mur nord (-0,04)
+  [12.00, -0.85, 12.78, -0.07, 0.99],            // ?v=116 table piedestal + fougere contre mur est
+  [5.25, -1.71, 5.71, -1.25, 1.10],              // ?v=116 palmier coin nord-ouest pres dressing t-shirt
+  [7.50, 8.02, 10.50, 8.37, 3.06]                // ?v=116 rideaux Fab colles mur sud fenetre
 ]; // ?v=114 salon + cuisine + chambre Viridian lit mur est, salle de bain vide
 /* ?v=36 — emprises showroom MadRidaz (manifeste §6, locales cellule
    30 x 18 m) : 9 voitures, 3 vélos, mobilier. Même format. */
@@ -5443,7 +5443,7 @@ function applyAsset(key, gltf) {
        Disposition d'origine conservee, echelle reelle 1, pivotee
        +90 degres : emprise locale x[-4,92;5,22] z[-3,26;3,73] ->
        chambre x[5,51;12,50] z[-1,82;8,32], porte ouest degagee. */
-    sc.name = 'ChambreViridianV115'; sc.userData.srtZone60 = 'maison';
+    sc.name = 'ChambreViridianV116'; sc.userData.srtZone60 = 'maison';
     sc.scale.setScalar(1.0); sc.rotation.y = Math.PI / 2;
     sc.position.set(SHELL_HOUSE_POS.x + 8.765, HOUSE_FLOOR_RDC, SHELL_HOUSE_POS.z + 3.40);
     sc.traverse(function (o) {
@@ -5460,9 +5460,9 @@ function applyAsset(key, gltf) {
        x maison = z fichier + 9,35 -> x[7,70;9,90] centre 8,8 ;
        z maison = -x fichier + 3,05 -> z[-1,80;-0,05], bureau au nord,
        chaise au sud face aux ecrans. */
-    sc.name = 'BureauStudioGamingV115'; sc.userData.srtZone60 = 'maison';
+    sc.name = 'BureauStudioGamingV116'; sc.userData.srtZone60 = 'maison';
     sc.rotation.y = Math.PI / 2;
-    sc.position.set(SHELL_HOUSE_POS.x - 290.65, HOUSE_FLOOR_RDC, SHELL_HOUSE_POS.z + 3.05);   // fichier z[298,35;300,55] -> x maison [7,70;9,90]
+    sc.position.set(SHELL_HOUSE_POS.x - 290.65, HOUSE_FLOOR_RDC, SHELL_HOUSE_POS.z + 2.97);   // ?v=116 colle mur nord (-0,08)
     var envG = ensureHouseEnv();
     sc.traverse(function (o) {
       if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false;
@@ -6610,6 +6610,23 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
   wall(-13.15, -8.5, -12.85, 8.5, wallSalon); wains(-13.15, -8.5, -12.85, 8.5, 'E', lowSalon, white);
   wall(12.85, -8.5, 13.15, -2.12, wallBain); wains(12.85, -8.5, 13.15, -2.12, 'W', lowBain, white);
   wall(12.85, -1.88, 13.15, 8.5, wallChambre); wains(12.85, -1.88, 13.15, 8.5, 'W', lowChambre, white);
+  /* ?v=116 papier peint chambre (photo 85F8F7C5 de Naya, vert fonce)
+     sur les 4 murs, AU-DESSUS du bas de mur effet bois conserve
+     (bandeau 0,92 + cimaise) : panneaux minces y[1,01 ; 3,55],
+     segments ouest en deux pour laisser la porte libre. */
+  function papierChambre116(len) {
+    return std({ map: houseTex('maison-papier-peint-chambre-v116.jpg', true, Math.max(1, Math.round(len / 2.54)), 1), roughness: 0.92, metalness: 0.0 }, 0.3);
+  }
+  function panneauPapier116(sx, sz, cx, cz, len, rx0, rz0, rx1, rz1) {
+    var pm = pbox(sx, 2.54, sz, papierChambre116(len), cx, 2.28, cz, G);
+    pm.name = 'PapierPeintChambreV116';
+    registerFadeWall(pm, HX(rx0), HZ(rz0), HX(rx1), HZ(rz1), 'maison');
+  }
+  panneauPapier116(7.88, 0.01, 9.06, 8.345, 7.88, 5.12, 8.35, 13, 8.65);      // sud (derriere fenetre/rideaux)
+  panneauPapier116(0.01, 10.38, 12.845, 3.31, 10.38, 12.85, -1.88, 13.15, 8.5); // est
+  panneauPapier116(7.88, 0.01, 9.06, -1.875, 7.88, 5.12, -2.12, 13, -1.88);    // nord (cloison P2)
+  panneauPapier116(0.01, 5.28, 5.125, 0.76, 5.28, 4.88, -1.88, 5.12, 3.4);    // ouest, nord de la porte
+  panneauPapier116(0.01, 3.5, 5.125, 6.75, 3.5, 4.88, 5.0, 5.12, 8.5);        // ouest, sud de la porte
   // (Cloison P1 SUPPRIMÉE : l'ouest est un seul espace ouvert.)
   // Cloison P2 est (z = -2, x[5 ; 13]) PLEINE — l'ancien jour x[8,0 ; 9,6] est bouché : bain au nord, chambre au sud
   wall(5.12, -2.12, 13, -1.88, wallCuisine); wains(5.12, -2.12, 13, -1.88, 'N', lowBain, white); wains(5.12, -2.12, 13, -1.88, 'S', lowChambre, white);
@@ -15286,7 +15303,7 @@ function defineInteractables() {
   });
   SRT2.registerInteractable({
     id: 'bureau-maison', radius: 3.0,
-    pos: function () { return { x: HX(8.8), z: HZ(-0.6) }; },   // ?v=113 bureau gaming Viridian contre le mur nord de la chambre
+    pos: function () { return { x: HX(8.8), z: HZ(-0.68) }; },   // ?v=116 bureau colle mur nord
     available: function () { return S.isInside === 'maison' && S.mode === 'foot' && !S.deskSit; }, // ?v=113 bureau Viridian
     label: function () { return cdLeft('bureau-maison') ? 'Bureau — repos ' + cdLeft('bureau-maison') + ' s' : 'Travailler au bureau'; },
     sub: function () { return '+10 $'; },
@@ -15320,7 +15337,7 @@ function defineInteractables() {
            orteils à z -0,55, sous le plateau ; regard droit sur
            l'ultrawide (écran vivant reposé dessus). Preuves :
            rendus preuve-bureau-dos.png / preuve-bureau-cote.png. */
-        player.position.set(HX(8.8), HOUSE_FLOOR_RDC + 0.08, HZ(-0.45));   // ?v=115 assise chaise Studio Gaming, face aux ecrans mur nord
+        player.position.set(HX(8.8), HOUSE_FLOOR_RDC + 0.08, HZ(-0.53));   // ?v=116 assise chaise bureau colle mur nord
         playerHeading = Math.PI;   // face au mur nord et aux ecrans du bureau Viridian
         player.rotation.y = playerHeading;
         snapInteriorCamera(); // recadrage d'action : snap explicite
@@ -15458,7 +15475,7 @@ function defineInteractables() {
   });
   SRT2.registerInteractable({
     id: 'lit', radius: 3.4, // ?v=114 lit Viridian tete mur est
-    pos: function () { return { x: HX(10.7), z: HZ(3.4) }; },   // ?v=114 centre du lit Viridian, tete a l'est
+    pos: function () { return { x: HX(11.05), z: HZ(3.4) }; },   // ?v=116 centre du lit contre mur est
     available: function () { return S.lying || (S.isInside === 'maison' && S.mode === 'foot'); }, // ?v=114 lit Viridian
     label: function () { return S.lying ? 'Se réveiller' : 'Se coucher dans le lit'; },
     sub: function () { return S.lying ? '' : 'Restaure l\'énergie'; },
@@ -15474,7 +15491,7 @@ function defineInteractables() {
         return;
       }
       S.inputLocked = true;
-      walkTo(HX(8.9), HZ(3.4), WALK_SPEED).then(function () {   // ?v=114 approche par le pied ouest du lit
+      walkTo(HX(9.25), HZ(3.4), WALK_SPEED).then(function () {   // ?v=116 approche par le pied ouest du lit contre mur
         /* PASSE ?v=23 (point 1, photo de Naya : couché EN TRAVERS du
            lit, dos cambré, tête dans le vide) — double cause mesurée
            dans Blender sur le GLB joueur ACTUEL (audit des clips,
@@ -15505,7 +15522,7 @@ function defineInteractables() {
            (playClip(..., false) = LoopOnce + clampWhenFinished) :
            plus AUCUN enchaînement vers lie_idle. Preuves : rendus
            Blender preuve-lit-profil.png / preuve-lit-dessus.png. */
-        player.position.set(HX(10.32), HOUSE_FLOOR_RDC + 0.06, HZ(3.4));   // ?v=115 recule de 0,38 vers le pied: tete a 11,44 sur oreiller, ne depasse plus dans la tete de lit (photo Naya)
+        player.position.set(HX(10.67), HOUSE_FLOOR_RDC + 0.06, HZ(3.4));   // ?v=116 lit +0,35 contre mur: tete a 11,79 sur oreiller
         playerHeading = -Math.PI / 2;   // ?v=114 axe du lit est-ouest, tete a l'est
         player.rotation.y = playerHeading;
         snapInteriorCamera(); // couché : snap de cadrage
