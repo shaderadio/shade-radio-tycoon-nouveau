@@ -1138,7 +1138,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '105';
+var ASSET_VERSION = '106';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1199,6 +1199,7 @@ var FILES = [
   { key: 'hall-hopital-fab', label: 'Hall de l\'hôpital', path: 'hall-hopital-fab.glb', size: 595148 }, // ?v=90 vrai Fab licence Personnel gratuite (jeu non lucratif), simplify+draco
   { key: 'garage-maison-fab', label: 'Garage derrière la maison', path: 'garage-maison-fab.glb', size: 2539268 }, // ?v=90 Old Man's Garage Fab, 434 Mo -> simplify/textures512/draco
   { key: 'restaurant2-fab', label: 'Deuxième restaurant', path: 'restaurant2-fab.glb', size: 550640 }, // ?v=90 vrai Fab licence Personnel gratuite, simplify+draco
+  { key: 'salon-colorful', label: 'Salon Colorful Designer', path: 'salon-colorful-v106.glb', size: 2418604 }, // ?v=106 ensemble Fab Drive de Naya : meuble TV + TV + canape + table basse + tapis
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
 var loaded = {};   // key -> { status, gltf, loadedBytes }
@@ -1428,7 +1429,11 @@ var TOWER_FURNITURE = [
    MAISON : 50 pièces, colliders = emprises au sol, plantes réduites au
    pot r=0,25, pièces murales hautes sans collider). Format :
    [x0, z0, x1, z1, hauteur, tag?] en coordonnées locales coque. */
-var HOUSE_FURNITURE_V36 = []; // ?v=105 maison vide : aucun meuble, aucun collider mobilier
+var HOUSE_FURNITURE_V36 = [
+  [-12.82, -2.04, -11.92, 2.31, 3.38],          // ?v=106 meuble TV + TV contre mur ouest (panneaux noirs photo)
+  [-8.70, 0.66, -6.96, 2.68, 0.61],             // table basse Fab
+  [-8.24, 0.08, -4.65, 5.86, 1.31, 'sofa']      // canape courbe Fab, face TV (ouest)
+]; // ?v=106 ensemble salon seulement, autres pieces vides
 /* ?v=36 — emprises showroom MadRidaz (manifeste §6, locales cellule
    30 x 18 m) : 9 voitures, 3 vélos, mobilier. Même format. */
 var MADRIDAZ_FURNITURE = [
@@ -2705,6 +2710,8 @@ function buildHouseGrid() {
   // pleine, non franchissable (chaque pièce fermée n'a qu'une porte).
   // ?v=36 : mobilier réel (emprises du manifeste, dilatées de 0,20 m,
   // alignées sur les RECTS) + bureau/poufs/vitrine/panier conservés.
+  HOUSE_FURNITURE_V36.forEach(function (f) { fill(f[0], f[1], f[2], f[3], true, 0.20); }); // ?v=106 salon solide (camera + chemins)
+  HOUSE_FURNITURE_V36.forEach(function (f) { fill(f[0], f[1], f[2], f[3], true, 0.20); }); // ?v=106 salon solide (camera + chemins)
   // Paliers de porte recreusés APRÈS le mobilier (règle ?v=27) :
   fill(4.88, -5.8, 5.12, -4.2, false);              // porte bain
   fill(4.88, 3.4, 5.12, 5.0, false);                // porte chambre
@@ -3886,7 +3893,7 @@ var ASSET_ZONE60 = {
   'ville': 'out', 'maison': 'out', 'studio': 'studio', 'bureau': 'maison',
   'entree': 'out', 'perso': 'always', 'versil': 'madridaz,out',
   'mobilier': 'studio', 'streamer': 'studio', 'porte': 'out', 'avions': 'out',
-  'mobilier-maison': 'maison', 'mobilier-tour-v36': 'studio,madridaz',
+  'mobilier-maison': 'maison', 'salon-colorful': 'maison', 'salon-colorful': 'maison', 'mobilier-tour-v36': 'studio,madridaz',
   'madridaz-facade': 'out', 'madridaz-lowriders': 'madridaz,out',
   'madridaz-mobilier': 'madridaz,out', 'vegetation': 'out',
   'population': 'outonly', 'portes-bois': 'always', 'billard-maison': 'maison',
@@ -4017,7 +4024,7 @@ function applyAsset(key, gltf) {
   if (!scene) return;
   var sc = gltf.scene;
   sc.userData.srtZone60 = ASSET_ZONE60[key] || 'out';
-  var interiorAsset60 = /^(studio|bureau|mobilier|streamer|mobilier-maison|mobilier-tour-v36|madridaz-lowriders|madridaz-mobilier|chien|billard-maison|livres-maison|mobilier-hopital)$/.test(key);
+  var interiorAsset60 = /^(studio|bureau|mobilier|streamer|mobilier-maison|salon-colorful|mobilier-tour-v36|madridaz-lowriders|madridaz-mobilier|chien|billard-maison|livres-maison|mobilier-hopital)$/.test(key);
   noCull58(sc, interiorAsset60);   // ?v=60 : bornes recalculées, intérieurs non cullés (dessin par zone)
   if (key === 'ville') {
     textureCityExterior(sc);
@@ -5336,6 +5343,36 @@ function applyAsset(key, gltf) {
     registerPerf91(sc,72,336,380);
     var r2sgn90 = signMesh('RESTAURANT', 13, 2.0, '#14532d', true);
     r2sgn90.position.set(72, 7.2, 315.5); r2sgn90.rotation.y = Math.PI; scene.add(r2sgn90);
+  } else if (key === 'salon-colorful') {
+    /* ?v=106 ensemble salon du pack Fab Colorful Designer (Drive de
+       Naya), extrait du baked : meuble TV + TV contre le mur ouest
+       face au personnage (photo), canape courbe face TV, table basse,
+       tapis. Echelle 1,26 (personnage 2,10 m), placement d'origine
+       conserve dans l'ensemble. */
+    sc.name = 'SalonColorfulV106'; sc.userData.srtZone60 = 'maison';
+    sc.scale.setScalar(1.26); sc.rotation.y = Math.PI / 2;
+    sc.position.set(SHELL_HOUSE_POS.x - 9.0, HOUSE_FLOOR_RDC, SHELL_HOUSE_POS.z + 2.97);
+    sc.traverse(function (o) {
+      if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) { if (mt) { mt.metalness = 0; } }); }
+    });
+    scene.add(sc);
+    registerShellFurniture(sc, function () { return 'maison'; }, function () { return 'canape'; });
+  } else if (key === 'salon-colorful') {
+    /* ?v=106 ensemble salon du pack Fab Colorful Designer (Drive de
+       Naya), extrait du baked : meuble TV + TV contre le mur ouest
+       face au personnage (photo), canape courbe face TV, table basse,
+       tapis. Echelle 1,26 (personnage 2,10 m), placement d'origine
+       conserve dans l'ensemble. */
+    sc.name = 'SalonColorfulV106'; sc.userData.srtZone60 = 'maison';
+    sc.scale.setScalar(1.26); sc.rotation.y = Math.PI / 2;
+    sc.position.set(SHELL_HOUSE_POS.x - 9.0, HOUSE_FLOOR_RDC, SHELL_HOUSE_POS.z + 2.97);
+    sc.traverse(function (o) {
+      if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) { if (mt) { mt.metalness = 0; } }); }
+    });
+    scene.add(sc);
+    registerShellFurniture(sc, function () { return 'maison'; }, function () { return 'canape'; });
   } else if (key === 'maison-test-fab') {
     /* ?v=90 INTERIEUR MAISON TEST FAB (licence standard gratuite) :
        fichier ORIGINE tel quel, textures et placement natifs
@@ -9519,7 +9556,7 @@ function applyFallback(key) {
      (coques procédurales), la végétation du pack reste en place tant
      que le remplacement n'est pas chargé (jamais d'arbres retirés
      sans remplacement). */
-  if (key === 'mobilier-maison' || key === 'mobilier-tour-v36' || key === 'madridaz-lowriders' ||
+  if (key === 'mobilier-maison' || key === 'salon-colorful' || key === 'mobilier-tour-v36' || key === 'madridaz-lowriders' ||
       key === 'madridaz-mobilier' || key === 'vegetation') return;  // échec = pas de bureau / avions procéduraux de secours, jamais d'écran noir
   if (key === 'ville') {
     var g = new THREE.Group();
@@ -15208,16 +15245,16 @@ function defineInteractables() {
     }
   });
   SRT2.registerInteractable({
-    id: 'canape', radius: 3.4,   // DIAGNOSTIC 2026-12-21 : rayon élargi 2,4 → 3,4 m — la zone ne couvrait que le centre du canapé (2,75 m de large) ; le libellé doit apparaître dès que le joueur est dans la zone de vie du canapé (avant, dos, extrémités, côté TV). Aucun chevauchement : bureau maison à 12,9 m, lit à 19,6 m (maison agrandie).
-    pos: function () { return { x: HX(-8.85), z: HZ(0.5) }; },   // ?v=36 : centre du vrai canapé GLB (emprise x[-9,37 ; -8,34])
-    available: function () { return S.sitting === 'canape'; }, // ?v=105 : sortie d'ancienne sauvegarde seulement
+    id: 'canape', radius: 4.4, // ?v=106 grand canape courbe   // DIAGNOSTIC 2026-12-21 : rayon élargi 2,4 → 3,4 m — la zone ne couvrait que le centre du canapé (2,75 m de large) ; le libellé doit apparaître dès que le joueur est dans la zone de vie du canapé (avant, dos, extrémités, côté TV). Aucun chevauchement : bureau maison à 12,9 m, lit à 19,6 m (maison agrandie).
+    pos: function () { return { x: HX(-6.2), z: HZ(3.0) }; },   // ?v=106 centre canape Fab
+    available: function () { return S.isInside === 'maison' && S.mode === 'foot'; }, // ?v=106 assise canape Fab
     label: function () { return S.sitting === 'canape' ? 'Se lever' : "S'asseoir sur le canapé"; },
     sub: function () { return S.sitting === 'canape' ? '' : 'Détente'; },
     action: function () {
       if (S.sitting === 'canape') {
         S.sitting = null;
         S.actionCamYaw = null;   // la caméra redevient libre (suivi normal)
-        player.position.set(HX(-10.0), HOUSE_FLOOR_RDC, HZ(0.5));   // on se lève DEVANT le canapé (côté assise, à l'ouest)
+        player.position.set(HX(-6.2), HOUSE_FLOOR_RDC, HZ(6.7));   // ?v=106 on se leve au sud du canape courbe
         playerHeading = -Math.PI / 2;
         player.rotation.y = playerHeading;
         /* PASSE POST-?v=15 (2026-12-21) — lever du canapé, ÉCHEC RÉEL
@@ -15237,7 +15274,7 @@ function defineInteractables() {
            derrière lui dès le lever — même point que la visée du suivi
            (à l'est, +1,50 m) : l'état final est garanti dès la première
            frame, sans dépendre de l'état antérieur. */
-        camPos = new THREE.Vector3(HX(-6.4), HOUSE_FLOOR_RDC + 1.5, HZ(0.5));
+        camPos = new THREE.Vector3(HX(-3.4), HOUSE_FLOOR_RDC + 1.5, HZ(6.7));
         camYaw = -Math.PI / 2;
         camSnapFresh = true;
         playClip('idle');
@@ -15270,9 +15307,7 @@ function defineInteractables() {
          reste SOUS l'axe de visée à +1,5 m). L'ancienne vue de face
          (actionCamYaw = π/2, caméra à l'ouest) est abandonnée : c'est
          elle que Naya a rejetée sur ses captures ?v=14. */
-      walkTo(HX(-10.0), HZ(3.2), WALK_SPEED).then(function () {
-        return walkTo(HX(-10.0), HZ(0.5), WALK_SPEED);
-      }).then(function () {
+      walkTo(HX(-6.2), HZ(6.7), WALK_SPEED).then(function () {
         /* PASSE CANAPÉ (2026-12-20, chantier 1 — capture ?v=14 de
            Naya : assis VU DE FACE, les jambes TRAVERSENT le devant de
            l'assise et les chaussures RESSORTENT SOUS le canapé).
@@ -15312,12 +15347,12 @@ function defineInteractables() {
            devant le canapé (assise haute de 0,60 m, tibia du clip de
            0,34 m : ils ne touchent pas le sol, ce qui est la pose
            cohérente pour ce canapé) au lieu de le traverser. */
-        player.position.set(HX(-9.06), HOUSE_FLOOR_RDC + 0.10, HZ(0.5));   // ?v=36 : assise réelle 0,47 m - dessous des fesses du clip sit 0,372 = +0,10 ; chevilles à -9,46, dégagées du bord avant -9,37   // ?v=23 point 2 : hauteur recalibrée sur le NOUVEAU clip « sit » (hanches à 0,549 au-dessus de l'origine, dessous des fesses mesuré à 0,372 sur le maillage évalué) -> 0,60 (dessus du coussin) - 0,372 = +0,23 ; les offsets horizontaux de l'ancien diagnostic restent valables (chevilles à +0,40 / orteils à +0,57 devant l'origine, dégagés du bord avant -9,395)
+        player.position.set(HX(-6.35), HOUSE_FLOOR_RDC + 0.32, HZ(2.97));   // ?v=106 assise canape Fab (coussin ~0,69 m), face TV ouest   // ?v=36 : assise réelle 0,47 m - dessous des fesses du clip sit 0,372 = +0,10 ; chevilles à -9,46, dégagées du bord avant -9,37   // ?v=23 point 2 : hauteur recalibrée sur le NOUVEAU clip « sit » (hanches à 0,549 au-dessus de l'origine, dessous des fesses mesuré à 0,372 sur le maillage évalué) -> 0,60 (dessus du coussin) - 0,372 = +0,23 ; les offsets horizontaux de l'ancien diagnostic restent valables (chevilles à +0,40 / orteils à +0,57 devant l'origine, dégagés du bord avant -9,395)
         playerHeading = -Math.PI / 2;   // face à la TV (-x), dos contre le dossier (à l'est)
         player.rotation.y = playerHeading;
         S.sitting = 'canape';
         S.actionCamYaw = -Math.PI / 2;   // chantier 2 : caméra DERRIÈRE lui (de dos, face à la TV), comme son cap
-        camPos = new THREE.Vector3(HX(-6.05), HOUSE_FLOOR_RDC + 1.75, HZ(0.5));
+        camPos = new THREE.Vector3(HX(-3.2), HOUSE_FLOOR_RDC + 1.75, HZ(2.97));
         camYaw = -Math.PI / 2;
         camSnapFresh = true; // placement conservé tel quel à la frame suivante
         playClip('sit');
