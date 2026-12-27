@@ -588,7 +588,7 @@ var SALLE_CINEMA_SPAWN = { x: -3.7, z: 3.7, h: Math.PI / 2 };   // ?v=81 : entr�
 var SALLE_CINEMA_EXIT_HALL = { x: 11.55, z: -5.5, h: -Math.PI / 2 }; // retour hall devant SALLE 1, face au hall (ouest)
 var cinemaScreen72 = null;   // écran de la salle, prêt pour une future projection
 var HOUSE_FLOOR_RDC = SHELL_HOUSE_POS.y + 0.10;    // sol RDC maison (monde)
-var HOUSE_FLOOR_ETAGE = SHELL_HOUSE_POS.y + 0.10 + 3.68; // v102 Colorful 2,92x1,26  // sol étage maison (monde)
+var HOUSE_FLOOR_ETAGE = SHELL_HOUSE_POS.y + 0.10 + 3.85; // v103 Colorful agrandi XZ 1,60 Y 1,32 (2,92x1,32)  // sol étage maison (monde)
 var SAVE_KEY = 'srt2.save.v1';                 // NOUVELLES clés, préfixe srt2. (ancien jeu intouché)
 var RESET_KEY = 'srt2.reset';                  // drapeau persistant du « RECOMMENCER À ZÉRO »
 /* DÉFAUT 2 + ?fresh=1 — testés EN PREMIER, avant tout chargement de
@@ -645,8 +645,8 @@ var INTERIORS = [
        dans la cuisine, juste derrière la porte d'entrée sud (lz 6,6,
        hors du volume exit qui commence à 7,3), cap π = face au nord,
        vers l'intérieur de la maison. */
-    spawn: { lx: -2.39, lz: 6.05, y: HOUSE_FLOOR_RDC, h: Math.PI }, // v102 entree Colorful sud, face nord
-    exit: { lx0: -3.25, lz0: 6.85, lx1: -1.55, lz1: 7.65 }, // v102 porte entree
+    spawn: { lx: -3.03, lz: 7.68, y: HOUSE_FLOOR_RDC, h: Math.PI }, // v102 entree Colorful sud, face nord
+    exit: { lx0: -4.13, lz0: 8.70, lx1: -1.97, lz1: 9.71 }, // v103 porte entree agrandie
     camDist: 2.9
   },
   {
@@ -1138,7 +1138,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '102';
+var ASSET_VERSION = '103';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1199,7 +1199,7 @@ var FILES = [
   { key: 'hall-hopital-fab', label: 'Hall de l\'hôpital', path: 'hall-hopital-fab.glb', size: 595148 }, // ?v=90 vrai Fab licence Personnel gratuite (jeu non lucratif), simplify+draco
   { key: 'garage-maison-fab', label: 'Garage derrière la maison', path: 'garage-maison-fab.glb', size: 2539268 }, // ?v=90 Old Man's Garage Fab, 434 Mo -> simplify/textures512/draco
   { key: 'restaurant2-fab', label: 'Deuxième restaurant', path: 'restaurant2-fab.glb', size: 550640 }, // ?v=90 vrai Fab licence Personnel gratuite, simplify+draco
-  { key: 'maison-colorful-v102', label: 'Intérieur maison Colorful Designer', path: 'maison-colorful-v102.glb', size: 3916348 } // v102 baked Drive, textures/placement origine
+  { key: 'maison-colorful-v103', label: 'Intérieur maison Colorful Designer', path: 'maison-colorful-v103.glb', size: 3918024 } // v103 baked agrandi, chaise face bureau, bain RDC annexe est
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
 var loaded = {};   // key -> { status, gltf, loadedBytes }
@@ -2442,40 +2442,46 @@ function buildCollidersAndSurfaces() {
      toutes les pièces communiquent (vérifié par BFS sur la grille
      générée ci-dessous). */
   var HY = SHELL_HOUSE_POS.y;
-  var HW = [HY, HY + 8.2];
-  /* v102 COLORFUL DESIGNER baked Drive : echelle 1,26 (personnage
-     2,10 m), lx=1,26*xBlender, lz=-1,26*yBlender. Emprise
-     x[-5,24;5,24], z[-7,67;7,28], RDC + mezzanine/chambre/bureau
-     + salle de bain, escalier central. */
-  hRect(-5.45, 7.12, -3.05, 7.45, HW[0], HW[1]);
-  hRect(-1.75, 7.12, 5.45, 7.45, HW[0], HW[1]);
-  hRect(-5.45, -7.85, 5.45, -7.50, HW[0], HW[1]);
-  hRect(-5.45, -7.67, -5.10, 7.28, HW[0], HW[1]);
-  hRect(5.10, -7.67, 5.45, 7.28, HW[0], HW[1]);
-  // salle de bain etage : murs + porte x[0,42;1,45], z=-5,48
-  hRect(-0.30, -5.62, 0.42, -5.34, HOUSE_FLOOR_ETAGE, HW[1]);
-  hRect(1.45, -5.62, 2.16, -5.34, HOUSE_FLOOR_ETAGE, HW[1]);
-  hRect(-0.30, -7.67, -0.02, -5.48, HOUSE_FLOOR_ETAGE, HW[1]);
-  hRect(2.00, -7.67, 2.16, -5.48, HOUSE_FLOOR_ETAGE, HW[1]);
-  window.__bathDoorRect102 = hRect(0.42, -5.78, 1.45, -5.18, HOUSE_FLOOR_ETAGE, HOUSE_FLOOR_ETAGE + 2.65);
+  var HW = [HY, HY + 8.6];
+  /* v103 COLORFUL agrandi reellement : echelle XZ 1,60 / Y 1,32
+     (v102 : 1,26 uniforme). Emprise x[-6,66;6,66] z[-9,73;9,24],
+     pieces et passages +27 % au sol, hauteurs quasi conservees.
+     Salle de bain deplacee RDC annexe est x[8,0;10,9] z[-1,70;1,44],
+     porte mur est du salon (derniere capture Naya), acces en fondu.
+     Ancien emplacement bain etage = palier/dressing ouvert. */
+  hRect(-6.92, 9.04, -3.87, 9.46, HW[0], HW[1]);
+  hRect(-2.22, 9.04, 6.92, 9.46, HW[0], HW[1]);
+  hRect(-6.92, -9.97, 6.92, -9.53, HW[0], HW[1]);
+  hRect(-6.92, -9.73, -6.48, 9.24, HW[0], HW[1]);
+  hRect(6.48, -9.73, 6.92, 9.24, HW[0], HW[1]);
+  // salle de bain RDC annexe est : murs pleins, porte en fondu x=6,48 z~-0,10
+  hRect(7.75, -1.95, 11.15, -1.62, HY, HY + 3.30);
+  hRect(7.75, 1.36, 11.15, 1.68, HY, HY + 3.30);
+  hRect(10.82, -1.95, 11.15, 1.68, HY, HY + 3.30);
+  hRect(7.75, -1.95, 8.08, 1.68, HY, HY + 3.30);
+  window.__bathDoorRect102 = null;
   // garde-corps mezzanine / escalier (etage seulement)
-  hRect(-5.10, -0.72, -1.46, -0.44, HOUSE_FLOOR_ETAGE, HOUSE_FLOOR_ETAGE + 1.15);
-  hRect(0.83, -1.16, 5.10, -0.88, HOUSE_FLOOR_ETAGE, HOUSE_FLOOR_ETAGE + 1.15);
-  hRect(-2.16, -4.23, -1.88, -0.58, HOUSE_FLOOR_ETAGE, HOUSE_FLOOR_ETAGE + 1.15);
-  hRect(-0.27, -4.05, 0.01, -0.58, HOUSE_FLOOR_ETAGE, HOUSE_FLOOR_ETAGE + 1.15);
-  // mobilier RDC mesure sur objets baked
-  DESK_RECT = hRect(-5.10, -4.15, -3.55, -1.95, HOUSE_FLOOR_ETAGE, HOUSE_FLOOR_ETAGE + 1.15);
-  SOFA_RECT = hRect(0.75, 1.15, 4.35, 3.35, HY, HY + 1.25);
-  BED_RECT = hRect(0.85, -5.48, 5.10, -3.55, HOUSE_FLOOR_ETAGE, HOUSE_FLOOR_ETAGE + 1.05);
-  BATH_RECT = hRect(0.15, -7.50, 2.00, -6.55, HOUSE_FLOOR_ETAGE, HOUSE_FLOOR_ETAGE + 1.0);
-  hRect(-5.10, -3.65, -4.15, 1.85, HY, HY + 1.30); // cuisine+frigo ouest
-  hRect(-3.85, -1.25, -2.65, 0.70, HY, HY + 1.35); // breakfast bar
-  hRect(-3.35, -5.45, -1.55, -4.55, HY, HY + 1.25); // comptoir arriere
-  hRect(0.65, -3.55, 5.10, -3.00, HY, HY + 2.75); // media/TV nord-est
-  hRect(0.55, -1.35, 4.45, 0.55, HY, HY + 0.95); // table basse / assises salon
-  hRect(-5.10, 5.15, -3.95, 6.85, HY, HY + 1.25); // plante/entree ouest
-  hRect(4.05, -0.45, 5.10, 1.05, HY, HY + 1.15); // plante est
-  hSurf(-5.24, -7.67, 5.24, 7.28, HOUSE_FLOOR_RDC);
+  hRect(-6.48, -0.91, -1.85, -0.56, HOUSE_FLOOR_ETAGE, HOUSE_FLOOR_ETAGE + 1.15);
+  hRect(1.05, -1.47, 6.48, -1.12, HOUSE_FLOOR_ETAGE, HOUSE_FLOOR_ETAGE + 1.15);
+  hRect(-2.74, -5.37, -2.39, -0.74, HOUSE_FLOOR_ETAGE, HOUSE_FLOOR_ETAGE + 1.15);
+  hRect(-0.34, -5.14, 0.01, -0.74, HOUSE_FLOOR_ETAGE, HOUSE_FLOOR_ETAGE + 1.15);
+  // armoire/dressing face escalier : SOLIDE (v103, traversee photo Naya)
+  hRect(-2.30, -6.91, -0.32, -5.86, HOUSE_FLOOR_ETAGE, HOUSE_FLOOR_ETAGE + 2.45); // decalee ouest, passage lit large
+  // mobilier mesure, echelle v103
+  DESK_RECT = hRect(-6.48, -5.27, -4.51, -2.48, HOUSE_FLOOR_ETAGE, HOUSE_FLOOR_ETAGE + 1.15);
+  SOFA_RECT = hRect(0.60, 1.20, 5.60, 4.40, HY, HY + 1.25); // v103 canape entier solide
+  BED_RECT = hRect(1.08, -6.96, 6.48, -4.51, HOUSE_FLOOR_ETAGE, HOUSE_FLOOR_ETAGE + 1.05);
+  BATH_RECT = hRect(9.49, -1.49, 10.69, 1.06, HY, HY + 1.0); // baignoire annexe RDC
+  hRect(-6.48, -4.63, -5.27, 2.35, HY, HY + 1.30); // cuisine+frigo ouest
+  hRect(-4.89, -1.59, -3.37, 0.89, HY, HY + 1.35); // breakfast bar
+  hRect(-4.25, -6.92, -1.97, -5.78, HY, HY + 1.25); // comptoir arriere
+  hRect(0.83, -4.51, 6.48, -3.81, HY, HY + 2.75); // media/TV nord-est
+  hRect(0.70, -1.71, 5.65, 0.70, HY, HY + 0.95); // table basse / assises salon
+  hRect(3.54, 0.43, 5.07, 1.84, HY, HY + 1.05); // fauteuil bleu salon
+  hRect(-6.48, 6.54, -5.02, 8.70, HY, HY + 1.25); // plante/entree ouest
+  hRect(5.14, -0.57, 6.48, 1.33, HY, HY + 1.15); // plante est (hors porte bain z<-0,57)
+  hSurf(-6.66, -9.73, 6.66, 9.24, HOUSE_FLOOR_RDC);
+  hSurf(7.75, -1.95, 11.15, 1.68, HOUSE_FLOOR_RDC);
   buildHouseGrid();
 
   /* ===== MAISON EN VILLE : décor extérieur uniquement =====
@@ -2721,7 +2727,7 @@ function buildMadRidazGrid() {
    de l'ancien étage (gi 1) devient tout-bloquée : la maison n'a plus
    d'étage, plus aucun code ne doit y router personne. */
 function buildHouseGrid() {
-  var g = { ox: HX(-14), oz: -9.5, cell: 0.25, nx: 112, nz: 76, floorY: HOUSE_FLOOR_RDC };
+  var g = { ox: HX(-8), oz: -11, cell: 0.25, nx: 112, nz: 88, floorY: HOUSE_FLOOR_RDC }; // v103
   var n = g.nx * g.nz;
   var data = new Uint8Array(Math.ceil(n / 8));
   for (var i = 0; i < data.length; i++) data[i] = 0xFF;
@@ -2737,18 +2743,21 @@ function buildHouseGrid() {
     var cz0 = Math.floor((lz0 - dil - g.oz) / g.cell), cz1 = Math.floor((lz1 + dil - g.oz) / g.cell);
     for (var cz = cz0; cz <= cz1; cz++) for (var cx = cx0; cx <= cx1; cx++) setB(cx, cz, blocked);
   }
-  // v102 grille Colorful RDC
-  fill(-5.10, -7.50, 5.10, 7.12, false);
-  [[-5.10,-3.65,-4.15,1.85],[-3.85,-1.25,-2.65,0.70],[-3.35,-5.45,-1.55,-4.55],
-   [0.65,-3.55,5.10,-3.00],[0.75,1.15,4.35,3.35],[0.55,-1.35,4.45,0.55],
-   [-5.10,5.15,-3.95,6.85],[4.05,-0.45,5.10,1.05]].forEach(function(r){fill(r[0],r[1],r[2],r[3],true,0.12);});
-  fill(-3.05, 5.20, -1.75, 7.45, false); // palier entree
-  fill(-1.95, 0.45, -0.20, 3.90, false); // acces escalier
+  // v103 grille Colorful RDC agrandie + annexe bain
+  fill(-6.48, -9.53, 6.48, 9.04, false);
+  [[-6.48,-4.63,-5.27,2.35],[-4.89,-1.59,-3.37,0.89],[-4.25,-6.92,-1.97,-5.78],
+   [0.83,-4.51,6.48,-3.81],[0.60,1.20,5.60,4.40],[0.70,-1.71,5.65,0.70],
+   [-6.48,6.54,-5.02,8.70],[5.14,-0.57,6.48,1.33]].forEach(function(r){fill(r[0],r[1],r[2],r[3],true,0.12);});
+  fill(-3.87, 6.60, -2.22, 9.46, false); // palier entree
+  fill(-2.48, 0.57, -0.25, 4.95, false); // acces escalier large
+  fill(8.08, -1.62, 10.82, 1.36, false); // salle de bain RDC annexe
+  fill(9.49, -1.49, 10.69, 1.06, true, 0.08); // baignoire
+  fill(8.08, -0.85, 9.35, 0.65, false); // palier porte bain annexe
   IGRIDS[0].ox = g.ox; IGRIDS[0].oz = g.oz; IGRIDS[0].cell = g.cell;
   IGRIDS[0].nx = g.nx; IGRIDS[0].nz = g.nz; IGRIDS[0].floorY = g.floorY;
   igridData[0] = data;
-  // v102 grille etage Colorful (meme repere local, floorY etage)
-  var g1 = { ox: HX(-14), oz: -9.5, cell: 0.25, nx: 112, nz: 76, floorY: HOUSE_FLOOR_ETAGE };
+  // v103 grille etage agrandie, ancien bain ouvert (palier/dressing)
+  var g1 = { ox: HX(-8), oz: -11, cell: 0.25, nx: 112, nz: 88, floorY: HOUSE_FLOOR_ETAGE };
   var d1 = new Uint8Array(Math.ceil(g1.nx * g1.nz / 8));
   for (var j = 0; j < d1.length; j++) d1[j] = 0xFF;
   function fill1(lx0,lz0,lx1,lz1,blocked){
@@ -2757,13 +2766,10 @@ function buildHouseGrid() {
     for(var cz=cz0;cz<=cz1;cz++)for(var cx=cx0;cx<=cx1;cx++){
       if(cx<0||cz<0||cx>=g1.nx||cz>=g1.nz)continue;var k=cz*g1.nx+cx;
       if(blocked)d1[k>>3]|=(1<<(7-(k&7)));else d1[k>>3]&=~(1<<(7-(k&7)));}}
-  fill1(-5.10,-5.48,-1.46,-0.58,false); // bureau/dressing ouest
-  fill1(0.83,-5.48,5.10,-1.02,false); // chambre est
-  fill1(-1.46,-5.48,0.83,-4.11,false); // palier haut escalier
-  fill1(-0.02,-7.50,2.00,-5.48,false); // salle de bain
-  fill1(0.42,-5.62,1.45,-5.34,false); // seuil porte bain (RECT gere fermee)
-  [[-5.10,-4.15,-3.55,-1.95],[0.85,-5.48,5.10,-3.55],[0.15,-7.50,2.00,-6.15]].forEach(function(r){fill1(r[0],r[1],r[2],r[3],true);});
-  fill1(0.42,-5.70,1.45,-5.26,false);
+  fill1(-6.48,-9.53,-1.85,-0.74,false); // bureau/dressing ouest + ancien bain ouvert
+  fill1(1.05,-9.53,6.48,-1.30,false); // chambre est + ancien bain ouvert
+  fill1(-1.85,-9.53,1.05,-5.22,false); // palier haut escalier large
+  [[-6.48,-5.27,-4.51,-2.48],[1.08,-6.96,6.48,-4.51],[-2.30,-6.91,-0.32,-5.86]].forEach(function(r){fill1(r[0],r[1],r[2],r[3],true);});
   IGRIDS[1].ox=g1.ox;IGRIDS[1].oz=g1.oz;IGRIDS[1].cell=0.25;IGRIDS[1].nx=g1.nx;IGRIDS[1].nz=g1.nz;IGRIDS[1].floorY=g1.floorY;
   igridData[1]=d1;
 }
@@ -2906,11 +2912,11 @@ function groundHeightAt(x, z, py) {
     var ri81 = rampInfo81(x, z, py);
     if (ri81 && ri81.h <= py + 1.05 && ri81.h > g) g = ri81.h;
   }
-  if (py < -20 && x >= HX(-5.45) && x <= HX(5.45) && z >= HZ(-7.85) && z <= HZ(7.45)) {
+  if (py < -20 && x >= HX(-6.92) && x <= HX(11.15) && z >= HZ(-9.97) && z <= HZ(9.46)) {
     var hx102 = x - SHELL_HOUSE_POS.x, hz102 = z - SHELL_HOUSE_POS.z;
-    if (hx102 >= -2.02 && hx102 <= -0.13 && hz102 <= 0.60 && hz102 >= -4.30)
-      return HOUSE_FLOOR_RDC + clamp((0.54 - hz102) / 4.77, 0, 1) * 3.68;
-    var upper102 = hz102 < -0.58 && (hx102 < -1.46 || hx102 > 0.83 || hz102 < -4.11);
+    if (hx102 >= -2.57 && hx102 <= -0.17 && hz102 <= 0.76 && hz102 >= -5.46)
+      return HOUSE_FLOOR_RDC + clamp((0.69 - hz102) / 6.06, 0, 1) * 3.85;
+    var upper102 = hz102 < -0.74 && hx102 < 6.92 && (hx102 < -1.85 || hx102 > 1.05 || hz102 < -5.22);
     if (upper102 && py > HOUSE_FLOOR_RDC + 1.55) return HOUSE_FLOOR_ETAGE;
     return HOUSE_FLOOR_RDC;
   }
@@ -5389,9 +5395,9 @@ function applyAsset(key, gltf) {
     registerPerf91(sc,72,336,380);
     var r2sgn90 = signMesh('RESTAURANT', 13, 2.0, '#14532d', true);
     r2sgn90.position.set(72, 7.2, 315.5); r2sgn90.rotation.y = Math.PI; scene.add(r2sgn90);
-  } else if (key === 'maison-colorful-v102') {
-    sc.name = 'MaisonColorfulV102'; sc.userData.srtZone60 = 'maison';
-    sc.scale.setScalar(1.26);
+  } else if (key === 'maison-colorful-v103') {
+    sc.name = 'MaisonColorfulV103'; sc.userData.srtZone60 = 'maison';
+    sc.scale.set(1.60, 1.32, 1.60); // v103 pieces/passages agrandis au sol
     sc.position.set(SHELL_HOUSE_POS.x, HOUSE_FLOOR_RDC, SHELL_HOUSE_POS.z);
     sc.traverse(function (o) {
       if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = true;
@@ -5399,14 +5405,14 @@ function applyAsset(key, gltf) {
           if (mt) { mt.metalness = Math.min(mt.metalness || 0, 0.25); mt.needsUpdate = true; } }); }
     });
     scene.add(sc);
-    window.__maisonColorful102 = sc;
+    window.__maisonColorful102 = sc; window.__maisonColorful103 = sc;
     // porte salle de bain ouvrable (panneau bois clair, charniere ouest)
     var pivot102 = new THREE.Group(); pivot102.name = 'PorteBainMaison102';
     pivot102.userData.srtZone60 = 'maison';
-    pivot102.position.set(HX(0.42), HOUSE_FLOOR_ETAGE, HZ(-5.48));
-    var leaf102 = new THREE.Mesh(new THREE.BoxGeometry(1.03, 2.65, 0.07),
+    pivot102.position.set(HX(6.44), HOUSE_FLOOR_RDC, HZ(-0.85)); // v103 porte bain mur est salon
+    var leaf102 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.65, 1.50),
       new THREE.MeshStandardMaterial({ color: 0xc9a06c, roughness: 0.75 }));
-    leaf102.position.set(0.515, 1.325, 0); leaf102.frustumCulled = false;
+    leaf102.position.set(0, 1.325, 0.75); leaf102.frustumCulled = false;
     pivot102.add(leaf102); scene.add(pivot102);
     window.__bathDoor102 = { open: false, t: 0, pivot: pivot102 };
   } else if (key === 'voilier' || key === 'peniche') {
@@ -15241,8 +15247,9 @@ function updateCamera(dt) {
     var room = null, floorY = 0, ceilH = 3.55;
     if (S.isInside === 'maison') {
       floorY = player.position.y > HOUSE_FLOOR_RDC + 1.55 ? HOUSE_FLOOR_ETAGE : HOUSE_FLOOR_RDC;
-      ceilH = floorY > HOUSE_FLOOR_RDC + 1 ? 3.85 : 7.45;
-      room = { x0: -5.24, z0: -7.67, x1: 5.24, z1: 7.28 }; // v102 Colorful entier
+      ceilH = floorY > HOUSE_FLOOR_RDC + 1 ? 4.05 : 7.80;
+      room = plx > 7.4 ? { x0: 7.75, z0: -1.95, x1: 11.15, z1: 1.68 } // v103 bain RDC annexe
+                       : { x0: -6.66, z0: -9.73, x1: 6.66, z1: 9.24 }; // v103 Colorful agrandi
     } else if (playerZone() === 'hopital') {   // ?v=57 : hall 24 x 14 m, paramètres 6,8/3,15 inchangés
       floorY = HOPITAL_FLOOR; ceilH = 4.20;
       room = { x0: -12.0, z0: -7.0, x1: 12.0, z1: 7.0 };
@@ -15491,15 +15498,15 @@ function defineInteractables() {
   consumeInteractable({
     id: 'frigo-maison', radius: 2.6, label: 'Boire un coup', clip: 'drink', dur: 3,
     gauge: 'soif', gain: 35, color: '#8fd0ff', toast: 'Tu bois un coup au frigo',
-    x: HX(-3.45), y: HOUSE_FLOOR_RDC, z: HZ(1.32), h: -Math.PI / 2,   // approche manifeste (4,44 ; 6,85) décalée de 9 cm : la cloison P3 était à 0,44 m, dans le rayon du joueur
-    via: [[HX(-2.4), HZ(3.8)], [HX(-3.45), HZ(2.45)]],      // contourne l'îlot par le nord
+    x: HX(-4.38), y: HOUSE_FLOOR_RDC, z: HZ(1.68), h: -Math.PI / 2,   // approche manifeste (4,44 ; 6,85) décalée de 9 cm : la cloison P3 était à 0,44 m, dans le rayon du joueur
+    via: [[HX(-3.05), HZ(4.83)], [HX(-4.38), HZ(3.11)]],      // contourne l'îlot par le nord
     available: function () { return footFree() && S.isInside === 'maison'; }
   });
   consumeInteractable({
     id: 'gaziniere-maison', radius: 2.6, label: 'Faire à manger (5 €)', price: 5, clip: 'search_high', dur: 4,
     gauge: 'faim', gain: 40, color: '#ffb37a', toast: 'Tu te fais à manger',
-    x: HX(-3.45), y: HOUSE_FLOOR_RDC, z: HZ(-1.85), h: -Math.PI / 2,   // approche manifeste, face à la gazinière (sud)
-    via: [[HX(-2.35), HZ(-2.6)]],
+    x: HX(-4.38), y: HOUSE_FLOOR_RDC, z: HZ(-2.35), h: -Math.PI / 2,   // approche manifeste, face à la gazinière (sud)
+    via: [[HX(-2.98), HZ(-3.30)]],
     available: function () { return footFree() && S.isInside === 'maison'; }
   });
   consumeInteractable({
@@ -15532,7 +15539,7 @@ function defineInteractables() {
   });
   SRT2.registerInteractable({
     id: 'bureau-maison', radius: 3.0,
-    pos: function () { return { x: HX(-3.55), z: HZ(-3.06) }; },   // PASSE RESTRUCTURATION 2026-12-21 : chaise du bureau moderne dans le COIN STUDIO DE LA CHAMBRE (groupe en (7,56 ; -0,70) contre la cloison z = -2, chaise intégrée centrée en (8,06 ; -1,16))
+    pos: function () { return { x: HX(-4.51), z: HZ(-3.89) }; },   // PASSE RESTRUCTURATION 2026-12-21 : chaise du bureau moderne dans le COIN STUDIO DE LA CHAMBRE (groupe en (7,56 ; -0,70) contre la cloison z = -2, chaise intégrée centrée en (8,06 ; -1,16))
     available: function () { return S.mode === 'foot' && !S.lying && !S.sitting && !S.deskSit && player.position.y > HOUSE_FLOOR_RDC + 1.55; },
     label: function () { return cdLeft('bureau-maison') ? 'Bureau — repos ' + cdLeft('bureau-maison') + ' s' : 'Travailler au bureau'; },
     sub: function () { return '+10 $'; },
@@ -15545,8 +15552,8 @@ function defineInteractables() {
          même, et la pose finale est insensible au blocage). */
       if (S.deskSit) return;
       S.inputLocked = true; S.deskSit = true;
-      walkTo(HX(-2.55), HZ(-3.06), WALK_SPEED).then(function () {   // devant le bureau, côté pièce (mêmes décalages relatifs à la chaise que l'ancien placement validé)
-        return walkTo(HX(-3.25), HZ(-3.06), WALK_SPEED);            // puis glissement vers la chaise
+      walkTo(HX(-3.24), HZ(-3.89), WALK_SPEED).then(function () {   // devant le bureau, côté pièce (mêmes décalages relatifs à la chaise que l'ancien placement validé)
+        return walkTo(HX(-4.13), HZ(-3.89), WALK_SPEED);            // puis glissement vers la chaise
       }).then(function () {
         /* PASSE ?v=23 (points 5 + 2, retour réel de Naya : « je
            m'assois face au mur et non face à l'ordi ») — mesures
@@ -15566,7 +15573,7 @@ function defineInteractables() {
            orteils à z -0,55, sous le plateau ; regard droit sur
            l'ultrawide (écran vivant reposé dessus). Preuves :
            rendus preuve-bureau-dos.png / preuve-bureau-cote.png. */
-        player.position.set(HX(-3.72), HOUSE_FLOOR_ETAGE + 0.10, HZ(-3.06));
+        player.position.set(HX(-4.82), HOUSE_FLOOR_ETAGE + 0.14, HZ(-3.89)); // v103 chaise face bureau (dossier a l'est)
         playerHeading = -Math.PI / 2; // face ecran bureau Colorful ouest du bureau (+Z, sud) — ?v=23 point 5 (avant : π, face à la cloison)
         player.rotation.y = playerHeading;
         snapInteriorCamera(); // recadrage d'action : snap explicite
@@ -15576,7 +15583,7 @@ function defineInteractables() {
       }).then(function () {
         playClip('idle');
         S.deskSit = false;
-        player.position.set(HX(-2.55), HOUSE_FLOOR_ETAGE, HZ(-3.06));   // recul devant le bureau : à 0,55 m du bord du DESK_RECT — le cercle du joueur (0,45 m) ne doit JAMAIS chevaucher le RECT après la pose exacte, sinon collideMove refuse tous ses pas et il reste coincé (le test de circleHitsRects se fait sur la position CIBLE de chaque sous-pas)
+        player.position.set(HX(-3.24), HOUSE_FLOOR_ETAGE, HZ(-3.89));   // recul devant le bureau : à 0,55 m du bord du DESK_RECT — le cercle du joueur (0,45 m) ne doit JAMAIS chevaucher le RECT après la pose exacte, sinon collideMove refuse tous ses pas et il reste coincé (le test de circleHitsRects se fait sur la position CIBLE de chaque sous-pas)
         /* PASSE CANAPÉ (chantier 3, « retour de caméra en douceur
            pour TOUTES les actions assises ») : plus de snap au retour
            du bureau — la caméra suit en lissage depuis sa position
@@ -15588,7 +15595,7 @@ function defineInteractables() {
   });
   SRT2.registerInteractable({
     id: 'canape', radius: 3.4,   // DIAGNOSTIC 2026-12-21 : rayon élargi 2,4 → 3,4 m — la zone ne couvrait que le centre du canapé (2,75 m de large) ; le libellé doit apparaître dès que le joueur est dans la zone de vie du canapé (avant, dos, extrémités, côté TV). Aucun chevauchement : bureau maison à 12,9 m, lit à 19,6 m (maison agrandie).
-    pos: function () { return { x: HX(2.55), z: HZ(2.35) }; },   // ?v=36 : centre du vrai canapé GLB (emprise x[-9,37 ; -8,34])
+    pos: function () { return { x: HX(3.24), z: HZ(2.98) }; },   // ?v=36 : centre du vrai canapé GLB (emprise x[-9,37 ; -8,34])
     available: function () { return S.mode === 'foot' && !S.lying && (S.sitting === 'canape' || (S.isInside === 'maison' && player.position.y < HOUSE_FLOOR_RDC + 1.55)); },
     label: function () { return S.sitting === 'canape' ? 'Se lever' : "S'asseoir sur le canapé"; },
     sub: function () { return S.sitting === 'canape' ? '' : 'Détente'; },
@@ -15596,7 +15603,7 @@ function defineInteractables() {
       if (S.sitting === 'canape') {
         S.sitting = null;
         S.actionCamYaw = null;   // la caméra redevient libre (suivi normal)
-        player.position.set(HX(2.55), HOUSE_FLOOR_RDC, HZ(4.05));   // on se lève DEVANT le canapé (côté assise, à l'ouest)
+        player.position.set(HX(3.24), HOUSE_FLOOR_RDC, HZ(5.14));   // on se lève DEVANT le canapé (côté assise, à l'ouest)
         playerHeading = Math.PI;
         player.rotation.y = playerHeading;
         /* PASSE POST-?v=15 (2026-12-21) — lever du canapé, ÉCHEC RÉEL
@@ -15616,7 +15623,7 @@ function defineInteractables() {
            derrière lui dès le lever — même point que la visée du suivi
            (à l'est, +1,50 m) : l'état final est garanti dès la première
            frame, sans dépendre de l'état antérieur. */
-        camPos = new THREE.Vector3(HX(2.55), HOUSE_FLOOR_RDC + 1.7, HZ(5.4));
+        camPos = new THREE.Vector3(HX(3.24), HOUSE_FLOOR_RDC + 1.7, HZ(6.86));
         camYaw = Math.PI;
         camSnapFresh = true;
         playClip('idle');
@@ -15649,8 +15656,8 @@ function defineInteractables() {
          reste SOUS l'axe de visée à +1,5 m). L'ancienne vue de face
          (actionCamYaw = π/2, caméra à l'ouest) est abandonnée : c'est
          elle que Naya a rejetée sur ses captures ?v=14. */
-      walkTo(HX(2.55), HZ(4.05), WALK_SPEED).then(function () {
-        return walkTo(HX(2.55), HZ(3.15), WALK_SPEED);
+      walkTo(HX(3.24), HZ(5.14), WALK_SPEED).then(function () {
+        return walkTo(HX(3.24), HZ(4.00), WALK_SPEED);
       }).then(function () {
         /* PASSE CANAPÉ (2026-12-20, chantier 1 — capture ?v=14 de
            Naya : assis VU DE FACE, les jambes TRAVERSENT le devant de
@@ -15691,12 +15698,12 @@ function defineInteractables() {
            devant le canapé (assise haute de 0,60 m, tibia du clip de
            0,34 m : ils ne touchent pas le sol, ce qui est la pose
            cohérente pour ce canapé) au lieu de le traverser. */
-        player.position.set(HX(2.55), HOUSE_FLOOR_RDC + 0.12, HZ(2.45));   // ?v=36 : assise réelle 0,47 m - dessous des fesses du clip sit 0,372 = +0,10 ; chevilles à -9,46, dégagées du bord avant -9,37   // ?v=23 point 2 : hauteur recalibrée sur le NOUVEAU clip « sit » (hanches à 0,549 au-dessus de l'origine, dessous des fesses mesuré à 0,372 sur le maillage évalué) -> 0,60 (dessus du coussin) - 0,372 = +0,23 ; les offsets horizontaux de l'ancien diagnostic restent valables (chevilles à +0,40 / orteils à +0,57 devant l'origine, dégagés du bord avant -9,395)
+        player.position.set(HX(3.24), HOUSE_FLOOR_RDC + 0.12, HZ(3.11));   // ?v=36 : assise réelle 0,47 m - dessous des fesses du clip sit 0,372 = +0,10 ; chevilles à -9,46, dégagées du bord avant -9,37   // ?v=23 point 2 : hauteur recalibrée sur le NOUVEAU clip « sit » (hanches à 0,549 au-dessus de l'origine, dessous des fesses mesuré à 0,372 sur le maillage évalué) -> 0,60 (dessus du coussin) - 0,372 = +0,23 ; les offsets horizontaux de l'ancien diagnostic restent valables (chevilles à +0,40 / orteils à +0,57 devant l'origine, dégagés du bord avant -9,395)
         playerHeading = Math.PI; // face TV nord Colorful
         player.rotation.y = playerHeading;
         S.sitting = 'canape';
         S.actionCamYaw = Math.PI;   // chantier 2 : caméra DERRIÈRE lui (de dos, face à la TV), comme son cap
-        camPos = new THREE.Vector3(HX(2.55), HOUSE_FLOOR_RDC + 1.75, HZ(5.2));
+        camPos = new THREE.Vector3(HX(3.24), HOUSE_FLOOR_RDC + 1.75, HZ(6.60));
         camYaw = -Math.PI / 2;
         camSnapFresh = true; // placement conservé tel quel à la frame suivante
         playClip('sit');
@@ -15706,14 +15713,14 @@ function defineInteractables() {
   });
   SRT2.registerInteractable({
     id: 'lit', radius: 2.6,
-    pos: function () { return { x: HX(2.95), z: HZ(-4.55) }; },   // ?v=101 : centre du lit agrandi (emprise x[10,19 ; 12,85], matelas ~0,65 m, tete 12,35 sur l'oreiller, orteils 10,61)
+    pos: function () { return { x: HX(3.75), z: HZ(-5.78) }; },   // ?v=101 : centre du lit agrandi (emprise x[10,19 ; 12,85], matelas ~0,65 m, tete 12,35 sur l'oreiller, orteils 10,61)
     available: function () { return S.mode === 'foot' && !S.sitting && (S.lying || player.position.y > HOUSE_FLOOR_RDC + 1.55); },
     label: function () { return S.lying ? 'Se réveiller' : 'Se coucher dans le lit'; },
     sub: function () { return S.lying ? '' : 'Restaure l\'énergie'; },
     action: function () {
       if (S.lying) {
         S.lying = false;
-        player.position.set(HX(2.95), HOUSE_FLOOR_ETAGE, HZ(-2.95));   // debout au bord sud du lit agrandi
+        player.position.set(HX(3.75), HOUSE_FLOOR_ETAGE, HZ(-3.75));   // debout au bord sud du lit agrandi
         playerHeading = -Math.PI / 2;   // face à la pièce
         player.rotation.y = playerHeading;
         snapInteriorCamera(); // réveil : snap de cadrage
@@ -15722,7 +15729,7 @@ function defineInteractables() {
         return;
       }
       S.inputLocked = true;
-      walkTo(HX(2.95), HZ(-2.95), WALK_SPEED).then(function () {
+      walkTo(HX(3.75), HZ(-3.75), WALK_SPEED).then(function () {
         /* PASSE ?v=23 (point 1, photo de Naya : couché EN TRAVERS du
            lit, dos cambré, tête dans le vide) — double cause mesurée
            dans Blender sur le GLB joueur ACTUEL (audit des clips,
@@ -15753,7 +15760,7 @@ function defineInteractables() {
            (playClip(..., false) = LoopOnce + clampWhenFinished) :
            plus AUCUN enchaînement vers lie_idle. Preuves : rendus
            Blender preuve-lit-profil.png / preuve-lit-dessus.png. */
-        player.position.set(HX(2.95), HOUSE_FLOOR_ETAGE + 0.05, HZ(-4.15));   // ?v=101 : tete 12,35 sur oreiller, dessous corps 0,65 = matelas agrandi
+        player.position.set(HX(3.75), HOUSE_FLOOR_ETAGE + 0.05, HZ(-5.27));   // ?v=101 : tete 12,35 sur oreiller, dessous corps 0,65 = matelas agrandi
         playerHeading = -Math.PI / 2;
         player.rotation.y = playerHeading;
         snapInteriorCamera(); // couché : snap de cadrage
@@ -15780,7 +15787,7 @@ function defineInteractables() {
      debout au point d'approche sud. */
   SRT2.registerInteractable({
     id: 'baignoire-maison', radius: 2.6,
-    pos: function () { return { x: HX(1.05), z: HZ(-6.75) }; },
+    pos: function () { return { x: HX(10.09), z: HZ(-0.22) }; }, // v103 baignoire RDC
     available: function () { return S.mode === 'foot' && !S.sitting && !S.lying && (S.bathing || S.isInside === 'maison'); },
     label: function () { return S.bathing ? 'Sortir du bain' : 'Prendre un bain'; },
     sub: function () { return S.bathing ? '' : 'Détente, +énergie'; },
@@ -15788,7 +15795,7 @@ function defineInteractables() {
       if (S.bathing) {
         S.bathing = false;
         if (bathWaterGroup) bathWaterGroup.visible = false;   // ?v=55 : on vide la cuve en sortant
-        player.position.set(HX(0.95), HOUSE_FLOOR_ETAGE, HZ(-4.85));
+        player.position.set(HX(8.90), HOUSE_FLOOR_RDC, HZ(-0.22));
         playerHeading = 0;   // face à la pièce (sud)
         player.rotation.y = playerHeading;
         snapInteriorCamera();
@@ -15797,8 +15804,8 @@ function defineInteractables() {
         return;
       }
       S.inputLocked = true;
-      walkTo(HX(0.95), HZ(-4.85), WALK_SPEED).then(function () {
-        player.position.set(HX(1.05), HOUSE_FLOOR_ETAGE + 0.02, HZ(-6.85));
+      walkTo(HX(8.90), HZ(-0.22), WALK_SPEED).then(function () {
+        player.position.set(HX(10.09), HOUSE_FLOOR_RDC + 0.02, HZ(-0.22));
         playerHeading = -Math.PI / 2;   // ?v=55 : assis, dos au rebord est, face à l'ouest, jambes dans la cuve
         player.rotation.y = playerHeading;
         snapInteriorCamera();
@@ -15811,16 +15818,22 @@ function defineInteractables() {
     }
   });
   SRT2.registerInteractable({
-    id: 'porte-bain-maison', radius: 2.4,
-    pos: function () { return { x: HX(0.95), z: HZ(-5.48) }; },
-    available: function () { return S.isInside === 'maison' && player.position.y > HOUSE_FLOOR_RDC + 1.55 && !S.sitting && !S.lying; },
-    label: function () { return window.__bathDoor102 && window.__bathDoor102.open ? 'Fermer la porte de la salle de bain' : 'Ouvrir la porte de la salle de bain'; },
-    sub: function () { return 'Salle de bain'; },
+    id: 'porte-bain-maison', radius: 2.6,
+    pos: function () { var lx = player.position.x - SHELL_HOUSE_POS.x;
+      return lx > 7.4 ? { x: HX(8.55), z: HZ(-0.10) } : { x: HX(6.30), z: HZ(-0.10) }; },
+    available: function () { var lx = player.position.x - SHELL_HOUSE_POS.x; return S.isInside === 'maison' && player.position.y < HOUSE_FLOOR_RDC + 1.55 && !S.sitting && !S.lying && !S.bathing && (lx < 7.4 || lx < 8.75); },
+    label: function () { return (player.position.x - SHELL_HOUSE_POS.x) > 7.4 ? 'Sortir de la salle de bain' : 'Entrer dans la salle de bain'; },
+    sub: function () { return 'Salle de bain — rez-de-chaussée'; },
     action: function () {
-      var d = window.__bathDoor102; if (!d) return;
-      d.open = !d.open;
-      if (window.__bathDoorRect102) window.__bathDoorRect102.y1 = d.open ? -99 : HOUSE_FLOOR_ETAGE + 2.65;
-      toast(d.open ? 'Porte de la salle de bain ouverte.' : 'Porte de la salle de bain fermée.', 2000);
+      var inAnnex = (player.position.x - SHELL_HOUSE_POS.x) > 7.4;
+      var d = window.__bathDoor102; if (d) d.open = true;
+      fadeTransition(function () {
+        if (inAnnex) { player.position.set(HX(5.55), HOUSE_FLOOR_RDC, HZ(-0.10)); playerHeading = -Math.PI / 2; }
+        else { player.position.set(HX(8.70), HOUSE_FLOOR_RDC, HZ(-0.10)); playerHeading = Math.PI / 2; }
+        player.rotation.y = playerHeading;
+        if (d) d.open = false;
+        snapInteriorCamera();
+      }, 160);
     }
   });
   /* ?v=81 — JINGLE / VOCALES : emplacement prévu, fichiers MP3 à
