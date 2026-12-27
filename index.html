@@ -1138,7 +1138,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '114';
+var ASSET_VERSION = '115';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1203,7 +1203,8 @@ var FILES = [
   { key: 'plante-salon', label: 'Grande plante salon', path: 'plante-salon-v108.glb', size: 1979224 }, // ?v=108 monstera Mint.gg CC0
   { key: 'cuisine-colorful', label: 'Cuisine Colorful Designer', path: 'cuisine-colorful-v112.glb', size: 2238456 }, // ?v=109 cuisine Fab Drive de Naya entre les deux fenetres sud
   { key: 'frigo-colorful', label: 'Frigo Colorful Designer', path: 'frigo-colorful-v109.glb', size: 10300 }, // ?v=109 frigo Fab mur de gauche entre porte et fenetre
-  { key: 'chambre-viridian', label: 'Chambre Viridian Gaming Suite', path: 'chambre-viridian-v114.glb', size: 5457484 }, // ?v=114 chambre Fab Viridian, lit mur est, textures origine 1024
+  { key: 'chambre-viridian', label: 'Chambre Viridian Gaming Suite', path: 'chambre-viridian-v115.glb', size: 3642900 }, // ?v=115 chambre Fab: rideaux fenetre sud, miroir/bureau/etageres retires, appliques plafond
+  { key: 'bureau-studio-gaming', label: 'Bureau Studio Gaming', path: 'bureau-studio-gaming-v115.glb', size: 2380568 }, // ?v=115 bureau Studio Gaming de nos fichiers (studio-streamer sans plaque), chambre mur nord
 ];
 var TOTAL_SIZE = FILES.reduce(function (a, f) { return a + f.size; }, 0);
 var loaded = {};   // key -> { status, gltf, loadedBytes }
@@ -1448,11 +1449,11 @@ var HOUSE_FURNITURE_V36 = [
   [9.46, 2.24, 11.93, 4.57, 0.98, 'bed'],        // ?v=114 lit Viridian tete mur est (photo D9A60408), pied ouest
   [11.38, 1.56, 11.94, 2.21, 0.63],              // ?v=114 chevet nord du lit
   [11.69, 4.60, 12.25, 5.25, 0.63],              // ?v=114 chevet sud du lit
-  [7.85, -1.76, 9.73, -0.28, 1.39, 'desk'],      // ?v=113 bureau gaming Viridian mur nord
+  [7.70, -1.80, 9.90, -0.05, 1.49, 'desk'],      // ?v=115 bureau Studio Gaming mur nord (remplace bureau+etageres Viridian)
   [5.85, -1.82, 7.71, -1.22, 2.61],              // ?v=113 dressing ouvert Viridian
   [10.32, -0.85, 11.10, -0.07, 0.99],            // ?v=113 table piedestal + fougere
   [6.49, 5.76, 6.95, 6.22, 1.10],                // ?v=113 palmier (pot)
-  [5.60, 7.63, 5.68, 8.32, 2.33]                 // ?v=113 miroir plein pied coin sud-ouest
+  [7.50, 7.95, 10.50, 8.30, 3.06]                // ?v=115 rideaux Fab fenetre sud chambre (miroir supprime)
 ]; // ?v=114 salon + cuisine + chambre Viridian lit mur est, salle de bain vide
 /* ?v=36 — emprises showroom MadRidaz (manifeste §6, locales cellule
    30 x 18 m) : 9 voitures, 3 vélos, mobilier. Même format. */
@@ -3914,7 +3915,7 @@ var ASSET_ZONE60 = {
   'ville': 'out', 'maison': 'out', 'studio': 'studio', 'bureau': 'maison',
   'entree': 'out', 'perso': 'always', 'versil': 'madridaz,out',
   'mobilier': 'studio', 'streamer': 'studio', 'porte': 'out', 'avions': 'out',
-  'mobilier-maison': 'maison', 'salon-colorful': 'maison', 'plante-salon': 'maison', 'cuisine-colorful': 'maison', 'frigo-colorful': 'maison', 'chambre-viridian': 'maison', 'mobilier-tour-v36': 'studio,madridaz',
+  'mobilier-maison': 'maison', 'salon-colorful': 'maison', 'plante-salon': 'maison', 'cuisine-colorful': 'maison', 'frigo-colorful': 'maison', 'chambre-viridian': 'maison', 'bureau-studio-gaming': 'maison', 'mobilier-tour-v36': 'studio,madridaz',
   'madridaz-facade': 'out', 'madridaz-lowriders': 'madridaz,out',
   'madridaz-mobilier': 'madridaz,out', 'vegetation': 'out',
   'population': 'outonly', 'portes-bois': 'always', 'billard-maison': 'maison',
@@ -4045,7 +4046,7 @@ function applyAsset(key, gltf) {
   if (!scene) return;
   var sc = gltf.scene;
   sc.userData.srtZone60 = ASSET_ZONE60[key] || 'out';
-  var interiorAsset60 = /^(studio|bureau|mobilier|streamer|mobilier-maison|salon-colorful|plante-salon|cuisine-colorful|frigo-colorful|chambre-viridian|mobilier-tour-v36|madridaz-lowriders|madridaz-mobilier|chien|billard-maison|livres-maison|mobilier-hopital)$/.test(key);
+  var interiorAsset60 = /^(studio|bureau|mobilier|streamer|mobilier-maison|salon-colorful|plante-salon|cuisine-colorful|frigo-colorful|chambre-viridian|bureau-studio-gaming|mobilier-tour-v36|madridaz-lowriders|madridaz-mobilier|chien|billard-maison|livres-maison|mobilier-hopital)$/.test(key);
   noCull58(sc, interiorAsset60);   // ?v=60 : bornes recalculées, intérieurs non cullés (dessin par zone)
   if (key === 'ville') {
     textureCityExterior(sc);
@@ -5442,12 +5443,31 @@ function applyAsset(key, gltf) {
        Disposition d'origine conservee, echelle reelle 1, pivotee
        +90 degres : emprise locale x[-4,92;5,22] z[-3,26;3,73] ->
        chambre x[5,51;12,50] z[-1,82;8,32], porte ouest degagee. */
-    sc.name = 'ChambreViridianV114'; sc.userData.srtZone60 = 'maison';
+    sc.name = 'ChambreViridianV115'; sc.userData.srtZone60 = 'maison';
     sc.scale.setScalar(1.0); sc.rotation.y = Math.PI / 2;
     sc.position.set(SHELL_HOUSE_POS.x + 8.765, HOUSE_FLOOR_RDC, SHELL_HOUSE_POS.z + 3.40);
     sc.traverse(function (o) {
       if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false;
         /* ?v=114 textures/couleurs/metalness d'origine Fab conservees */ }
+    });
+    scene.add(sc);
+    registerShellFurniture(sc, function () { return 'maison'; }, function () { return null; });
+  } else if (key === 'bureau-studio-gaming') {
+    /* ?v=115 bureau Studio Gaming de nos fichiers (studio-streamer
+       ggajh151422 sans plaque d'or), mur nord de la chambre a la place
+       du bureau + etageres Viridian retires. Fichier: x[3,10;4,85]
+       z[-1,65;0,55], chaise a l'ouest, face est. Rotation +90 deg:
+       x maison = z fichier + 9,35 -> x[7,70;9,90] centre 8,8 ;
+       z maison = -x fichier + 3,05 -> z[-1,80;-0,05], bureau au nord,
+       chaise au sud face aux ecrans. */
+    sc.name = 'BureauStudioGamingV115'; sc.userData.srtZone60 = 'maison';
+    sc.rotation.y = Math.PI / 2;
+    sc.position.set(SHELL_HOUSE_POS.x - 290.65, HOUSE_FLOOR_RDC, SHELL_HOUSE_POS.z + 3.05);   // fichier z[298,35;300,55] -> x maison [7,70;9,90]
+    var envG = ensureHouseEnv();
+    sc.traverse(function (o) {
+      if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
+          if (mt && envG && 'envMap' in mt) { mt.envMap = envG; mt.envMapIntensity = 0.55; } }); }
     });
     scene.add(sc);
     registerShellFurniture(sc, function () { return 'maison'; }, function () { return null; });
@@ -6734,7 +6754,7 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
   fakeWindow(-9.5, 8.33, Math.PI, 1.7, 1.78, 0xf3ead8); fakeWindow(-5.5, 8.33, Math.PI, 1.7, 1.78, 0xf3ead8);
   fakeWindow(-2.55, -8.33, 0, 1.5, 1.78, 0x8a7360); fakeWindow(3.2, -8.33, 0, 1.5, 1.78, 0x8a7360);   // ?v=55 : fenêtre ouest entièrement sur le segment de mur x[-3,38 ; -1,15] (était à -1,6, à cheval sur le jour de porte)
   fakeWindow(3.45, 8.33, Math.PI, 1.3, 1.78, 0xa8573c);
-  fakeWindow(9.0, 8.33, Math.PI, 1.9, 1.78, 0x5a6b84);
+  fakeWindow(9.0, 8.33, Math.PI, 1.9, 1.78, null);   // ?v=115 rideaux origine retires, rideaux Fab a la place
   fakeWindow(8.9, -8.33, 0, 1.0, 2.1, 0x9fc4bd);
   /* ?v=36 : plantes et lampadaires procéduraux SUPPRIMÉS (remplacés
      par les vraies pièces de mobilier-maison.glb aux mêmes endroits) ;
@@ -9632,7 +9652,7 @@ function applyFallback(key) {
      (coques procédurales), la végétation du pack reste en place tant
      que le remplacement n'est pas chargé (jamais d'arbres retirés
      sans remplacement). */
-  if (key === 'mobilier-maison' || key === 'salon-colorful' || key === 'plante-salon' || key === 'cuisine-colorful' || key === 'frigo-colorful' || key === 'chambre-viridian' || key === 'mobilier-tour-v36' || key === 'madridaz-lowriders' ||
+  if (key === 'mobilier-maison' || key === 'salon-colorful' || key === 'plante-salon' || key === 'cuisine-colorful' || key === 'frigo-colorful' || key === 'chambre-viridian' || key === 'bureau-studio-gaming' || key === 'mobilier-tour-v36' || key === 'madridaz-lowriders' ||
       key === 'madridaz-mobilier' || key === 'vegetation') return;  // échec = pas de bureau / avions procéduraux de secours, jamais d'écran noir
   if (key === 'ville') {
     var g = new THREE.Group();
@@ -15300,7 +15320,7 @@ function defineInteractables() {
            orteils à z -0,55, sous le plateau ; regard droit sur
            l'ultrawide (écran vivant reposé dessus). Preuves :
            rendus preuve-bureau-dos.png / preuve-bureau-cote.png. */
-        player.position.set(HX(8.8), HOUSE_FLOOR_RDC + 0.08, HZ(-0.55));   // ?v=113 assise chaise gaming, face aux ecrans mur nord
+        player.position.set(HX(8.8), HOUSE_FLOOR_RDC + 0.08, HZ(-0.45));   // ?v=115 assise chaise Studio Gaming, face aux ecrans mur nord
         playerHeading = Math.PI;   // face au mur nord et aux ecrans du bureau Viridian
         player.rotation.y = playerHeading;
         snapInteriorCamera(); // recadrage d'action : snap explicite
@@ -15485,7 +15505,7 @@ function defineInteractables() {
            (playClip(..., false) = LoopOnce + clampWhenFinished) :
            plus AUCUN enchaînement vers lie_idle. Preuves : rendus
            Blender preuve-lit-profil.png / preuve-lit-dessus.png. */
-        player.position.set(HX(10.7), HOUSE_FLOOR_RDC + 0.06, HZ(3.4));   // ?v=114 tete sur oreiller a l'est, dessous corps 0,61 = matelas Viridian
+        player.position.set(HX(10.32), HOUSE_FLOOR_RDC + 0.06, HZ(3.4));   // ?v=115 recule de 0,38 vers le pied: tete a 11,44 sur oreiller, ne depasse plus dans la tete de lit (photo Naya)
         playerHeading = -Math.PI / 2;   // ?v=114 axe du lit est-ouest, tete a l'est
         player.rotation.y = playerHeading;
         snapInteriorCamera(); // couché : snap de cadrage
