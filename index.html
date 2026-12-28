@@ -27,7 +27,7 @@
         /* ?v=123 etalonnage film americain esprit GTA (demande Naya) :
            saturation chaude, contraste doux, noirs profonds. Le filtre
            ne touche que le canvas 3D, jamais le HUD ni les ecrans. */
-        filter:saturate(1.22) contrast(1.08) brightness(1.03) sepia(.14) hue-rotate(-5deg);}
+        filter:saturate(1.22) contrast(1.08) brightness(0.97) sepia(.14) hue-rotate(-5deg);} /* ?v=132 image moins blanche le jour */
       /* Split-tone teal/orange + vignettage cinema, au-dessus du canvas
          (z 10) et sous le HUD (z 20), sans capter les clics. */
       #etalonnage123{position:absolute;inset:0;z-index:10;pointer-events:none;
@@ -154,6 +154,12 @@
         font-size:.88rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;}
       #btn-run.active{background:linear-gradient(180deg,#ffe9ad,var(--gold) 60%,var(--gold-dark));
         color:#231a04;border-color:var(--gold2);box-shadow:0 4px 14px rgba(0,0,0,.45);}
+      /* ?v=132 option coin : couper/remettre la radio en voiture */
+      #btn-car-radio{position:absolute;right:.6rem;bottom:calc(1rem + var(--bottom-pad));z-index:30;
+        width:auto;min-width:6.2rem;height:2.9rem;border-radius:999px;padding:0 1rem;
+        font-size:.88rem;font-weight:800;letter-spacing:.03em;display:none;}
+      #btn-car-radio.visible{display:flex;}
+      #btn-car-radio.muted{opacity:.65;}
 
       /* Joystick : TACTILE UNIQUEMENT, à DROITE de l'écran.
          Sur ordinateur (pas de tactile), il n'est jamais affiché. */
@@ -297,6 +303,7 @@
           <button class="icon-btn zoom-btn pe" id="btn-zoom-in" aria-label="Zoomer">+</button>
           <button class="icon-btn zoom-btn pe" id="btn-zoom-out" aria-label="Dézoomer">−</button>
         </div>
+        <button class="icon-btn pe" id="btn-car-radio" aria-label="Couper la radio" aria-pressed="false">🔊 Radio</button>
         <div id="kbd-hint"><b>↑</b> avancer · <b>↓</b> reculer · <b>← →</b> tourner</div>
         <div id="joystick"><div id="joy-knob"></div></div>
         <button class="btn btn-gold hidden" id="btn-action"><span id="action-label">Action</span><small id="action-sub"></small></button>
@@ -1158,7 +1165,7 @@ var FILES = [
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
   { key: 'studio',    label: 'Studio de la tour',  path: 'studio-interieur.glb',      size: 7993948 },
   { key: 'entree',    label: 'Entrée vitrée de la tour', path: 'entree-verre.glb',    size: 153164 },
-  { key: 'perso',     label: 'Personnage',         path: 'personnage-naya-v130.glb',  size: 8275560 }, // ?v=127 cou arriere/cote + bras gauche peau propre uniforme, pointes de pieds rentrees
+  { key: 'perso',     label: 'Personnage',         path: 'personnage-naya-v132.glb',  size: 8115628 }, // ?v=127 cou arriere/cote + bras gauche peau propre uniforme, pointes de pieds rentrees
   { key: 'versil',    label: 'Versil (Local MadRidaz)', path: 'personnage-versil-jeu.glb', size: 8732560 },
   { key: 'mobilier', label: 'Mobilier de la tour', path: 'mobilier-tour.glb', size: 6868868 },
   { key: 'streamer', label: 'Studio streamer + disque d\'or', path: 'studio-streamer.glb', size: 2756268 },  // ?v=30 : bureau réaliste ggajh151422 + chaise + plaque disque d'or
@@ -1209,7 +1216,7 @@ var FILES = [
   { key: 'rochers-mousse-fab', label: 'Rochers mousse', path: 'rochers-mousse-fab.glb', size: 177716 }, // ?v=90 vrai Fab, herbe/mousse extraite pour pelouse
   { key: 'montagne-fab', label: 'Montagne Fab', path: 'montagne-fab.glb', size: 24292 }, // ?v=90 vrai Fab 60487a72
   { key: 'restaurant-fab', label: 'Restaurant Burger Pizza', path: 'restaurant-fab-v128.glb', size: 1619992 }, // ?v=90 vrai Fab gratuit CC-BY, textures -> 512
-  { key: 'superette-fab', label: 'Supérette', path: 'superette-fab-v128.glb', size: 1393852 }, // ?v=90 vrai Fab CC-BY 6twelve, textures -> 512
+  { key: 'superette-fab', label: 'Supérette', path: 'superette-fab-v132.glb', size: 1393636 }, // ?v=90 vrai Fab CC-BY 6twelve, textures -> 512
   { key: 'hall-hopital-fab', label: 'Hall de l\'hôpital', path: 'hall-hopital-fab.glb', size: 595148 }, // ?v=90 vrai Fab licence Personnel gratuite (jeu non lucratif), simplify+draco
   { key: 'garage-maison-fab', label: 'Garage derrière la maison', path: 'garage-maison-fab.glb', size: 2539268 }, // ?v=90 Old Man's Garage Fab, 434 Mo -> simplify/textures512/draco
   { key: 'restaurant2-fab', label: 'Deuxième restaurant', path: 'restaurant2-fab-v128.glb', size: 512708 }, // ?v=90 vrai Fab licence Personnel gratuite, simplify+draco
@@ -14497,8 +14504,14 @@ function frameHallArrival() {
   camLastZone = 'hall';
   camSnapFresh = true;
 }
+function inSuperette132() {
+  return !!(player && S.mode === 'foot' && !S.isInside &&
+    player.position.x > 120.4 && player.position.x < 154.9 &&
+    player.position.z > -273.6 && player.position.z < -249.1 && player.position.y < 2.5);
+}
 function playerZone() {
   if (!player) return 'out';
+  if (inSuperette132()) return 'superette';   // ?v=132 camera interieure supérette comme les autres bâtiments
   if (S.isInside === 'maison') return 'maison';
   if (S.isInside === 'madridaz') return 'madridaz';   // ?v=36 : showroom quinconce
   if (S.isInside === 'hopital') return 'hopital';     // ?v=57 : hall d'accueil quinconce
@@ -15123,6 +15136,9 @@ function updateCamera(dt) {
     } else if (playerZone() === 'studio') {   // ?v=27 : cellule quinconce 10,0 x 5,0 m
       floorY = STUDIO_FLOOR_RDC; ceilH = 3.20;
       room = { x0: -5.0, z0: -2.5, x1: 5.0, z1: 2.5 };
+    } else if (playerZone() === 'superette') {   // ?v=132 même caméra intérieure 6,8/3,15, contenue dans le magasin
+      floorY = 0.10; ceilH = 5.60; shPos = { x: 0, z: 0 };
+      room = { x0: 120.4, z0: -273.6, x1: 154.9, z1: -249.1 };
     } else if (playerZone() === 'metro') { // ?v=95 camera obstacles reels par segment
       room = null;
       var seg95 = player.position.z < -4.2 ? 'rame'
@@ -15195,10 +15211,10 @@ function updateCamera(dt) {
        de fluidité en intérieur, là où le lag faisait « ne pas
        fonctionner » l'ascenseur). La bascule d'ombre tombe pendant
        le fondu de seuil, invisible. */
-    var sunWant = (S.inCinemaSalle ? 0.10 : (S.isInside ? 0.45 : 1.25)) * (window.dayFactor81 === undefined ? 1 : window.dayFactor81);   // ?v=81 : cycle jour/nuit
+    var sunWant = (S.inCinemaSalle ? 0.10 : ((S.isInside || playerZone() === 'superette') ? 0.45 : 1.25)) * (window.dayFactor81 === undefined ? 1 : window.dayFactor81);   // ?v=81 : cycle jour/nuit
     if (hemiLight72) hemiLight72.intensity = dampTo(hemiLight72.intensity, (S.inCinemaSalle ? 0.28 : 0.75) * (window.hemiFactor81 === undefined ? 1 : window.hemiFactor81), 4, dt || 0.016);
     sunLight.intensity = dampTo(sunLight.intensity, sunWant, 4, dt || 0.016);
-    var sunShadowWant = !S.isInside;
+    var sunShadowWant = !S.isInside && playerZone() !== 'superette';
     if (sunLight.castShadow !== sunShadowWant) sunLight.castShadow = sunShadowWant;
   }
   // Toit de la COQUE maison : masqué tant que le joueur est dedans.
@@ -19238,6 +19254,7 @@ function updateDayNight81(dt) {
   function smooth82(a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
   var nightF = h < 5 ? 1 : h < 7 ? 1 - smooth82(5, 7, h) : h < 19.5 ? 0 : smooth82(19.5, 21.5, h);
   window.nightFactor82 = nightF;
+  if (typeof renderer !== 'undefined' && renderer) renderer.toneMappingExposure = 0.92 + nightF * 0.10;   // ?v=132 jour 0,92 / nuit 1,02
   var isDay = nightF < 0.85;
   var twilight = Math.max(0, 1 - Math.abs(elev) * 3.2) * (1 - nightF * 0.7);
   window.dayFactor81 = (0.22 + elev * 0.95) * (1 - nightF) + 0.07 * nightF;
@@ -19691,20 +19708,52 @@ function footstepSurface81() {
   if (rampInfo81(x, z) && player.position.y > 1) return 'beton';
   return 'herbe';
 }
-/* ?v=130 — PAS : SF-pas_gardien.mp3 fourni par Naya, boucle adaptee
-   a la vitesse (marche lente, course rapide), remplace la synthese. */
-var stepAudio130 = null;
+/* ?v=132 — PAS SYNCHRONISÉS marche/course : un pas isolé extrait du
+   SF-pas_gardien.mp3 de Naya, déclenché aux contacts de pied mesurés
+   dans les clips (Blender, orteils au plus bas) : marche phases
+   0,34 / 0,84, course 0,33 / 0,80. La cadence suit donc exactement
+   l'animation et sa timeScale (vitesse réelle), plus de boucle libre. */
+var stepBuf132 = null, stepBufLoading132 = false, stepPrevPhase132 = null, stepPrevClip132 = null;
+window.__steps132 = { count: 0, clip: null, phase: null, rate: null };
+function loadStepBuf132() {
+  if (stepBuf132 || stepBufLoading132 || !audioCtx) return;
+  stepBufLoading132 = true;
+  fetch('pas-gardien-step-v132.mp3?v=' + ASSET_VERSION)
+    .then(function (r) { return r.arrayBuffer(); })
+    .then(function (ab) { return audioCtx.decodeAudioData(ab); })
+    .then(function (buf) { stepBuf132 = buf; })
+    .catch(function () { stepBufLoading132 = false; });
+}
+function playStep132(run, phase) {
+  if (!audioCtx || !stepBuf132) return;
+  var src = audioCtx.createBufferSource(); src.buffer = stepBuf132;
+  src.playbackRate.value = run ? 1.22 : 0.96;
+  var g = audioCtx.createGain(); g.gain.value = run ? 0.85 : 0.62;
+  var pan = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
+  if (pan) { stepSide = -stepSide; pan.pan.value = stepSide * 0.12; src.connect(g); g.connect(pan); pan.connect(audioMaster); }
+  else { src.connect(g); g.connect(audioMaster); }
+  src.start();
+  window.__steps132 = { count: window.__steps132.count + 1, clip: run ? 'run' : 'walk',
+    phase: +phase.toFixed(3), rate: src.playbackRate.value };
+}
 function updateSteps130(sp, run) {
-  if (!stepAudio130) {
-    stepAudio130 = new Audio('pas-gardien-v130.mp3?v=' + ASSET_VERSION);
-    stepAudio130.loop = true; stepAudio130.preload = 'auto';
-    window.__stepAudio130 = stepAudio130;
+  loadStepBuf132();
+  var clip = run ? 'run' : 'walk';
+  var act = clipActions && clipActions[clip];
+  if (sp <= 0.6 || currentClip !== clip || !act) { stepPrevPhase132 = null; stepPrevClip132 = null; return; }
+  var dur = act.getClip().duration || 1;
+  var phase = ((act.time % dur) + dur) % dur / dur;
+  if (stepPrevClip132 === clip && stepPrevPhase132 !== null) {
+    var contacts = run ? [0.33, 0.80] : [0.34, 0.84];
+    for (var i = 0; i < contacts.length; i++) {
+      var c = contacts[i];
+      var crossed = stepPrevPhase132 <= phase
+        ? (stepPrevPhase132 < c && phase >= c)
+        : (c > stepPrevPhase132 || c <= phase);
+      if (crossed) playStep132(run, c);
+    }
   }
-  if (sp > 0.6) {
-    stepAudio130.playbackRate = Math.min(1.95, Math.max(0.72, sp / 2.6));
-    stepAudio130.volume = run ? 0.5 : 0.35;
-    if (stepAudio130.paused) { var p = stepAudio130.play(); if (p && p.catch) p.catch(function () {}); }
-  } else if (!stepAudio130.paused) stepAudio130.pause();
+  stepPrevPhase132 = phase; stepPrevClip132 = clip;
 }
 function playFootstep(run, indoor) { return; // ?v=130 remplace par SF-pas_gardien.mp3
   if (!audioCtx) return;
@@ -19764,7 +19813,7 @@ function updateMadRidazMusic129() {
     madridazMusic129.volume = 0;
     window.__madridazMusic129 = madridazMusic129;   // preuve d'audit
   }
-  var want = inside ? 0.26 : 0; // ?v=130 volume baisse de 50% (0,52 -> 0,26)
+  var want = inside ? 0.13 : 0; // ?v=132 volume encore -50% (0,26 -> 0,13)
   madridazMusic129.volume += (want - madridazMusic129.volume) * 0.045;
   if (inside && madridazMusic129.paused) {
     var p = madridazMusic129.play();
@@ -19779,18 +19828,30 @@ function updateMadRidazMusic129() {
 /* ?v=130 — SHADE RADIO EN VOITURE : le vrai flux de la radio en fond
    des la montee en voiture, coupe a la sortie. */
 var carRadio130 = null;
+var carRadioMuted132 = false;
+try { carRadioMuted132 = localStorage.getItem('srt-car-radio-muted') === '1'; } catch (e) {}
+function syncCarRadioBtn132(inCar) {
+  var b = document.getElementById('btn-car-radio'); if (!b) return;
+  b.classList.toggle('visible', !!inCar);
+  b.classList.toggle('muted', carRadioMuted132);
+  b.textContent = carRadioMuted132 ? '🔇 Radio' : '🔊 Radio';
+  b.setAttribute('aria-pressed', carRadioMuted132 ? 'true' : 'false');
+  b.setAttribute('aria-label', carRadioMuted132 ? 'Remettre la radio' : 'Couper la radio');
+  window.__carRadioMuted132 = carRadioMuted132;
+}
 function updateCarRadio130() {
   var inCar = S.started && S.mode === 'car' && !S.isInside;
+  syncCarRadioBtn132(inCar);
   if (!carRadio130) {
     if (!inCar) return;
     carRadio130 = new Audio('https://manager11.streamradio.fr:1715/stream');
     carRadio130.preload = 'none'; carRadio130.volume = 0;
     window.__carRadio130 = carRadio130; // preuve d'audit
   }
-  var want = inCar ? 0.3 : 0; // fond, pas trop fort
+  var want = (inCar && !carRadioMuted132) ? 0.15 : 0; // ?v=132 radio voiture -50% + option couper/remettre
   carRadio130.volume += (want - carRadio130.volume) * 0.06;
-  if (inCar && carRadio130.paused) { var p = carRadio130.play(); if (p && p.catch) p.catch(function () {}); }
-  if (!inCar && carRadio130.volume < 0.004 && !carRadio130.paused) { carRadio130.pause(); carRadio130.volume = 0; }
+  if (inCar && !carRadioMuted132 && carRadio130.paused) { var p = carRadio130.play(); if (p && p.catch) p.catch(function () {}); }
+  if ((!inCar || carRadioMuted132) && carRadio130.volume < 0.004 && !carRadio130.paused) { carRadio130.pause(); carRadio130.volume = 0; }
 }
 /* ?v=131 — SON DE CONDUITE fourni par Naya (freesound inside car
    driving) : demarrage a la montee en voiture (repart du debut),
@@ -19815,7 +19876,7 @@ function updateCarDrive131() {
   var k = Math.min(1, sp / 24);             // 0 arret -> 1 pleine vitesse (~86 km/h)
   var wantRate = 0.62 + k * 0.83;           // 0,62 ralenti -> 1,45 pleine vitesse
   carDrive131.playbackRate += (wantRate - carDrive131.playbackRate) * 0.05;
-  var wantVol = inCar ? 0.16 + k * 0.39 : 0;   // 0,16 ralenti -> 0,55 roule
+  var wantVol = inCar ? 0.08 + k * 0.195 : 0;   // ?v=132 FX voiture -50% : 0,08 ralenti -> 0,275 roule
   carDrive131.volume += (wantVol - carDrive131.volume) * 0.06;
   if (inCar && carDrive131.paused) { var p = carDrive131.play(); if (p && p.catch) p.catch(function () {}); }
   if (!inCar && carDrive131.volume < 0.004 && !carDrive131.paused) { carDrive131.pause(); carDrive131.volume = 0; }
@@ -19838,7 +19899,6 @@ function updateAudio(dt) {
   /* Pas synchronisés sur les foulées (?v=28, clips intacts) : marche
      1,067 s/cycle à 1,59 m/s = pas de 0,85 m ; course 0,667 s/cycle
      à 5,1 m/s = pas de 1,70 m. La phase avance avec la distance. */
-  if (S.mode !== 'foot' && typeof stepAudio130 !== 'undefined' && stepAudio130 && !stepAudio130.paused) stepAudio130.pause();
   if (S.mode === 'foot' && !S.lying && !S.sitting && (!S.inputLocked || walkTarget)) {   // ?v=52 : pas aussi pendant l'approche boire/manger
     var sp = Math.max(playerSpeedMeasured, Math.hypot(moveVel.x, moveVel.z));
     updateSteps130(sp, sp > 4.0);
@@ -19883,8 +19943,8 @@ function updatePerf91(dtRaw){
   var now=performance.now();
   if(renderer && now-perfLastAdjust91>2000){
     var pr=renderer.getPixelRatio(), maxPr=Math.min(window.devicePixelRatio||1,1.5);
-    if(perfEma91>26 && pr>0.85){ renderer.setPixelRatio(Math.max(0.85,pr-0.15)); perfLastAdjust91=now; }
-    else if(perfEma91<13 && pr<maxPr){ renderer.setPixelRatio(Math.min(maxPr,pr+0.1)); perfLastAdjust91=now; }
+    if(perfEma91>24 && pr>0.7){ renderer.setPixelRatio(Math.max(0.7,pr-0.2)); perfLastAdjust91=now; }   // ?v=132 résolution dynamique plus réactive
+    else if(perfEma91<12 && pr<maxPr){ renderer.setPixelRatio(Math.min(maxPr,pr+0.1)); perfLastAdjust91=now; }
   }
   if((perfTick91++%20)!==0 || !player) return;
   var px=player.position.x,pz=player.position.z,out=!S.isInside;
@@ -20036,7 +20096,7 @@ function pbr132UpgradeMat132(m,budget){
       }else if(!out.roughnessMap)ready=false;
     }
   }
-  if(!out.envMap&&out.envMapIntensity>0.38)out.envMapIntensity=0.38;
+  if(!out.envMap&&out.envMapIntensity>0.30)out.envMapIntensity=0.30;
   out.needsUpdate=true;
   if(ready){out.userData=out.userData||{};out.userData.pbr132=true;}
   return out;
@@ -20044,7 +20104,7 @@ function pbr132UpgradeMat132(m,budget){
 function upgradePBR132(){
   if(!scene||!renderer)return;
   if(!scene.environment){scene.environment=ensureSkyEnv();pbr132Stats.envScene=!!scene.environment;}
-  var budget={n:60};
+  var budget={n:24};   // ?v=132 fluidité : génération rugosité étalée, aucun pic
   scene.traverse(function(o){
     if(!o.isMesh||!o.material)return;
     if(Array.isArray(o.material))o.material=o.material.map(function(m){return pbr132UpgradeMat132(m,budget);});
@@ -20088,7 +20148,7 @@ function ensureBloom132(){
     {tDiffuse:{value:null},tBloom:{value:null},uStrength:{value:0}});
   var quadScene=new THREE.Scene();
   var quad=new THREE.Mesh(geo,matBright);quad.frustumCulled=false;quadScene.add(quad);
-  bloom132={w:w,h:h,hw:hw,hh:hh,rtScene:rt(w,h,true,4),rtA:rt(hw,hh,false,0),rtB:rt(hw,hh,false,0),
+  bloom132={w:w,h:h,hw:hw,hh:hh,rtScene:rt(w,h,true,2),rtA:rt(hw,hh,false,0),rtB:rt(hw,hh,false,0),   // ?v=132 MSAA x2 nuit (fluidité), bloom demi-résolution conservé
     quadScene:quadScene,quad:quad,quadCam:new THREE.OrthographicCamera(-1,1,1,-1,0,1),
     matBright:matBright,matBlur:matBlur,matComp:matComp};
   return bloom132;
@@ -20104,8 +20164,9 @@ function render132(){
   renderer.setRenderTarget(b.rtScene);renderer.render(scene,camera);
   b.quad.material=b.matBright;b.matBright.uniforms.tDiffuse.value=b.rtScene.texture;
   renderer.setRenderTarget(b.rtA);renderer.render(b.quadScene,b.quadCam);
-  for(var i=0;i<2;i++){
-    var step=i?2.2:1.0;
+  var blurPasses132=(typeof perfEma91!=='undefined'&&perfEma91>20)?1:2;   // ?v=132 bloom adaptatif si lag, jamais supprimé
+  for(var i=0;i<blurPasses132;i++){
+    var step=blurPasses132===1?1.7:(i?2.2:1.0);
     b.quad.material=b.matBlur;b.matBlur.uniforms.tDiffuse.value=b.rtA.texture;
     b.matBlur.uniforms.uDir.value.set(step/b.hw,0);
     renderer.setRenderTarget(b.rtB);renderer.render(b.quadScene,b.quadCam);
@@ -20189,7 +20250,7 @@ function animate() {
     if (carMoving94 || (frameCount60 & 1) === 0) renderer.shadowMap.needsUpdate = true;
   }
   safeStep('wall-fade', function () { updateWallFade(dt); });    // PASSE CORRECTIVE : transparence des murs occlusants en intérieur — APRÈS updateCamera, sur la position caméra finale de la frame (la caméra ne bouge pas pour ça)
-  if (frameCount60 === 2 || (frameCount60 % 600) === 0) safeStep('pbr132', upgradePBR132);   // ?v=132 PBR assets tardifs
+  if (frameCount60 === 2 || frameCount60 === 600 || (frameCount60 % 1800) === 0) safeStep('pbr132', upgradePBR132);   // ?v=132 PBR assets tardifs
   if (renderer) render132();   // ?v=132 bloom nuit, direct le jour
 }
 
@@ -20213,7 +20274,7 @@ function initScene() {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.10;   // ?v=123 etalonnage film americain GTA : ACES un peu plus ouvert, hautes lumieres chaudes sans blanc ecrete
+  renderer.toneMappingExposure = 0.92;   // ?v=132 exposition jour baissée (image trop blanche avec le PBR), nuit remontée dans updateDayNight81
   $('gl').appendChild(renderer.domElement);
 
   scene = new THREE.Scene();
@@ -20557,6 +20618,12 @@ function initUI() {
      clic -> setRunToggle -> readInput().run -> vitesse RUN_SPEED et
      animation « run » dans updatePlayer (chaîne inchangée). */
   $('btn-run').addEventListener('click', function () { setRunToggle(!runToggle); });
+  $('btn-car-radio').addEventListener('click', function () {   // ?v=132 couper/remettre radio voiture
+    carRadioMuted132 = !carRadioMuted132;
+    try { localStorage.setItem('srt-car-radio-muted', carRadioMuted132 ? '1' : '0'); } catch (e) {}
+    syncCarRadioBtn132(S.started && S.mode === 'car' && !S.isInside);
+    toast(carRadioMuted132 ? 'Radio coupée.' : 'Radio remise.');
+  });
   $('btn-nav-maison').addEventListener('click', function () { startNavGuide('maison'); });
   $('btn-nav-studio').addEventListener('click', function () { startNavGuide('studio'); });
   $('btn-nav-madridaz').addEventListener('click', function () { startNavGuide('madridaz'); });   // ?v=48
