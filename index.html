@@ -1159,7 +1159,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '133';
+var ASSET_VERSION = '134';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -19732,7 +19732,7 @@ window.__steps132 = { count: 0, clip: null, phase: null, rate: null };
 function loadStepBuf132() {
   if (stepBuf132 || stepBufLoading132 || !audioCtx) return;
   stepBufLoading132 = true;
-  fetch('pas-gardien-step-v132.mp3?v=' + ASSET_VERSION)
+  fetch('pas-gardien-step-v134.mp3?v=' + ASSET_VERSION) // ?v=134 pas sec, queue de reverberation coupee
     .then(function (r) { return r.arrayBuffer(); })
     .then(function (ab) { return audioCtx.decodeAudioData(ab); })
     .then(function (buf) { stepBuf132 = buf; })
@@ -19742,7 +19742,7 @@ function playStep132(run, phase) {
   if (!audioCtx || !stepBuf132) return;
   var src = audioCtx.createBufferSource(); src.buffer = stepBuf132;
   src.playbackRate.value = (run ? 1.04 : 0.96) * (0.97 + Math.random() * 0.06); // ?v=133 course naturelle, plus de hauteur forcee
-  var g = audioCtx.createGain(); g.gain.value = run ? 0.17 : 0.124; // ?v=133 volume pas -80%
+  var g = audioCtx.createGain(); g.gain.value = run ? 0.119 : 0.0868; // ?v=134 volume pas encore -30% (course 0,17->0,119, marche 0,124->0,0868)
   var lp133 = audioCtx.createBiquadFilter ? audioCtx.createBiquadFilter() : null;
   if (lp133) { lp133.type = 'lowpass'; lp133.frequency.value = run ? 1600 : 2200; src.connect(lp133); lp133.connect(g); }
   else src.connect(g);
