@@ -1152,13 +1152,13 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '129';
+var ASSET_VERSION = '130';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
   { key: 'studio',    label: 'Studio de la tour',  path: 'studio-interieur.glb',      size: 7993948 },
   { key: 'entree',    label: 'Entrée vitrée de la tour', path: 'entree-verre.glb',    size: 153164 },
-  { key: 'perso',     label: 'Personnage',         path: 'personnage-naya-v129.glb',  size: 8275560 }, // ?v=127 cou arriere/cote + bras gauche peau propre uniforme, pointes de pieds rentrees
+  { key: 'perso',     label: 'Personnage',         path: 'personnage-naya-v130.glb',  size: 8275560 }, // ?v=127 cou arriere/cote + bras gauche peau propre uniforme, pointes de pieds rentrees
   { key: 'versil',    label: 'Versil (Local MadRidaz)', path: 'personnage-versil-jeu.glb', size: 8732560 },
   { key: 'mobilier', label: 'Mobilier de la tour', path: 'mobilier-tour.glb', size: 6868868 },
   { key: 'streamer', label: 'Studio streamer + disque d\'or', path: 'studio-streamer.glb', size: 2756268 },  // ?v=30 : bureau réaliste ggajh151422 + chaise + plaque disque d'or
@@ -2143,7 +2143,8 @@ function vegExcluded71(v) {
     (v[1] >= 108 && v[1] <= 156 && v[2] >= -244 && v[2] <= -204) ||
     (v[1] >= 20 && v[1] <= 64 && v[2] >= -61 && v[2] <= -17) ||
     (v[1] >= 109 && v[1] <= 152 && v[2] >= -63 && v[2] <= -15) ||
-    (v[1] >= -99.5 && v[1] <= -85.8 && v[2] >= 182.4 && v[2] <= 190.1);
+    (v[1] >= -99.5 && v[1] <= -85.8 && v[2] >= 182.4 && v[2] <= 190.1) ||
+    (v[1] >= 115 && v[1] <= 158 && v[2] >= -289 && v[2] <= -247); // ?v=130 superette taille reelle: aucune vegetation dans le magasin
 }
 var VEGETATION_MANUAL = [
   [3, 56, 42, 0.4, 0.9, 0.9, 0.9, 55.6, 41.6, 56.4, 42.4, 8],
@@ -2563,7 +2564,7 @@ function buildCollidersAndSurfaces() {
   addRect(-6.7, 321.9, 5.8, 322.7, 0, 7); addRect(9.8, 321.9, 19.3, 322.7, 0, 7); // restaurant facade nord, porte x5.8..9.8
   addRect(-6.7, 322.7, -5.9, 363.2, 0, 7); addRect(18.5, 322.7, 19.3, 363.2, 0, 7); addRect(-6.7, 362.4, 19.3, 363.2, 0, 7);
   addRect(120.4, -273.6, 136, -272.8, 0, 7); addRect(143, -273.6, 154.9, -272.8, 0, 7); // superette facade nord, porte x136..143
-  addRect(120.4, -272.8, 121.2, -249.1, 0, 7); addRect(154.1, -272.8, 154.9, -249.1, 0, 7); addRect(120.4, -249.9, 154.9, -249.1, 0, 7);
+  addRect(120.4, -272.8, 121.2, -249.1, 0, 7); addRect(154.1, -272.8, 154.9, -249.1, 0, 7); addRect(120.4, -249.9, 154.9, -249.1, 0, 7); addSurface(120.4, -274, 154.9, -249.1, 0.10); // ?v=130 sol superette
   addRect(-98.3, 199.7, -90.7, 210.3, 0, 5.1); // ?v=90 garage derriere maison
   addRect(48.6, 331.1, 69, 331.9, 0, 10); addRect(75, 331.1, 95.4, 331.9, 0, 10); // restaurant2 facade nord, porte x69..75
   addRect(48.6, 331.9, 49.4, 371.1, 0, 10); addRect(94.6, 331.9, 95.4, 371.1, 0, 10); addRect(48.6, 370.3, 95.4, 371.1, 0, 10);
@@ -4337,7 +4338,8 @@ function applyAsset(key, gltf) {
           if (triMaxY > 0.35 && (
               triRectOverlap55(vx0, vz0, vx1, vz1, vx2, vz2, 44, 211, 126, 293) ||
               triRectOverlap55(vx0, vz0, vx1, vz1, vx2, vz2, 77, 158, 93, 222) ||
-              triRectOverlap55(vx0, vz0, vx1, vz1, vx2, vz2, -312, 244, 242, 260))) {
+              triRectOverlap55(vx0, vz0, vx1, vz1, vx2, vz2, -312, 244, 242, 260) ||
+              triRectOverlap55(vx0, vz0, vx1, vz1, vx2, vz2, 116, -288, 157, -248))) { // ?v=130 aucun batiment ville dans la superette
             removed53++; continue;
           }
           /* ?v=86 OUVERTURE METRO : le trottoir du pack ville est
@@ -5102,6 +5104,7 @@ function applyAsset(key, gltf) {
     ['Modern_Trash_can','Nyc_trash_can','Fire_hydrants_old','Mail_box_Blue','Mail_box_Green','Noparking_signs','Traffic signal']
       .forEach(function (nm) { tpl81[nm] = findNode(sc, nm); });
     DECOR_NY81.forEach(function (d) {
+      if (d[1] >= 115 && d[1] <= 158 && d[2] >= -289 && d[2] <= -247) return; // ?v=130 rien dans la superette
       var tpl = tpl81[d[0]]; if (!tpl) return;
       var c = tpl.clone(true);
       var sc81 = d[0] === 'Fire_hydrants_old' ? 1.15 : 1.25;
@@ -5133,6 +5136,7 @@ function applyAsset(key, gltf) {
        poteau inclus, base au sol, aucune lévitation). */
     var feuTpl81 = tpl81['Traffic signal'];
     if (feuTpl81) FEUX81.forEach(function (sp) {
+      if (sp[0] >= 115 && sp[0] <= 158 && sp[1] >= -289 && sp[1] <= -247) return; // ?v=130
       var f = feuTpl81.clone(true);
       f.name = 'FeuNY81'; f.scale.setScalar(1.25);
       f.position.set(sp[0], groundHeightAt(sp[0], sp[1], 0), sp[1]);
@@ -5335,7 +5339,7 @@ function applyAsset(key, gltf) {
        -> echelle 0,22 (29 x 36 m, haut. 4,1 m), parking inclus. */
     sc.name = 'SuperetteFabV90'; sc.userData.srtZone60 = 'out';
     sc.scale.setScalar(1.1); sc.rotation.y = Math.PI;
-    sc.position.set(135, 0.8, -282);
+    sc.position.set(135, -0.02, -282); // ?v=130 sol magasin y~0,10: pieds sur le carrelage, plus enfonce jusqu'a la taille
     sc.traverse(function (o) {
       if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = true;
         (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
@@ -5344,7 +5348,7 @@ function applyAsset(key, gltf) {
     scene.add(sc);
     registerPerf91(sc,138,-268,420);
     var ssgn90 = signMesh('SUPÉRETTE', 11, 1.8, '#0b7a43', true);
-    ssgn90.position.set(139.5, 8.2, -274.8); ssgn90.rotation.y = Math.PI; scene.add(ssgn90);
+    ssgn90.position.set(139.5, 7.4, -274.8); ssgn90.rotation.y = Math.PI; scene.add(ssgn90);
   } else if (key === 'hall-hopital-fab') {
     /* ?v=90 HALL HOPITAL FAB (hospital waiting room, licence
        Personnel gratuite) : remplace le hall existant a l'entree de
@@ -19300,7 +19304,7 @@ function ensureNight82() {
   var beamMat128 = new THREE.MeshBasicMaterial({ color: 0xffe9bb, transparent: true, opacity: 0,
     blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
   var beams128 = heads.map(function () {
-    var cone = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 2.15, 15.2, 14, 1, true), beamMat128);
+    var cone = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 0.08, 15.2, 14, 1, true), beamMat128) // ?v=130 bout large vers la route, pointe au phare;
     cone.name = 'FaisceauPhareVolumetriqueV128'; cone.frustumCulled = false; cone.renderOrder = 8;
     scene.add(cone); return cone;
   });
@@ -19332,11 +19336,16 @@ function updateNight82(dt) {
        tombe sur la chaussee devant le pare-chocs, quel que soit le
        modele conduit et son cap. */
     var side = i === 0 ? -0.72 : 0.72;
-    var hit94 = sedan.hit || { cz: 0, hz: 3.1 };
+    var hit94 = sedan.hit || { cx: 0, cz: 0, hz: 3.1 };
     var nose94 = (hit94.cz || 0) + (hit94.hz || 3.1);
-    sedan.group.updateMatrixWorld();
-    var src94 = sedan.group.localToWorld(new THREE.Vector3(side, 0.72, nose94 - 0.15));
-    var tgt94 = sedan.group.localToWorld(new THREE.Vector3(side * 1.15, -0.35, nose94 + 15));
+    /* ?v=130 phares refaits face route : vecteur cap du vehicule
+       (avant = sin/cos heading, meme convention que la conduite),
+       source au nez, cible 15 m droit devant sur la chaussee. */
+    var fx130 = Math.sin(sedan.heading), fz130 = Math.cos(sedan.heading);
+    var rx130 = Math.cos(sedan.heading), rz130 = -Math.sin(sedan.heading);
+    var cp130 = sedan.group.position, cx130 = hit94.cx || 0;
+    var src94 = new THREE.Vector3(cp130.x + fx130 * (nose94 - 0.15) + rx130 * (cx130 + side), cp130.y + 0.72, cp130.z + fz130 * (nose94 - 0.15) + rz130 * (cx130 + side));
+    var tgt94 = new THREE.Vector3(cp130.x + fx130 * (nose94 + 15) + rx130 * (cx130 + side * 1.15), cp130.y - 0.1, cp130.z + fz130 * (nose94 + 15) + rz130 * (cx130 + side * 1.15));
     sp.position.copy(src94);
     sp.target.position.copy(tgt94);
     sp.target.updateMatrixWorld();
@@ -19682,7 +19691,22 @@ function footstepSurface81() {
   if (rampInfo81(x, z) && player.position.y > 1) return 'beton';
   return 'herbe';
 }
-function playFootstep(run, indoor) {
+/* ?v=130 — PAS : SF-pas_gardien.mp3 fourni par Naya, boucle adaptee
+   a la vitesse (marche lente, course rapide), remplace la synthese. */
+var stepAudio130 = null;
+function updateSteps130(sp, run) {
+  if (!stepAudio130) {
+    stepAudio130 = new Audio('pas-gardien-v130.mp3?v=' + ASSET_VERSION);
+    stepAudio130.loop = true; stepAudio130.preload = 'auto';
+    window.__stepAudio130 = stepAudio130;
+  }
+  if (sp > 0.6) {
+    stepAudio130.playbackRate = Math.min(1.95, Math.max(0.72, sp / 2.6));
+    stepAudio130.volume = run ? 0.5 : 0.35;
+    if (stepAudio130.paused) { var p = stepAudio130.play(); if (p && p.catch) p.catch(function () {}); }
+  } else if (!stepAudio130.paused) stepAudio130.pause();
+}
+function playFootstep(run, indoor) { return; // ?v=130 remplace par SF-pas_gardien.mp3
   if (!audioCtx) return;
   var surf = footstepSurface81();
   var t = audioCtx.currentTime;
@@ -19740,7 +19764,7 @@ function updateMadRidazMusic129() {
     madridazMusic129.volume = 0;
     window.__madridazMusic129 = madridazMusic129;   // preuve d'audit
   }
-  var want = inside ? 0.52 : 0;
+  var want = inside ? 0.26 : 0; // ?v=130 volume baisse de 50% (0,52 -> 0,26)
   madridazMusic129.volume += (want - madridazMusic129.volume) * 0.045;
   if (inside && madridazMusic129.paused) {
     var p = madridazMusic129.play();
@@ -19751,7 +19775,25 @@ function updateMadRidazMusic129() {
     madridazMusic129.volume = 0;
   }
 }
+
+/* ?v=130 — SHADE RADIO EN VOITURE : le vrai flux de la radio en fond
+   des la montee en voiture, coupe a la sortie. */
+var carRadio130 = null;
+function updateCarRadio130() {
+  var inCar = S.started && S.mode === 'car' && !S.isInside;
+  if (!carRadio130) {
+    if (!inCar) return;
+    carRadio130 = new Audio('https://manager11.streamradio.fr:1715/stream');
+    carRadio130.preload = 'none'; carRadio130.volume = 0;
+    window.__carRadio130 = carRadio130; // preuve d'audit
+  }
+  var want = inCar ? 0.3 : 0; // fond, pas trop fort
+  carRadio130.volume += (want - carRadio130.volume) * 0.06;
+  if (inCar && carRadio130.paused) { var p = carRadio130.play(); if (p && p.catch) p.catch(function () {}); }
+  if (!inCar && carRadio130.volume < 0.004 && !carRadio130.paused) { carRadio130.pause(); carRadio130.volume = 0; }
+}
 function updateAudio(dt) {
+  updateCarRadio130(); // ?v=130 Shade Radio des la montee en voiture
   if (!audioCtx || !S.started) return;
   var indoor = !!S.isInside;
   if (cityGain) {
@@ -19767,12 +19809,14 @@ function updateAudio(dt) {
   /* Pas synchronisés sur les foulées (?v=28, clips intacts) : marche
      1,067 s/cycle à 1,59 m/s = pas de 0,85 m ; course 0,667 s/cycle
      à 5,1 m/s = pas de 1,70 m. La phase avance avec la distance. */
+  if (S.mode !== 'foot' && typeof stepAudio130 !== 'undefined' && stepAudio130 && !stepAudio130.paused) stepAudio130.pause();
   if (S.mode === 'foot' && !S.lying && !S.sitting && (!S.inputLocked || walkTarget)) {   // ?v=52 : pas aussi pendant l'approche boire/manger
     var sp = Math.max(playerSpeedMeasured, Math.hypot(moveVel.x, moveVel.z));
+    updateSteps130(sp, sp > 4.0);
     if (sp > 0.6) {
       var run = sp > 4.0;   // ?v=52 : même seuil que le clip « run » (x1,25)
       stepPhase += (sp * dt) / (run ? 1.70 : 0.85);
-      if (stepPhase >= 1) { stepPhase -= 1; playFootstep(run, indoor); }
+      if (stepPhase >= 1) stepPhase -= 1;
     }
   }
 }
