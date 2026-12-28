@@ -1062,7 +1062,7 @@ function sanitizeSave74(save) {
   save.guideStep = Math.floor(num(save.guideStep, 0, 0, 4));
   if (save.isInside !== 'metro' && (!save.isInside || !interiorById(save.isInside))) { // ?v=99 metro hors registre mais sauvegarde valide
     save.isInside = null; save.inStudioCell = false; save.inCinemaSalle = false;
-    if (save.player && !(save.player.x >= -240 && save.player.x <= 310 && Math.abs(save.player.z) <= 300)) save.player = null;   // ?v=81 : plage incluse
+    if (save.player && !(save.player.x >= -450 && save.player.x <= 312 && save.player.z >= -300 && save.player.z <= 445)) save.player = null;   // ?v=129 : toute la map, complexe sud inclus
   }
   if (save.isInside !== 'studio') save.inStudioCell = false;
   if (save.isInside !== 'cinema') save.inCinemaSalle = false;
@@ -1073,7 +1073,7 @@ function sanitizeSave74(save) {
   }
   if (save.car) {
     var c = save.car;
-    if (!isFinite(c.x) || !isFinite(c.z) || c.x < -240 || c.x > 310 || Math.abs(c.z) > 300) save.car = null;   // ?v=81
+    if (!isFinite(c.x) || !isFinite(c.z) || c.x < -450 || c.x > 312 || c.z < -300 || c.z > 445) save.car = null;   // ?v=129 : toute la map, complexe sud inclus
     else c.h = num(c.h, 0, -1e4, 1e4);
   }
   return save;
@@ -1152,13 +1152,13 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '128';
+var ASSET_VERSION = '129';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
   { key: 'studio',    label: 'Studio de la tour',  path: 'studio-interieur.glb',      size: 7993948 },
   { key: 'entree',    label: 'Entrée vitrée de la tour', path: 'entree-verre.glb',    size: 153164 },
-  { key: 'perso',     label: 'Personnage',         path: 'personnage-naya-v128.glb',  size: 8275560 }, // ?v=127 cou arriere/cote + bras gauche peau propre uniforme, pointes de pieds rentrees
+  { key: 'perso',     label: 'Personnage',         path: 'personnage-naya-v129.glb',  size: 8275560 }, // ?v=127 cou arriere/cote + bras gauche peau propre uniforme, pointes de pieds rentrees
   { key: 'versil',    label: 'Versil (Local MadRidaz)', path: 'personnage-versil-jeu.glb', size: 8732560 },
   { key: 'mobilier', label: 'Mobilier de la tour', path: 'mobilier-tour.glb', size: 6868868 },
   { key: 'streamer', label: 'Studio streamer + disque d\'or', path: 'studio-streamer.glb', size: 2756268 },  // ?v=30 : bureau réaliste ggajh151422 + chaise + plaque disque d'or
@@ -13952,7 +13952,7 @@ function updatePlayer(dt) {
     /* ?v=81 : limites de map dures à pied (jamais hors map/dessous). */
     if (!S.isInside) {
       player.position.x = clamp(player.position.x, -445, 308);   // ?v=81 : ville agrandie
-      player.position.z = clamp(player.position.z, -297, 297);
+      player.position.z = clamp(player.position.z, -297, 440);   // ?v=129 : meme limite sud qu'en voiture (BurgerPiz/restaurants accessibles a pied)
     }
   } else {
     // Entrée verrouillée / action en cours : la vitesse retombe à zéro
@@ -17976,7 +17976,7 @@ var MAP_PLACES = [
   { id: 'cafe', label: 'Café — à venir',       x: 20,   z: -85,  color: '#9aa7c7', future: true },
   { id: 'restaurant', label: 'Restaurant — à venir', x: -20, z: -123, color: '#9aa7c7', future: true }
 ];
-var MAP_BOUNDS = { x0: -240, x1: 240, z0: -300, z1: 300 };
+var MAP_BOUNDS = { x0: -240, x1: 240, z0: -300, z1: 445 };   // ?v=129 : carte jusqu'au complexe sud
 function mapProject(x, z, w, h) {
   return {
     x: (x - MAP_BOUNDS.x0) / (MAP_BOUNDS.x1 - MAP_BOUNDS.x0) * w,
@@ -19724,70 +19724,31 @@ function playFootstep(run, indoor) {
     o.start(t); o.stop(t + 0.1);
   }
 }
-/* ?v=81 — FOND INSTRUMENTAL WEST COAST du Local MadRidaz :
-   composition ORIGINALE synthétisée en WebAudio (basse, accords,
-   lead glissé, batterie) — aucun échantillon, aucun titre existant,
-   donc libre de droits par construction. 92 BPM, boucle 4 mesures,
-   fondu à l'entrée/sortie du local. */
-var westGain81 = null, westStep81 = 0, westNext81 = 0;
-function westNote81(freq, t, dur, type, vol, glideTo) {
-  var o = audioCtx.createOscillator(), g = audioCtx.createGain();
-  o.type = type; o.frequency.setValueAtTime(freq, t);
-  if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, t + dur * 0.85);
-  g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(vol, t + 0.02);
-  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g); g.connect(westGain81);
-  o.start(t); o.stop(t + dur + 0.05);
-}
-function westDrum81(kind, t) {
-  if (kind === 'kick') {
-    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.type = 'sine'; o.frequency.setValueAtTime(130, t);
-    o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
-    g.gain.setValueAtTime(0.5, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-    o.connect(g); g.connect(westGain81); o.start(t); o.stop(t + 0.25);
-  } else {
-    var src = audioCtx.createBufferSource(); src.buffer = noiseBuf;
-    src.playbackRate.value = kind === 'snare' ? 2.2 : 3.4;
-    var flt = audioCtx.createBiquadFilter();
-    flt.type = kind === 'snare' ? 'bandpass' : 'highpass';
-    flt.frequency.value = kind === 'snare' ? 1900 : 7000;
-    var g2 = audioCtx.createGain();
-    g2.gain.setValueAtTime(kind === 'snare' ? 0.20 : 0.045, t);
-    g2.gain.exponentialRampToValueAtTime(0.001, t + (kind === 'snare' ? 0.14 : 0.05));
-    src.connect(flt); flt.connect(g2); g2.connect(westGain81);
-    src.start(t, Math.random() * 2); src.stop(t + 0.2);
-  }
-}
-function updateWestCoast81() {
-  if (!audioCtx) return;
-  if (!westGain81) {
-    westGain81 = audioCtx.createGain(); westGain81.gain.value = 0;
-    westGain81.connect(audioMaster);
-    westNext81 = audioCtx.currentTime + 0.1;
-  }
+/* ?v=129 — MUSIQUE DU LOCAL MADRIDAZ : « G-Funk Whistle »,
+   musique de Naya fournie par lui le 2026-12-28. Elle remplace
+   l'ancien fond West Coast synthétisé. Lecture en boucle uniquement
+   dans le Local MadRidaz, fondu à l'entrée et à la sortie, pause
+   dehors puis reprise là où elle s'était arrêtée. */
+var madridazMusic129 = null;
+function updateMadRidazMusic129() {
   var inside = S.isInside === 'madridaz';
-  var want = inside ? 0.34 : 0;
-  westGain81.gain.value += (want - westGain81.gain.value) * 0.03;
-  if (westGain81.gain.value < 0.004 && !inside) { westNext81 = audioCtx.currentTime + 0.1; return; }
-  var spb = 60 / 92 / 4;   // double-croche à 92 BPM
-  var bassLine = [55, 0, 55, 0, 65.41, 0, 55, 0, 49, 0, 49, 0, 73.42, 0, 65.41, 0];
-  var chords = [[220, 261.63, 329.63], [174.61, 220, 261.63], [196, 246.94, 293.66], [164.81, 207.65, 246.94]];
-  while (westNext81 < audioCtx.currentTime + 0.35) {
-    var step = westStep81 % 64, bar = Math.floor(step / 16), s16 = step % 16;
-    var t = westNext81;
-    if (s16 % 4 === 0 || s16 === 7 || s16 === 10) westDrum81('kick', t);
-    if (s16 === 4 || s16 === 12) westDrum81('snare', t);
-    if (s16 % 2 === 0) westDrum81('hat', t);
-    var bf = bassLine[s16] * (bar === 3 ? 0.89 : 1);
-    if (bf) westNote81(bf, t, spb * 1.8, 'sine', 0.30);
-    if (s16 === 0 || s16 === 10)
-      chords[bar].forEach(function (f) { westNote81(f, t, spb * 7, 'triangle', 0.045); });
-    if (s16 === 6) westNote81(chords[bar][2] * 2, t, spb * 5, 'sine', 0.055, chords[bar][2] * 2.26);
-    if (s16 === 14) westNote81(chords[bar][1] * 2, t, spb * 3, 'sine', 0.045, chords[bar][1] * 1.78);
-    westStep81++; westNext81 += spb;
+  if (!madridazMusic129) {
+    if (!inside) return;
+    madridazMusic129 = new Audio('local-madridaz-g-funk-whistle-v129.mp3?v=' + ASSET_VERSION);
+    madridazMusic129.loop = true;
+    madridazMusic129.preload = 'auto';
+    madridazMusic129.volume = 0;
+    window.__madridazMusic129 = madridazMusic129;   // preuve d'audit
+  }
+  var want = inside ? 0.52 : 0;
+  madridazMusic129.volume += (want - madridazMusic129.volume) * 0.045;
+  if (inside && madridazMusic129.paused) {
+    var p = madridazMusic129.play();
+    if (p && p.catch) p.catch(function () {});   // réessai à la frame suivante si le navigateur attend un geste
+  }
+  if (!inside && madridazMusic129.volume < 0.004 && !madridazMusic129.paused) {
+    madridazMusic129.pause();
+    madridazMusic129.volume = 0;
   }
 }
 function updateAudio(dt) {
@@ -19797,7 +19758,7 @@ function updateAudio(dt) {
     var want = indoor ? 0.007 : 0.045;
     cityGain.gain.value += (want - cityGain.gain.value) * Math.min(1, dt * 2.5);
   }
-  updateWestCoast81();   // ?v=81 : fond West Coast du Local MadRidaz
+  updateMadRidazMusic129();   // ?v=129 : G-Funk Whistle de Naya dans le Local MadRidaz
   carPassTimer -= dt;
   if (carPassTimer <= 0) {
     carPassTimer = 7 + Math.random() * 12;
