@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
+    <link rel="preload" as="image" href="ecran-demarrage-v136.webp?v=136" fetchpriority="high" />
     <title>Shade Radio Tycoon — Nouveau jeu</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Archivo+Black&display=swap" rel="stylesheet" />
@@ -55,19 +56,42 @@
       .load-mini{margin-top:1.1rem;color:var(--ink-dim);font-size:.82rem;font-weight:700;min-height:1.2em;}
       .load-mini .ok{color:var(--good);} .load-mini .err{color:var(--warn);}
 
-      /* ---------- Vidéo d'intro (une seule fois, au chargement) ---------- */
-      #screen-intro{position:absolute;inset:0;z-index:90;background:var(--navy);
-        display:flex;align-items:center;justify-content:center;}
-      #screen-intro video{width:100%;height:100%;object-fit:contain;background:#04081f;display:block;cursor:pointer;}
-      .intro-btn{position:absolute;z-index:95;pointer-events:auto;cursor:pointer;border-radius:999px;font-weight:800;letter-spacing:.03em;}
-      #btn-intro-sound{left:1rem;bottom:calc(1rem + var(--bottom-pad));border:none;min-height:3rem;
-        background:linear-gradient(180deg,var(--gold2),var(--gold));color:#231600;
-        padding:.7rem 1.4rem;font-size:1rem;box-shadow:0 6px 0 var(--gold-dark),0 14px 30px rgba(0,0,0,.45);}
-      #btn-intro-sound:active{transform:translateY(3px);box-shadow:0 3px 0 var(--gold-dark);}
-      #btn-intro-skip{right:1rem;bottom:calc(1rem + var(--bottom-pad));min-height:2.6rem;
-        background:rgba(10,18,51,.72);color:var(--ink-dim);border:1.5px solid rgba(242,182,60,.55);
-        padding:.55rem 1.1rem;font-size:.85rem;}
-      #btn-intro-skip:hover{color:var(--gold2);border-color:var(--gold);}
+      /* ---------- ?v=136 Écran de démarrage (image + chargement) ----------
+         Remplace la vidéo d'intro : image plein écran en cover pendant
+         tout le chargement réel du monde, equaliser + % en bas centré,
+         aucun passage manuel. L'écran titre (JOUER) n'apparaît qu'à
+         « Monde prêt ! » (fondu), ou en repli si le moteur ne démarre pas. */
+      #screen-splash136{position:absolute;inset:0;z-index:90;background:#04081f;overflow:hidden;}
+      #screen-splash136 img.splash-img136{position:absolute;inset:0;width:100%;height:100%;
+        object-fit:cover;object-position:center;display:block;}
+      .splash-shade136{position:absolute;left:0;right:0;bottom:0;height:26%;pointer-events:none;
+        background:linear-gradient(180deg,rgba(4,8,31,0) 0%,rgba(4,8,31,.55) 55%,rgba(4,8,31,.88) 100%);}
+      .splash-load136{position:absolute;left:50%;transform:translateX(-50%);
+        bottom:calc(1.35rem + var(--bottom-pad));width:min(78vw,820px);text-align:center;pointer-events:none;}
+      .splash-txt136{color:var(--ink);font-weight:800;letter-spacing:.14em;text-transform:uppercase;
+        font-size:clamp(.78rem,1.6vw,1rem);text-shadow:0 2px 10px rgba(0,0,0,.85);margin:0 0 .5rem;}
+      .splash-txt136 .pct136{color:var(--gold2);}
+      /* ?v=136 equaliser de chargement : 48 barres verticales de hauteurs
+         variées, remplies de gauche à droite selon la progression réelle.
+         La barre en cours est remplie partiellement ; les barres déjà
+         atteintes pulsent légèrement comme un equaliser audio. */
+      .splash-eq136{display:flex;align-items:flex-end;justify-content:center;gap:clamp(2px,.45vw,5px);
+        height:3.4rem;padding:.55rem .8rem .6rem;border-radius:1rem;
+        background:linear-gradient(180deg,rgba(4,8,31,.30),rgba(4,8,31,.62));
+        border:1px solid rgba(242,182,60,.38);
+        box-shadow:0 8px 28px rgba(0,0,0,.50),inset 0 1px 0 rgba(255,255,255,.10);
+        backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);}
+      .splash-eq136 i{--fill136:0;flex:1 1 0;min-width:2px;border-radius:99px 99px 3px 3px;
+        background:
+          linear-gradient(0deg,#24c8e8 0%,var(--gold) 58%,#ff8a3d 100%)
+            left bottom / 100% calc(var(--fill136) * 100%) no-repeat,
+          rgba(255,255,255,.16);
+        box-shadow:0 0 calc(var(--fill136) * 9px) rgba(242,182,60,.55);
+        transform-origin:50% 100%;transition:--fill136 .22s ease;}
+      .splash-eq136 i.on136{animation:eq136 .72s ease-in-out infinite alternate;}
+      @keyframes eq136{from{transform:scaleY(.86);}to{transform:scaleY(1);}}
+      @media (prefers-reduced-motion:reduce){.splash-eq136 i.on136{animation:none;}}
+      #screen-splash136.splash-out136{opacity:0;transition:opacity .45s ease;pointer-events:none;}
 
       /* ---------- Écran BUT DU JEU ---------- */
       .card{background:var(--panel);border:1.5px solid var(--panel-line);border-radius:20px;max-width:min(92vw,620px);
@@ -318,55 +342,92 @@
         <div id="floaters"></div>
       </div>
 
-      <!-- Vidéo d'intro : jouée une seule fois, au chargement de la page,
-           AVANT l'écran titre (JOUER). Plein écran 16:9, letterbox sur
-           fond bleu nuit. L'écran titre n'apparaît qu'après la fin de la
-           vidéo ou son passage manuel (bouton, clic, Échap/Entrée). -->
-      <div id="screen-intro">
-        <video id="intro-video" src="intro.mp4?v=84" autoplay muted playsinline preload="auto"></video>
-        <button type="button" class="intro-btn" id="btn-intro-sound">🔊 Son</button>
-        <button type="button" class="intro-btn" id="btn-intro-skip">Passer l'intro ▸</button>
+      <!-- ?v=136 Écran de démarrage : image plein écran (cover) pendant
+           tout le chargement réel du monde, equaliser + % en bas centré.
+           Aucun passage manuel (clic/touche ignorés) : l'écran titre
+           (JOUER) n'apparaît qu'à « Monde prêt ! », ou en repli si le
+           moteur 3D ne démarre pas (filets ci-dessous). -->
+      <div id="screen-splash136" role="status" aria-label="Chargement du monde">
+        <img class="splash-img136" id="splash-img136" src="ecran-demarrage-v136.webp?v=136" alt="" fetchpriority="high" />
+        <div class="splash-shade136"></div>
+        <div class="splash-load136">
+          <p class="splash-txt136" id="splash-txt136">Chargement du monde… <span class="pct136" id="splash-pct136">0 %</span></p>
+          <div class="splash-eq136" id="splash-eq136" role="progressbar" aria-label="Progression du chargement" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+        </div>
       </div>
       <script>
-      /* ?v=84 — intro autonome : enregistree avant le script principal.
-         En v83, vendor/three.min.js en 404 tuait le script principal
-         (ReferenceError THREE ligne SKY74) avant initIntro() : aucun
-         handler, intro impossible a passer. Ici le passage ne depend
-         plus du moteur 3D. */
+      /* ?v=136 — écran de démarrage autonome : enregistré avant le script
+         principal, comme l'ancien filet d'intro ?v=84. Le passage à
+         l'écran titre ne dépend pas du moteur 3D, mais il n'est plus
+         manuel : seul le script principal le déclenche, à « Monde prêt ! »
+         (checkLoadFinished -> endSplash136). Filets anti-blocage : si le
+         script principal n'a même pas démarré après 25 s (CDN mort), ou si
+         le monde n'est pas prêt après 120 s (le chien de garde du boot
+         force « Monde prêt » à 100 s), on révèle l'écran titre et son état. */
       (function () {
-        window.__introSkipped84 = false;
-        function endIntro84() {
-          if (window.__introSkipped84) return;
-          window.__introSkipped84 = true;
-          var v = document.getElementById('intro-video');
-          if (v) { try { v.pause(); } catch (e) {} }
-          var s = document.getElementById('screen-intro');
-          if (s) { s.classList.add('hidden'); s.style.display = 'none'; }
-          if (typeof window.__syncIntroDone84 === 'function') window.__syncIntroDone84();
+        window.__splashDone136 = false;
+        window.__splashMain136 = false;
+        function endSplash136() {
+          if (window.__splashDone136) return;
+          window.__splashDone136 = true;
+          var s = document.getElementById('screen-splash136');
+          if (s) {
+            s.classList.add('splash-out136');
+            setTimeout(function () { s.style.display = 'none'; }, 500);
+          }
         }
-        window.__endIntro84 = endIntro84;
-        var skip = document.getElementById('btn-intro-skip');
-        var sound = document.getElementById('btn-intro-sound');
-        var video = document.getElementById('intro-video');
-        if (skip) {
-          skip.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); endIntro84(); });
-          skip.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); endIntro84(); });
+        window.__endSplash136 = endSplash136;
+        /* Equaliser construit tout de suite, avant le moteur 3D : il est
+           visible dès la première image. refreshLoadUI() du script
+           principal appelle ensuite __setSplashEq136(pct) avec la vraie
+           progression (octets + fichiers appliqués, plafond 99 %). */
+        var eq136 = document.getElementById('splash-eq136');
+        var eqBars136 = [];
+        var eqHeights136 = [34,58,42,76,52,92,64,44,82,56,100,68,48,88,60,38,
+                            72,96,54,80,46,66,90,58,40,78,62,98,50,84,44,70,
+                            94,56,36,74,88,52,64,100,48,82,60,42,76,54,68,46];
+        if (eq136) {
+          eqHeights136.forEach(function (h, i) {
+            var bar = document.createElement('i');
+            bar.style.height = h + '%';
+            bar.style.animationDelay = (-(i % 12) * 0.061) + 's';
+            bar.style.animationDuration = (0.58 + (i % 7) * 0.055) + 's';
+            eq136.appendChild(bar);
+            eqBars136.push(bar);
+          });
         }
-        if (video) {
-          video.addEventListener('click', endIntro84);
-          video.addEventListener('ended', endIntro84);
+        var eqLastPct136 = -1;
+        window.__setSplashEq136 = function (pct) {
+          pct = Math.max(0, Math.min(100, Math.round(pct || 0)));
+          if (pct === eqLastPct136) return;
+          eqLastPct136 = pct;
+          if (eq136) {
+            eq136.setAttribute('aria-valuenow', String(pct));
+            eq136.setAttribute('data-pct136', String(pct));
+          }
+          var filled136 = pct / 100 * eqBars136.length;
+          eqBars136.forEach(function (bar, i) {
+            var fill = Math.max(0, Math.min(1, filled136 - i));
+            bar.style.setProperty('--fill136', String(fill));
+            bar.classList.toggle('on136', fill > 0);
+          });
+        };
+        window.__setSplashEq136(0);
+        var img = document.getElementById('splash-img136');
+        function imgFallback136() {
+          if (!img || img.getAttribute('data-fallback136')) return; // fond bleu nuit + barre : jamais bloquant
+          img.setAttribute('data-fallback136', '1');
+          img.src = 'assets/ecran-demarrage-v136.webp?v=136';
         }
-        if (sound) sound.addEventListener('click', function (e) {
-          e.stopPropagation();
-          if (!video) return;
-          video.muted = !video.muted;
-          if (!video.muted) { video.volume = 1; var p = video.play(); if (p && p.catch) p.catch(function () {}); }
-          this.textContent = video.muted ? '🔊 Son' : '🔇 Muet';
-        });
-        document.addEventListener('keydown', function (e) {
-          if (window.__introSkipped84) return;
-          if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); endIntro84(); }
-        }, true);
+        if (img) {
+          img.addEventListener('error', imgFallback136);
+          /* Audit ?v=136 : le preload du <head> peut avoir déjà échoué
+             avant l'enregistrement de l'écouteur (404 immédiat) et
+             l'événement error ne se rejoue pas : on teste aussi l'état. */
+          if (img.complete && img.naturalWidth === 0) imgFallback136();
+        }
+        setTimeout(function () { if (!window.__splashMain136) endSplash136(); }, 25000);
+        setTimeout(endSplash136, 120000);
       })();
       </script>
 
@@ -463,6 +524,7 @@
     <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/DRACOLoader.js"></script>
     <script>
 'use strict';
+window.__splashMain136 = true; // ?v=136 : le script principal a démarré (filet écran de démarrage)
 /* =====================================================================
    SHADE RADIO TYCOON — NOUVEAU JEU (étape 1 : monde + interactions de base)
    ---------------------------------------------------------------------
@@ -1157,9 +1219,9 @@ var SRT2 = {
 /* PASSE ?v=29 — ANTI-CACHE PERMANENT (photo de Naya : il voyait encore
    l'ancien personnage, le GLB ?v=28 portait le même nom de fichier et
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
-   (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
+   (GLB, textures, logo, image de démarrage) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '135';
+var ASSET_VERSION = '136';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -1245,7 +1307,7 @@ function buildLoadUI() {
   });
 }
 function refreshLoadUI() {
-  var sum = 0, errors = [];
+  var sum = 0, errors = [], settled136 = 0;
   FILES.forEach(function (f) {
     var L = loaded[f.key];
     sum += Math.min(L.loadedBytes, f.size);
@@ -1258,8 +1320,14 @@ function refreshLoadUI() {
       row.classList.toggle('done', L.status === 'done');
     }
     if (L.status === 'error') errors.push(f.label);
+    if (L.status === 'done' || L.status === 'error') settled136++;
   });
-  var pct = Math.round(100 * sum / TOTAL_SIZE);
+  /* ?v=136 progression honnête, partagée par l'écran de démarrage,
+     l'accueil et l'écran de chargement détaillé : octets téléchargés
+     (80 %) + fichiers réellement appliqués ou remplacés (20 %).
+     Plafond 99 % tant que le monde n'est pas prêt : jamais un 100 %
+     figé pendant le décodage Draco / l'application des assets. */
+  var pct = loadFinished ? 100 : Math.min(99, Math.floor(100 * (0.8 * sum / TOTAL_SIZE + 0.2 * settled136 / FILES.length)));
   $('load-total-bar').style.width = pct + '%';
   var note = 'Téléchargement des fichiers 3D… ' + (sum / 1048576).toFixed(1) + ' / ' + (TOTAL_SIZE / 1048576).toFixed(1) + ' Mo';
   if (errors.length) note += ' — <span class="err">Échec : ' + errors.join(', ') + '. Le jeu continue sans ce fichier (éléments de remplacement affichés).</span>';
@@ -1269,6 +1337,13 @@ function refreshLoadUI() {
     if (loadFinished) home.innerHTML = errors.length ? '<span class="err">Monde prêt (avec fichiers de remplacement).</span>' : '<span class="ok">Monde prêt !</span>';
     else home.textContent = 'Chargement du monde… ' + pct + ' %';
   }
+  /* ?v=136 equaliser + % de l'écran de démarrage, même progression. */
+  var spPct136 = $('splash-pct136'), spTxt136 = $('splash-txt136');
+  if (typeof window.__setSplashEq136 === 'function') window.__setSplashEq136(pct);
+  if (spPct136) spPct136.textContent = pct + ' %';
+  if (spTxt136 && loadFinished) spTxt136.innerHTML = errors.length
+    ? 'Monde prêt (avec fichiers de remplacement) ! <span class="pct136">100 %</span>'
+    : 'Monde prêt ! <span class="pct136">100 %</span>';
   if (loadFinished) {
     var b = $('btn-start');
     b.disabled = false;
@@ -1286,6 +1361,9 @@ function checkLoadFinished() {
        (confirmé PC de Naya + navigateur de vérification). Désormais :
        UI d'abord, bitmap protégé, précompilation différée et légère. */
     refreshLoadUI();
+    /* ?v=136 : « Monde prêt ! 100 % » visible un court instant sur
+       l'image, puis fondu vers l'écran titre JOUER existant. */
+    setTimeout(endSplash136, 700);
     try { buildGuideBitmap(); } catch (e) { if (window.console) console.warn('[SRT] bitmap guide', e); }
     setTimeout(function () { try { prewarmShaders60(); } catch (e) {} }, 4000);
     if (pendingStart) startGame();
@@ -20224,10 +20302,10 @@ function render132(){
 
 function animate() {
   requestAnimationFrame(animate);
-  /* ?v=84 : intro/accueil/chargement sont opaques — aucun rendu 3D
-     avant le démarrage. Le thread principal reste libre pour le clic
-     « Passer l'intro » et le décodage des assets (avant : scène
-     entière rendue derrière l'intro, clics retardés). */
+  /* ?v=84, repris ?v=136 : démarrage/accueil/chargement sont opaques
+     — aucun rendu 3D avant le démarrage. Le thread principal reste
+     libre pour le décodage des assets (avant : scène entière rendue
+     derrière l'écran de démarrage, chargement ralenti). */
   if (!S.started) { if (clock) clock.getDelta(); return; }
   /* ?v=92 : temps REEL. Avant, dt plafonne a 0,04 s lisse : a
      10 FPS le jeu avancait a 40 % de sa vitesse = l'impression de
@@ -20553,77 +20631,24 @@ function startGame() {
   SRT2.emit('start', {});
 }
 
-/* ---------- Vidéo d'intro (une seule fois, au chargement de la page) ----------
-   L'écran titre (JOUER) n'apparaît qu'après la fin de la vidéo ou son
-   passage manuel. Démarrage en muet (l'autoplay sonore est interdit par
-   les navigateurs), bouton « 🔊 Son » pour activer l'audio en cours de
-   lecture. Passage : bouton « Passer l'intro », clic sur la vidéo, ou
-   touche Échap/Entrée. Repli : si intro.mp4 ne charge pas, on réessaie
-   sous assets/intro.mp4 (même double chemin que le chargeur 3D), puis
-   on passe directement à l'écran titre après un court délai — l'intro
-   ne bloque jamais le jeu. Elle ne se rejoue jamais dans la session :
-   endIntro() est définitif et rien ne réaffiche #screen-intro. */
-var introDone = false;
-window.__syncIntroDone84 = function () { introDone = true; };
-if (window.__introSkipped84) introDone = true;
-function endIntro() {
-  if (introDone) { var s0 = $('screen-intro'); if (s0) s0.classList.add('hidden'); return; }
-  introDone = true;
-  window.__introSkipped84 = true;
-  var v = $('intro-video');
-  if (v) { try { v.pause(); } catch (e) {} }
-  var s = $('screen-intro');
-  if (s) s.classList.add('hidden');
+/* ---------- ?v=136 Écran de démarrage (image, plus de vidéo) ----------
+   L'image reste plein écran pendant tout le chargement réel du monde
+   (equaliser + % alimentés par refreshLoadUI), puis fondu vers
+   l'écran titre JOUER existant à « Monde prêt ! » (checkLoadFinished).
+   Aucun passage manuel. endSplash136() est définitif : rien ne
+   réaffiche #screen-splash136 dans la session. */
+var splashDone136 = false;
+function endSplash136() {
+  if (splashDone136) return;
+  splashDone136 = true;
+  if (typeof window.__endSplash136 === 'function') window.__endSplash136();
+  else { var s = $('screen-splash136'); if (s) s.style.display = 'none'; }
 }
-function initIntro() {
-  var v = $('intro-video');
-  var wrap = $('screen-intro');
-  if (!v || !wrap) { introDone = true; return; }
-  var triedAssetsPath = false;
-  var started = false;   // la lecture a réellement démarré
-  var gotData = false;   // des données vidéo arrivent (chargement en cours)
-  var watchdog = null;
-  function failover() {
-    if (introDone) return;
-    if (!triedAssetsPath) {
-      triedAssetsPath = true;
-      v.src = 'assets/intro.mp4?v=' + ASSET_VERSION;
-      var p = v.play(); if (p && p.catch) p.catch(function () {});
-      armWatchdog();
-      return;
-    }
-    setTimeout(endIntro, 400);
-  }
-  function armWatchdog() {
-    if (watchdog) clearTimeout(watchdog);
-    watchdog = setTimeout(function () {
-      if (introDone || started) return;
-      if (gotData) { armWatchdog(); return; } // ça charge encore : on laisse sa chance à la vidéo
-      failover();                              // silence réseau total : repli
-    }, 6000);
-  }
-  v.addEventListener('playing', function () { started = true; });
-  v.addEventListener('loadeddata', function () { gotData = true; });
-  v.addEventListener('progress', function () { gotData = true; });
-  v.addEventListener('ended', endIntro);
-  v.addEventListener('error', failover, true);
-  v.addEventListener('click', endIntro);
-  $('btn-intro-skip').addEventListener('click', function (e) { e.stopPropagation(); endIntro(); });
-  $('btn-intro-sound').addEventListener('click', function (e) {
-    e.stopPropagation();
-    v.muted = !v.muted;
-    if (!v.muted) {
-      v.volume = 1;
-      if (v.paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
-    }
-    this.textContent = v.muted ? '🔊 Son' : '🔇 Muet';
-  });
-  document.addEventListener('keydown', function (e) {
-    if (introDone) return;
-    if (e.key === 'Escape' || e.key === 'Enter') endIntro();
-  });
-  var p0 = v.play(); if (p0 && p0.catch) p0.catch(function () {});
-  armWatchdog();
+function initSplash136() {
+  /* Rien à brancher : ni clic, ni touche, ni bouton. Si le filet
+     autonome a déjà révélé l'accueil (CDN lent ou mort), l'écran de
+     démarrage ne doit jamais revenir par-dessus. */
+  if (window.__splashDone136) splashDone136 = true;
 }
 
 /* ---------- Flux des écrans + menu ---------- */
@@ -20779,11 +20804,12 @@ function initUI() {
   decodeIGrids();
   buildLoadUI();
   initUI();
-  initIntro();
+  initSplash136();
   initJoystick();
   if (typeof THREE === 'undefined' || !THREE.GLTFLoader || !THREE.DRACOLoader) {
     $('load-note').innerHTML = '<span class="err">three.js n\'a pas pu être chargé depuis le CDN. Vérifie ta connexion puis recharge la page.</span>';
     $('home-load-status').innerHTML = '<span class="err">Erreur de chargement du moteur 3D (CDN).</span>';
+    endSplash136(); // ?v=136 : ne jamais piéger derrière l'image si le moteur CDN est mort
     return;
   }
   /* ?v=62 — GARDE-FOU DUR : en ?v=60/?v=61, une ReferenceError dans
@@ -20815,7 +20841,10 @@ function initUI() {
   clock = new THREE.Clock();
   safeBoot62('animate', animate);
   if (gltfLoader) FILES.forEach(loadOneFile);
-  else FILES.forEach(function (f) { loaded[f.key].status = 'error'; try { applyFallback(f.key); } catch (e) {} });
+  else {
+    FILES.forEach(function (f) { loaded[f.key].status = 'error'; try { applyFallback(f.key); } catch (e) {} });
+    checkLoadFinished(); // ?v=136 : monde prêt (remplaçants) tout de suite, pas au chien de garde de 100 s
+  }
   refreshLoadUI();
   if (bootErrors62.length) {
     var bn62 = $('load-note');
