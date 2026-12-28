@@ -1152,7 +1152,7 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '130';
+var ASSET_VERSION = '132';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
@@ -5925,9 +5925,9 @@ function hideOldDesk() {
    passe, le poids total ne bouge quasiment pas.
    ===================================================================== */
 function lam(color, opts) {
-  var o = { color: color };
+  var o = { color: color, roughness: 0.85, metalness: 0.0 };
   if (opts) for (var k in opts) o[k] = opts[k];
-  return new THREE.MeshLambertMaterial(o);
+  return new THREE.MeshStandardMaterial(o);   // ?v=132 PBR partout, plus de Lambert procedural
 }
 function pbox(w, h, d, mat, x, y, z, parent) {
   var ms = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -19792,8 +19792,37 @@ function updateCarRadio130() {
   if (inCar && carRadio130.paused) { var p = carRadio130.play(); if (p && p.catch) p.catch(function () {}); }
   if (!inCar && carRadio130.volume < 0.004 && !carRadio130.paused) { carRadio130.pause(); carRadio130.volume = 0; }
 }
+/* ?v=131 — SON DE CONDUITE fourni par Naya (freesound inside car
+   driving) : demarrage a la montee en voiture (repart du debut),
+   hauteur et volume suivent la vitesse, ralenti a l'arret dans la
+   voiture, fondu et coupure a la sortie. */
+var carDrive131 = null, carDriveWas131 = false;
+function updateCarDrive131() {
+  var inCar = S.started && S.mode === 'car' && !S.isInside;
+  if (!carDrive131) {
+    if (!inCar) return;
+    carDrive131 = new Audio('conduite-voiture-v131.mp3?v=' + ASSET_VERSION);
+    carDrive131.loop = true; carDrive131.preload = 'auto'; carDrive131.volume = 0;
+    try { carDrive131.preservesPitch = false; } catch (e) {}
+    window.__carDrive131 = carDrive131; // preuve d'audit
+  }
+  if (inCar && !carDriveWas131) {           // demarrage : repart du debut
+    try { carDrive131.currentTime = 0; } catch (e) {}
+    carDrive131.playbackRate = 0.62;        // ralenti au demarrage
+  }
+  carDriveWas131 = inCar;
+  var sp = inCar && sedan ? Math.abs(sedan.speed || 0) : 0;   // m/s
+  var k = Math.min(1, sp / 24);             // 0 arret -> 1 pleine vitesse (~86 km/h)
+  var wantRate = 0.62 + k * 0.83;           // 0,62 ralenti -> 1,45 pleine vitesse
+  carDrive131.playbackRate += (wantRate - carDrive131.playbackRate) * 0.05;
+  var wantVol = inCar ? 0.16 + k * 0.39 : 0;   // 0,16 ralenti -> 0,55 roule
+  carDrive131.volume += (wantVol - carDrive131.volume) * 0.06;
+  if (inCar && carDrive131.paused) { var p = carDrive131.play(); if (p && p.catch) p.catch(function () {}); }
+  if (!inCar && carDrive131.volume < 0.004 && !carDrive131.paused) { carDrive131.pause(); carDrive131.volume = 0; }
+}
 function updateAudio(dt) {
   updateCarRadio130(); // ?v=130 Shade Radio des la montee en voiture
+  updateCarDrive131(); // ?v=131 son de conduite selon vitesse
   if (!audioCtx || !S.started) return;
   var indoor = !!S.isInside;
   if (cityGain) {
@@ -19919,6 +19948,178 @@ function freezeStatic92() {
   window.__frozen92 = frozen;
   return frozen;
 }
+
+/* ?v=132 PBR + BLOOM NUIT (demande Naya).
+   PBR : environnement PMREM ciel applique a toute la scene (les
+   materiaux avec envMap propre le gardent), Lambert/Phong convertis
+   en MeshStandardMaterial, diffuse en sRGB + anisotropie, relief
+   (bump derive de la diffuse) et carte de rugosite derivee de la
+   luminance quand le modele n'en fournit pas. Les vraies cartes
+   normale/rugosite des GLB ne sont jamais ecrasees. Passe periodique
+   bornee pour les assets charges tard, cache par image.
+   BLOOM : chaine maison legere (three 0.147 UMD sans postprocessing
+   CDN propre) — rendu scene, passe lumineuse, flou gaussien demi-
+   resolution, composite. Actif la nuit seulement (force pilotee par
+   nightFactor82), aucun cout le jour, HUD DOM intact, etalonnage
+   CSS GTA conserve par-dessus le canvas. */
+var pbr132Stats={passes:0,standard:0,converted:0,withMap:0,bumpAdded:0,roughAdded:0,envScene:false};
+var pbr132RoughCache=(typeof WeakMap!=='undefined')?new WeakMap():null;
+var pbr132RoughFail=(typeof WeakSet!=='undefined')?new WeakSet():null;
+function pbr132CopyTransform132(dst,src){
+  dst.wrapS=src.wrapS; dst.wrapT=src.wrapT;
+  dst.repeat.copy(src.repeat); dst.offset.copy(src.offset);
+  if(src.center&&dst.center)dst.center.copy(src.center);
+  dst.rotation=src.rotation||0; dst.flipY=src.flipY;
+  dst.encoding=THREE.LinearEncoding; dst.anisotropy=4; dst.needsUpdate=true;
+  return dst;
+}
+function pbr132RoughTex132(src){
+  var img=src&&src.image;
+  if(!img||!(img.width||img.videoWidth))return null;
+  if(pbr132RoughFail&&pbr132RoughFail.has(img))return 'fail';
+  var base=pbr132RoughCache?pbr132RoughCache.get(img):null;
+  if(!base){
+    try{
+      var w=Math.min(256,img.width||img.videoWidth),h=Math.max(1,Math.round(w*((img.height||img.videoHeight)/(img.width||img.videoWidth))));
+      h=Math.min(256,h);
+      var cv=document.createElement('canvas');cv.width=w;cv.height=h;
+      var ctx=cv.getContext('2d');ctx.drawImage(img,0,0,w,h);
+      var d=ctx.getImageData(0,0,w,h),px=d.data;
+      for(var i=0;i<px.length;i+=4){
+        var lum=(px[i]*0.299+px[i+1]*0.587+px[i+2]*0.114)/255;
+        var rough=Math.round(232-lum*62);   // sombre = rugueux, clair = un peu plus lisse
+        px[i]=px[i+1]=px[i+2]=rough;px[i+3]=255;
+      }
+      ctx.putImageData(d,0,0);
+      base=new THREE.CanvasTexture(cv);
+      if(pbr132RoughCache)pbr132RoughCache.set(img,base);
+    }catch(e){ if(pbr132RoughFail)pbr132RoughFail.add(img); return 'fail'; }
+  }
+  return pbr132CopyTransform132(base.clone(),src);
+}
+function pbr132UpgradeMat132(m,budget){
+  if(!m)return m;
+  if(m.userData&&m.userData.pbr132)return m;
+  var out=m;
+  if(m.isMeshLambertMaterial||m.isMeshPhongMaterial){
+    out=new THREE.MeshStandardMaterial({
+      name:m.name||'',color:m.color?m.color.clone():0xffffff,map:m.map||null,
+      emissive:m.emissive?m.emissive.clone():0x000000,emissiveMap:m.emissiveMap||null,
+      transparent:!!m.transparent,opacity:(m.opacity===undefined?1:m.opacity),
+      side:m.side,alphaTest:m.alphaTest||0,depthWrite:m.depthWrite!==false,
+      visible:m.visible!==false,flatShading:!!m.flatShading,vertexColors:!!m.vertexColors,
+      fog:m.fog!==false,roughness:0.85,metalness:0.0});
+    pbr132Stats.converted++;
+  }
+  if(!(out.isMeshStandardMaterial||out.isMeshPhysicalMaterial))return out;
+  pbr132Stats.standard++;
+  var ready=true;
+  if(out.map){
+    pbr132Stats.withMap++;
+    out.map.encoding=THREE.sRGBEncoding;
+    var maxAniso=renderer&&renderer.capabilities?renderer.capabilities.getMaxAnisotropy():8;
+    out.map.anisotropy=Math.min(8,maxAniso||8);
+    var img=out.map.image;
+    if(!img||!(img.width||img.videoWidth))ready=false;
+    else{
+      if(!out.normalMap&&!out.bumpMap&&!(out.transparent&&out.opacity<0.95)){
+        out.bumpMap=pbr132CopyTransform132(out.map.clone(),out.map);
+        out.bumpScale=0.018; pbr132Stats.bumpAdded++;
+      }
+      if(!out.roughnessMap&&budget.n>0){
+        var rt=pbr132RoughTex132(out.map);
+        if(rt&&rt!=='fail'){
+          out.roughnessMap=rt;
+          out.roughness=Math.max(0.35,Math.min(1,(out.roughness===undefined?0.85:out.roughness)/0.78));
+          pbr132Stats.roughAdded++; budget.n--;
+        }
+      }else if(!out.roughnessMap)ready=false;
+    }
+  }
+  if(!out.envMap&&out.envMapIntensity>0.38)out.envMapIntensity=0.38;
+  out.needsUpdate=true;
+  if(ready){out.userData=out.userData||{};out.userData.pbr132=true;}
+  return out;
+}
+function upgradePBR132(){
+  if(!scene||!renderer)return;
+  if(!scene.environment){scene.environment=ensureSkyEnv();pbr132Stats.envScene=!!scene.environment;}
+  var budget={n:60};
+  scene.traverse(function(o){
+    if(!o.isMesh||!o.material)return;
+    if(Array.isArray(o.material))o.material=o.material.map(function(m){return pbr132UpgradeMat132(m,budget);});
+    else o.material=pbr132UpgradeMat132(o.material,budget);
+  });
+  pbr132Stats.passes++;
+  window.__pbr132=pbr132Stats;
+}
+var bloom132=null;
+function ensureBloom132(){
+  if(!renderer)return null;
+  var size=renderer.getDrawingBufferSize(new THREE.Vector2());
+  var w=Math.max(2,size.x),h=Math.max(2,size.y);
+  if(bloom132&&bloom132.w===w&&bloom132.h===h)return bloom132;
+  if(bloom132){bloom132.rtScene.dispose();bloom132.rtA.dispose();bloom132.rtB.dispose();}
+  function rt(rw,rh,depth,samples){
+    return new THREE.WebGLRenderTarget(rw,rh,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,
+      format:THREE.RGBAFormat,type:THREE.UnsignedByteType,depthBuffer:!!depth,stencilBuffer:false,
+      samples:samples||0,encoding:THREE.LinearEncoding});
+  }
+  var hw=Math.max(2,w>>1),hh=Math.max(2,h>>1);
+  var geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,2,0,0,2],2));
+  var vert='varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}';
+  function sh(frag,uniforms){return new THREE.ShaderMaterial({vertexShader:vert,fragmentShader:frag,
+    uniforms:uniforms,depthTest:false,depthWrite:false});}
+  var matBright=sh('varying vec2 vUv;uniform sampler2D tDiffuse;'+
+    'void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;float l=dot(c,vec3(0.299,0.587,0.114));'+
+    'float m=smoothstep(0.55,0.88,l);gl_FragColor=vec4(c*m,1.0);}',
+    {tDiffuse:{value:null}});
+  var matBlur=sh('varying vec2 vUv;uniform sampler2D tDiffuse;uniform vec2 uDir;'+
+    'void main(){vec3 c=texture2D(tDiffuse,vUv).rgb*0.227027;'+
+    'c+=(texture2D(tDiffuse,vUv+uDir*1.3846).rgb+texture2D(tDiffuse,vUv-uDir*1.3846).rgb)*0.316216;'+
+    'c+=(texture2D(tDiffuse,vUv+uDir*3.2308).rgb+texture2D(tDiffuse,vUv-uDir*3.2308).rgb)*0.070270;'+
+    'gl_FragColor=vec4(c,1.0);}',
+    {tDiffuse:{value:null},uDir:{value:new THREE.Vector2(1/hw,0)}});
+  var matComp=sh('varying vec2 vUv;uniform sampler2D tDiffuse;uniform sampler2D tBloom;uniform float uStrength;'+
+    'void main(){vec3 c=texture2D(tDiffuse,vUv).rgb+texture2D(tBloom,vUv).rgb*uStrength;'+
+    'gl_FragColor=vec4(c,1.0);\n#include <encodings_fragment>\n}',
+    {tDiffuse:{value:null},tBloom:{value:null},uStrength:{value:0}});
+  var quadScene=new THREE.Scene();
+  var quad=new THREE.Mesh(geo,matBright);quad.frustumCulled=false;quadScene.add(quad);
+  bloom132={w:w,h:h,hw:hw,hh:hh,rtScene:rt(w,h,true,4),rtA:rt(hw,hh,false,0),rtB:rt(hw,hh,false,0),
+    quadScene:quadScene,quad:quad,quadCam:new THREE.OrthographicCamera(-1,1,1,-1,0,1),
+    matBright:matBright,matBlur:matBlur,matComp:matComp};
+  return bloom132;
+}
+function render132(){
+  var nf=window.nightFactor82||0;
+  var t=Math.max(0,Math.min(1,(nf-0.12)/0.73));
+  var strength=t*t*(3-2*t)*0.5;
+  window.__bloom132={nightFactor:+nf.toFixed(3),strength:+strength.toFixed(3),active:strength>0.01};
+  if(strength<=0.01){renderer.render(scene,camera);return;}
+  var b=ensureBloom132();
+  if(!b){renderer.render(scene,camera);return;}
+  renderer.setRenderTarget(b.rtScene);renderer.render(scene,camera);
+  b.quad.material=b.matBright;b.matBright.uniforms.tDiffuse.value=b.rtScene.texture;
+  renderer.setRenderTarget(b.rtA);renderer.render(b.quadScene,b.quadCam);
+  for(var i=0;i<2;i++){
+    var step=i?2.2:1.0;
+    b.quad.material=b.matBlur;b.matBlur.uniforms.tDiffuse.value=b.rtA.texture;
+    b.matBlur.uniforms.uDir.value.set(step/b.hw,0);
+    renderer.setRenderTarget(b.rtB);renderer.render(b.quadScene,b.quadCam);
+    b.matBlur.uniforms.tDiffuse.value=b.rtB.texture;
+    b.matBlur.uniforms.uDir.value.set(0,step/b.hh);
+    renderer.setRenderTarget(b.rtA);renderer.render(b.quadScene,b.quadCam);
+  }
+  b.quad.material=b.matComp;
+  b.matComp.uniforms.tDiffuse.value=b.rtScene.texture;
+  b.matComp.uniforms.tBloom.value=b.rtA.texture;
+  b.matComp.uniforms.uStrength.value=strength;
+  renderer.setRenderTarget(null);renderer.render(b.quadScene,b.quadCam);
+}
+
 function animate() {
   requestAnimationFrame(animate);
   /* ?v=84 : intro/accueil/chargement sont opaques — aucun rendu 3D
@@ -19988,7 +20189,8 @@ function animate() {
     if (carMoving94 || (frameCount60 & 1) === 0) renderer.shadowMap.needsUpdate = true;
   }
   safeStep('wall-fade', function () { updateWallFade(dt); });    // PASSE CORRECTIVE : transparence des murs occlusants en intérieur — APRÈS updateCamera, sur la position caméra finale de la frame (la caméra ne bouge pas pour ça)
-  if (renderer) renderer.render(scene, camera);
+  if (frameCount60 === 2 || (frameCount60 % 600) === 0) safeStep('pbr132', upgradePBR132);   // ?v=132 PBR assets tardifs
+  if (renderer) render132();   // ?v=132 bloom nuit, direct le jour
 }
 
 /* ---------- Initialisation ---------- */
@@ -20015,6 +20217,7 @@ function initScene() {
   $('gl').appendChild(renderer.domElement);
 
   scene = new THREE.Scene();
+  scene.environment = ensureSkyEnv();   // ?v=132 PBR : reflets d'environnement pour tout le jeu
   scene.background = new THREE.Color(0x8ec9ee);       // ciel bleu cartoon
   buildSky();                                          // ?v=25 : nuages, soleil visible, avions (extérieur)
   scene.fog = new THREE.Fog(0xa8d2f2, 160, 780);
