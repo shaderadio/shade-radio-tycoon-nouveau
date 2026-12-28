@@ -1152,13 +1152,13 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '127';
+var ASSET_VERSION = '128';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
   { key: 'studio',    label: 'Studio de la tour',  path: 'studio-interieur.glb',      size: 7993948 },
   { key: 'entree',    label: 'Entrée vitrée de la tour', path: 'entree-verre.glb',    size: 153164 },
-  { key: 'perso',     label: 'Personnage',         path: 'personnage-naya-v127.glb',  size: 8275560 }, // ?v=127 cou arriere/cote + bras gauche peau propre uniforme, pointes de pieds rentrees
+  { key: 'perso',     label: 'Personnage',         path: 'personnage-naya-v128.glb',  size: 8275560 }, // ?v=127 cou arriere/cote + bras gauche peau propre uniforme, pointes de pieds rentrees
   { key: 'versil',    label: 'Versil (Local MadRidaz)', path: 'personnage-versil-jeu.glb', size: 8732560 },
   { key: 'mobilier', label: 'Mobilier de la tour', path: 'mobilier-tour.glb', size: 6868868 },
   { key: 'streamer', label: 'Studio streamer + disque d\'or', path: 'studio-streamer.glb', size: 2756268 },  // ?v=30 : bureau réaliste ggajh151422 + chaise + plaque disque d'or
@@ -1208,11 +1208,11 @@ var FILES = [
   { key: 'montagne-falaise-massive-fab', label: 'Falaise nordique massive', path: 'montagne-falaise-massive-fab.glb', size: 181388 }, // ?v=90 vrai Fab, textures 8K -> 1024
   { key: 'rochers-mousse-fab', label: 'Rochers mousse', path: 'rochers-mousse-fab.glb', size: 177716 }, // ?v=90 vrai Fab, herbe/mousse extraite pour pelouse
   { key: 'montagne-fab', label: 'Montagne Fab', path: 'montagne-fab.glb', size: 24292 }, // ?v=90 vrai Fab 60487a72
-  { key: 'restaurant-fab', label: 'Restaurant Burger Pizza', path: 'restaurant-fab.glb', size: 3031952 }, // ?v=90 vrai Fab gratuit CC-BY, textures -> 512
-  { key: 'superette-fab', label: 'Supérette', path: 'superette-fab.glb', size: 2146880 }, // ?v=90 vrai Fab CC-BY 6twelve, textures -> 512
+  { key: 'restaurant-fab', label: 'Restaurant Burger Pizza', path: 'restaurant-fab-v128.glb', size: 1619992 }, // ?v=90 vrai Fab gratuit CC-BY, textures -> 512
+  { key: 'superette-fab', label: 'Supérette', path: 'superette-fab-v128.glb', size: 1393852 }, // ?v=90 vrai Fab CC-BY 6twelve, textures -> 512
   { key: 'hall-hopital-fab', label: 'Hall de l\'hôpital', path: 'hall-hopital-fab.glb', size: 595148 }, // ?v=90 vrai Fab licence Personnel gratuite (jeu non lucratif), simplify+draco
   { key: 'garage-maison-fab', label: 'Garage derrière la maison', path: 'garage-maison-fab.glb', size: 2539268 }, // ?v=90 Old Man's Garage Fab, 434 Mo -> simplify/textures512/draco
-  { key: 'restaurant2-fab', label: 'Deuxième restaurant', path: 'restaurant2-fab.glb', size: 550640 }, // ?v=90 vrai Fab licence Personnel gratuite, simplify+draco
+  { key: 'restaurant2-fab', label: 'Deuxième restaurant', path: 'restaurant2-fab-v128.glb', size: 512708 }, // ?v=90 vrai Fab licence Personnel gratuite, simplify+draco
   { key: 'salon-colorful', label: 'Salon Colorful Designer', path: 'salon-colorful-v107.glb', size: 2418876 }, // ?v=106 ensemble Fab Drive de Naya : meuble TV + TV + canape + table basse + tapis
   { key: 'plante-salon', label: 'Grande plante salon', path: 'plante-salon-v108.glb', size: 1979224 }, // ?v=108 monstera Mint.gg CC0
   { key: 'cuisine-colorful', label: 'Cuisine Colorful Designer', path: 'cuisine-colorful-v112.glb', size: 2238456 }, // ?v=109 cuisine Fab Drive de Naya entre les deux fenetres sud
@@ -2558,10 +2558,15 @@ function buildCollidersAndSurfaces() {
     var r = (code <= 3) ? (code === 1 ? 0.45 : 0.35) * sc : 0.55 * sc;          // tronc / buisson
     addRect(v[1] - r, v[2] - r, v[1] + r, v[2] + r, 0, code <= 3 ? 2.5 : 1.2);
   });
-  addRect(-8, 322, 36, 352, 0, 7); // ?v=90 restaurant Fab sud, entree/parking nord libres
-  addRect(122, -288, 148, -262, 0, 4.5); // ?v=90 superette pres MadRidaz, entree nord libre
+  /* ?v=128 batiments Fab a taille reelle (dioramas recadres, terrain
+     maquette retire) : murs solides, entrees nord praticables. */
+  addRect(-6.7, 321.9, 5.8, 322.7, 0, 7); addRect(9.8, 321.9, 19.3, 322.7, 0, 7); // restaurant facade nord, porte x5.8..9.8
+  addRect(-6.7, 322.7, -5.9, 363.2, 0, 7); addRect(18.5, 322.7, 19.3, 363.2, 0, 7); addRect(-6.7, 362.4, 19.3, 363.2, 0, 7);
+  addRect(120.4, -273.6, 136, -272.8, 0, 7); addRect(143, -273.6, 154.9, -272.8, 0, 7); // superette facade nord, porte x136..143
+  addRect(120.4, -272.8, 121.2, -249.1, 0, 7); addRect(154.1, -272.8, 154.9, -249.1, 0, 7); addRect(120.4, -249.9, 154.9, -249.1, 0, 7);
   addRect(-98.3, 199.7, -90.7, 210.3, 0, 5.1); // ?v=90 garage derriere maison
-  addRect(54, 322, 90, 350, 0, 8); // ?v=90 deuxieme restaurant, entree nord libre
+  addRect(48.6, 331.1, 69, 331.9, 0, 10); addRect(75, 331.1, 95.4, 331.9, 0, 10); // restaurant2 facade nord, porte x69..75
+  addRect(48.6, 331.9, 49.4, 371.1, 0, 10); addRect(94.6, 331.9, 95.4, 371.1, 0, 10); addRect(48.6, 370.3, 95.4, 371.1, 0, 10);
   addV74Colliders();   // ?v=74 : tours/stade/parking/parc/échangeur/jardinières
 }
 /* ?v=36 — grille du showroom MadRidaz (IGRIDS[4], cellule 0,25 m,
@@ -2898,7 +2903,12 @@ function groundHeightAt(x, z, py) {
      les pieds ; sur la chaussée réelle, il pose les pieds sur le voile
      asphalte de Naya (y = 0,022). */
   if (py > -20 && py < 2) {
-    if (rectIndexHitV48(sidewalkIndexV48, x, z)) g = Math.max(g, 0.12);
+    /* ?v=128 emprise des deux pieds : un trottoir sous une partie du
+       pied porte tout le personnage, plus d'enfoncement au bord. */
+    var surTrottoir128 = rectIndexHitV48(sidewalkIndexV48, x, z) ||
+      rectIndexHitV48(sidewalkIndexV48, x - 0.34, z) || rectIndexHitV48(sidewalkIndexV48, x + 0.34, z) ||
+      rectIndexHitV48(sidewalkIndexV48, x, z - 0.34) || rectIndexHitV48(sidewalkIndexV48, x, z + 0.34);
+    if (surTrottoir128) g = Math.max(g, 0.125);
     else if (rectIndexHitV48(roadIndexV48, x, z)) g = Math.max(g, 0.022);
   }
   /* ?v=81 : tablier/rampes échangeur — on monte dessus, on ne
@@ -5307,34 +5317,34 @@ function applyAsset(key, gltf) {
        sud, entre diner et stade, entree face a la route retour z296.
        Modele diorama 408 x 270 m natif -> echelle 0,14 (57 x 38 m). */
     sc.name = 'RestaurantFabV90'; sc.userData.srtZone60 = 'out';
-    sc.scale.setScalar(0.14); sc.rotation.y = Math.PI;
-    sc.position.set(14, 0.25, 336);
+    sc.scale.setScalar(1.1); sc.rotation.y = Math.PI;
+    sc.position.set(10, 0.18, 352);
     sc.traverse(function (o) {
       if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = true;
         (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
           if (mt) { mt.metalness = 0; mt.needsUpdate = true; } }); }
     });
     scene.add(sc);
-    registerPerf91(sc,14,336,380);
+    registerPerf91(sc,6,343,420);
     var rsgn90 = signMesh('RESTAURANT', 15, 2.2, '#8c1d40', true);
-    rsgn90.position.set(14, 6.2, 315.5); rsgn90.rotation.y = Math.PI; scene.add(rsgn90);
+    rsgn90.position.set(7.8, 8.6, 320.8); rsgn90.rotation.y = Math.PI; scene.add(rsgn90);
   } else if (key === 'superette-fab') {
     /* ?v=90 SUPERETTE FAB CC-BY (6twelve) pres du Local MadRidaz :
        parcelle sud libre (aucun batiment a supprimer), entree face
        nord vers le Local et la rue est. Diorama 132 x 165 m natif
        -> echelle 0,22 (29 x 36 m, haut. 4,1 m), parking inclus. */
     sc.name = 'SuperetteFabV90'; sc.userData.srtZone60 = 'out';
-    sc.scale.setScalar(0.22); sc.rotation.y = Math.PI;
-    sc.position.set(135, 0.22, -274);
+    sc.scale.setScalar(1.1); sc.rotation.y = Math.PI;
+    sc.position.set(135, 0.8, -282);
     sc.traverse(function (o) {
       if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = true;
         (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
           if (mt) { mt.metalness = 0; mt.needsUpdate = true; } }); }
     });
     scene.add(sc);
-    registerPerf91(sc,135,-274,380);
+    registerPerf91(sc,138,-268,420);
     var ssgn90 = signMesh('SUPÉRETTE', 11, 1.8, '#0b7a43', true);
-    ssgn90.position.set(135, 5.4, -255.5); ssgn90.rotation.y = Math.PI; scene.add(ssgn90);
+    ssgn90.position.set(139.5, 8.2, -274.8); ssgn90.rotation.y = Math.PI; scene.add(ssgn90);
   } else if (key === 'hall-hopital-fab') {
     /* ?v=90 HALL HOPITAL FAB (hospital waiting room, licence
        Personnel gratuite) : remplace le hall existant a l'entree de
@@ -5371,17 +5381,17 @@ function applyAsset(key, gltf) {
        entree face nord vers la route retour z296. Natif 92 x 96 m,
        haut. 19 -> echelle 0,42 (39 x 40 m, haut. 8 m). */
     sc.name = 'Restaurant2FabV90'; sc.userData.srtZone60 = 'out';
-    sc.scale.setScalar(0.42); sc.rotation.y = Math.PI;
-    sc.position.set(72, 0.2, 336);
+    sc.scale.setScalar(0.55); sc.rotation.y = Math.PI;
+    sc.position.set(72, 0.05, 348);
     sc.traverse(function (o) {
       if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = true;
         (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mt) {
           if (mt) { mt.metalness = 0; mt.needsUpdate = true; } }); }
     });
     scene.add(sc);
-    registerPerf91(sc,72,336,380);
+    registerPerf91(sc,72,348,420);
     var r2sgn90 = signMesh('RESTAURANT', 13, 2.0, '#14532d', true);
-    r2sgn90.position.set(72, 7.2, 315.5); r2sgn90.rotation.y = Math.PI; scene.add(r2sgn90);
+    r2sgn90.position.set(72, 11.4, 329.8); r2sgn90.rotation.y = Math.PI; scene.add(r2sgn90);
   } else if (key === 'salon-colorful') {
     /* ?v=106 ensemble salon du pack Fab Colorful Designer (Drive de
        Naya), extrait du baked : meuble TV + TV contre le mur ouest
@@ -11855,10 +11865,18 @@ function ensureVersilWalkClip() {
             }
           } else if (prop === 'quaternion') {
             var corr = restV.quat.clone().multiply(restP.quat.clone().invert());
+            /* ?v=128 pieds Versil comme avant : les clips greffes ne
+               doivent pas heriter des pointes rentrees du joueur
+               (?v=127, pied droit ?v=128). Contre-rotation autour du
+               tibia : gauche -22 deg, droit +17 deg. */
+            var piedVersil128 = bone === 'mixamorigLeftFoot' ? -22 : (bone === 'mixamorigRightFoot' ? 17 : 0);
+            var axeTibia128 = restV.pos.clone().normalize();
+            var qPied128 = new THREE.Quaternion().setFromAxisAngle(axeTibia128, piedVersil128 * Math.PI / 180);
             var q = new THREE.Quaternion();
             for (var k2 = 0; k2 + 3 < vals.length; k2 += 4) {
               q.set(vals[k2], vals[k2 + 1], vals[k2 + 2], vals[k2 + 3]);
               q.premultiply(corr);
+              if (piedVersil128) q.premultiply(qPied128);
               vals[k2] = q.x; vals[k2 + 1] = q.y; vals[k2 + 2] = q.z; vals[k2 + 3] = q.w;
             }
           } else if (prop === 'scale') {
@@ -13970,7 +13988,7 @@ function updatePlayer(dt) {
     var gy = groundHeightAt(player.position.x, player.position.z, player.position.y);
     /* ?v=48 : montée visible mais douce sur le trottoir (0,12 m),
        descente amortie — plus de snap ni de pieds enfoncés. */
-    if (gy > player.position.y) player.position.y = Math.min(gy, player.position.y + 2.4 * dt);
+    if (gy > player.position.y) player.position.y = (gy - player.position.y <= 0.16) ? gy : Math.min(gy, player.position.y + 2.4 * dt); // ?v=128 pose immediate sur trottoir
     else player.position.y = Math.max(gy, player.position.y - 14 * dt);
   }
   /* ?v=52 — CAUSE DU GLISSEMENT boire/manger : busyAction posé avant
@@ -19279,7 +19297,14 @@ function ensureNight82() {
     scene.add(sp); scene.add(sp.target);
     heads.push(sp);
   });
-  night82 = { stars: stars, moon: moon, halo: halo, heads: heads };
+  var beamMat128 = new THREE.MeshBasicMaterial({ color: 0xffe9bb, transparent: true, opacity: 0,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  var beams128 = heads.map(function () {
+    var cone = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 2.15, 15.2, 14, 1, true), beamMat128);
+    cone.name = 'FaisceauPhareVolumetriqueV128'; cone.frustumCulled = false; cone.renderOrder = 8;
+    scene.add(cone); return cone;
+  });
+  night82 = { stars: stars, moon: moon, halo: halo, heads: heads, beams: beams128, beamMat: beamMat128 };
   if (skyGroup) { skyGroup.add(stars); skyGroup.add(moon); skyGroup.add(halo); }
   else { scene.add(stars); scene.add(moon); scene.add(halo); }
 }
@@ -19315,7 +19340,15 @@ function updateNight82(dt) {
     sp.position.copy(src94);
     sp.target.position.copy(tgt94);
     sp.target.updateMatrixWorld();
+    var beam128 = night82.beams && night82.beams[i];
+    if (beam128) {
+      var dir128 = tgt94.clone().sub(src94);
+      beam128.position.copy(src94).add(tgt94).multiplyScalar(0.5);
+      beam128.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir128.clone().normalize());
+    }
   });
+  if (night82.beamMat) night82.beamMat.opacity = on ? 0.085 * Math.min(1, Math.max(0, (nf - 0.18) / 0.6)) : 0;
+  if (night82.beams) night82.beams.forEach(function (b128) { b128.visible = !!on; });
 }
 
 var GYM81_POS = { x: 2200, y: -60, z: 0 };
