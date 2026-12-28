@@ -23,7 +23,18 @@
       button{font-family:inherit;cursor:pointer;min-height:2.25rem;}
       #app{position:fixed;inset:0;}
       #gl{position:absolute;inset:0;}
-      #gl canvas{display:block;}
+      #gl canvas{display:block;
+        /* ?v=123 etalonnage film americain esprit GTA (demande Naya) :
+           saturation chaude, contraste doux, noirs profonds. Le filtre
+           ne touche que le canvas 3D, jamais le HUD ni les ecrans. */
+        filter:saturate(1.22) contrast(1.08) brightness(1.03) sepia(.14) hue-rotate(-5deg);}
+      /* Split-tone teal/orange + vignettage cinema, au-dessus du canvas
+         (z 10) et sous le HUD (z 20), sans capter les clics. */
+      #etalonnage123{position:absolute;inset:0;z-index:10;pointer-events:none;
+        background:linear-gradient(180deg,rgba(255,170,70,.55) 0%,rgba(255,170,70,0) 42%,rgba(0,95,105,0) 58%,rgba(0,95,105,.55) 100%);
+        mix-blend-mode:soft-light;}
+      #vignettage123{position:absolute;inset:0;z-index:11;pointer-events:none;
+        background:radial-gradient(ellipse at center,rgba(0,0,0,0) 52%,rgba(8,14,24,.30) 100%);}
 
       /* ---------- Écrans plein cadre ---------- */
       .screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -236,6 +247,8 @@
   <body>
     <div id="app">
       <div id="gl"></div>
+      <div id="etalonnage123"></div>
+      <div id="vignettage123"></div>
 
       <!-- HUD -->
       <div id="hud" class="hidden">
@@ -486,7 +499,7 @@ var HOUSE_POS = { x: -92.65, z: 186.24 };      // origine du groupe maison (cent
 var HOUSE_ANCHOR = { x: HOUSE_POS.x, z: HOUSE_POS.z - 5.34, h: Math.PI }; // ?v=53 suite : entrée NORD face à la rue du modèle (z 180,9), sortie face route, accès direct sans contourner par le garage/l'arrière
 var PLAYER_START = { x: -101.45, z: 179.7, h: 0 };  // devant le portail de la maison
 var CHAR_SCALE = 2.10;                         // modèle haut de 1,0 -> 2,10 m dans le jeu
-var PLAYER_SCALE = 2.10 / 1.90307;             // ?v=118 nouveau perso NAYA NEW PERSO haut de 1,903 m -> 2,10 m
+var PLAYER_SCALE = 2.10 / 1.90486;             // ?v=124 perso Pink Shades haut de 1,905 m -> 2,10 m
 /* PASSE ?v=28 — PERSONNAGE « MIXAMO PUR » validé par Naya (« c'est
    parfait, mets-le dans le jeu ») : le GLB joueur est désormais le
    personnage exactement tel qu'il l'a envoyé via Mixamo, textures
@@ -1139,13 +1152,13 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '121';
+var ASSET_VERSION = '124';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
   { key: 'studio',    label: 'Studio de la tour',  path: 'studio-interieur.glb',      size: 7993948 },
   { key: 'entree',    label: 'Entrée vitrée de la tour', path: 'entree-verre.glb',    size: 153164 },
-  { key: 'perso',     label: 'Personnage',         path: 'personnage-naya-v118.glb',  size: 7601740 }, // ?v=118 nouveau perso corrige (poches/cotes blouson), animations existantes retargetees
+  { key: 'perso',     label: 'Personnage',         path: 'personnage-naya-v124.glb',  size: 8399220 }, // ?v=124 perso Pink Shades Swagger T-Pose naya.fbx, couleurs origine, animations existantes retargetees
   { key: 'versil',    label: 'Versil (Local MadRidaz)', path: 'personnage-versil-jeu.glb', size: 8732560 },
   { key: 'mobilier', label: 'Mobilier de la tour', path: 'mobilier-tour.glb', size: 6868868 },
   { key: 'streamer', label: 'Studio streamer + disque d\'or', path: 'studio-streamer.glb', size: 2756268 },  // ?v=30 : bureau réaliste ggajh151422 + chaise + plaque disque d'or
@@ -6656,6 +6669,16 @@ function buildHouseShell() {   // ?v=36 : mobilier réel = mobilier-maison.glb, 
   panneauPapier116(7.88, 0.01, 9.06, -1.875, 7.88, 5.12, -2.12, 13, -1.88);    // nord (cloison P2)
   panneauPapier116(0.01, 5.28, 5.125, 0.76, 5.28, 4.88, -1.88, 5.12, 3.4);    // ouest, nord de la porte
   panneauPapier116(0.01, 3.5, 5.125, 6.75, 3.5, 4.88, 5.0, 5.12, 8.5);        // ouest, sud de la porte
+  /* ?v=122 disque d'or Gradur (image 599106B4 de Naya) dans un
+     cadre noir au-dessus du bureau de la chambre (mur nord, centre
+     x=8,8 au-dessus des ecrans, image portrait 9:16 telle quelle). */
+  var cadreGradur122 = pbox(0.96, 1.66, 0.06, std({ color: 0x0a0a0c, roughness: 0.55, metalness: 0.1 }), 8.8, 2.62, -1.845, G);
+  cadreGradur122.name = 'CadreDisqueOrGradurV122';
+  registerFadeWall(cadreGradur122, HX(5.12), HZ(-2.12), HX(13), HZ(-1.88), 'maison');
+  var photoGradur122 = new THREE.Mesh(new THREE.PlaneGeometry(0.84375, 1.5),
+    new THREE.MeshStandardMaterial({ map: houseTex('maison-disque-or-gradur-v122.jpg', true, 1, 1), roughness: 0.85 }));
+  photoGradur122.position.set(8.8, 2.62, -1.81); photoGradur122.name = 'PhotoDisqueOrGradurV122'; G.add(photoGradur122);
+  registerFadeWall(photoGradur122, HX(5.12), HZ(-2.12), HX(13), HZ(-1.88), 'maison');
   // (Cloison P1 SUPPRIMÉE : l'ouest est un seul espace ouvert.)
   // Cloison P2 est (z = -2, x[5 ; 13]) PLEINE — l'ancien jour x[8,0 ; 9,6] est bouché : bain au nord, chambre au sud
   wall(5.12, -2.12, 13, -1.88, wallCuisine); wains(5.12, -2.12, 13, -1.88, 'N', lowBain, white); wains(5.12, -2.12, 13, -1.88, 'S', lowChambre, white);
@@ -19938,7 +19961,7 @@ function initScene() {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;   // ?v=74 : contraste HDR léger demandé par Naya (ACES, +0,05, sans blanc écrêté)
+  renderer.toneMappingExposure = 1.10;   // ?v=123 etalonnage film americain GTA : ACES un peu plus ouvert, hautes lumieres chaudes sans blanc ecrete
   $('gl').appendChild(renderer.domElement);
 
   scene = new THREE.Scene();
