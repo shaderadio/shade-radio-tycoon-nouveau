@@ -1152,13 +1152,13 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '125';
+var ASSET_VERSION = '127';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
   { key: 'studio',    label: 'Studio de la tour',  path: 'studio-interieur.glb',      size: 7993948 },
   { key: 'entree',    label: 'Entrée vitrée de la tour', path: 'entree-verre.glb',    size: 153164 },
-  { key: 'perso',     label: 'Personnage',         path: 'personnage-naya-v125.glb',  size: 8368940 }, // ?v=125 bras rapproches, tatouage bras gauche retire, doigts affines, poils cou arriere retires
+  { key: 'perso',     label: 'Personnage',         path: 'personnage-naya-v127.glb',  size: 8275560 }, // ?v=127 cou arriere/cote + bras gauche peau propre uniforme, pointes de pieds rentrees
   { key: 'versil',    label: 'Versil (Local MadRidaz)', path: 'personnage-versil-jeu.glb', size: 8732560 },
   { key: 'mobilier', label: 'Mobilier de la tour', path: 'mobilier-tour.glb', size: 6868868 },
   { key: 'streamer', label: 'Studio streamer + disque d\'or', path: 'studio-streamer.glb', size: 2756268 },  // ?v=30 : bureau réaliste ggajh151422 + chaise + plaque disque d'or
@@ -11817,14 +11817,24 @@ function ensureVersilWalkClip() {
            nulle part » : greffe brute ?v=43, Versil sous le sol
            pendant toute la marche, visible seulement à l'arrivée
            quand son clip greeting propre reprenait).
-           - positions des os enfants : constantes = repos Versil
-             (les offsets joueur sont en cm, ceux de Versil en m) ;
-           - position des hanches : (x, -z, y) x 0,005012 — passage
-             Z-up cm -> Y-up m, vérifié sur le repos : le repos
-             joueur [0,-3,4,-80,7] donne [0, 0,405, -0,017], le
-             repos Versil réel est [0, 0,405, -0,013] ;
+           - positions des os enfants : constantes = repos Versil ;
+           - position des hanches : (x, -z, y) x facteur, passage
+             Z-up -> Y-up. ?v=126 (retour Naya : Versil dans le sol
+             jusqu'au ventre) : le facteur n'est PLUS codé en dur.
+             L'ancien joueur était en cm (repos hanches z=-80,7,
+             facteur 0,005012) ; le nouveau personnage ?v=124 est
+             en mètres (z=-0,917) : avec l'ancien facteur les
+             hanches greffées tombaient à y~0,004 au lieu de 0,405,
+             d'où le ventre au sol en marche et assis au bureau,
+             alors que ses clips natifs (greeting, talk...) restaient
+             à la bonne hauteur. Facteur calculé des repos :
+             reposVersil.y / |reposJoueur.z| (0,405/80,7 avant,
+             0,405/0,917 maintenant) — insensible aux unités.
            - rotations : q' = reposVersil x reposJoueur^-1 x q ;
            - échelles : 1. */
+        var hipsRestP = playerBoneRest['mixamorigHips'], hipsRestV = versilBoneRest['mixamorigHips'];
+        var hipsScale126 = (hipsRestP && hipsRestV && Math.abs(hipsRestP.pos.z) > 1e-6)
+          ? hipsRestV.pos.y / Math.abs(hipsRestP.pos.z) : 0.005012;
         clip.tracks.forEach(function (track) {
           var dot = track.name.lastIndexOf('.');
           var bone = track.name.slice(0, dot).replace(/[^A-Za-z0-9]/g, '');
@@ -11836,9 +11846,9 @@ function ensureVersilWalkClip() {
             for (var k = 0; k + 2 < vals.length; k += 3) {
               if (bone === 'mixamorigHips') {
                 var px = vals[k], py = vals[k + 1], pz = vals[k + 2];
-                vals[k] = px * 0.005012;
-                vals[k + 1] = -pz * 0.005012;
-                vals[k + 2] = py * 0.005012;
+                vals[k] = px * hipsScale126;
+                vals[k + 1] = -pz * hipsScale126;
+                vals[k + 2] = py * hipsScale126;
               } else {
                 vals[k] = restV.pos.x; vals[k + 1] = restV.pos.y; vals[k + 2] = restV.pos.z;
               }
@@ -12346,6 +12356,8 @@ function versilInteract(kind) {
   var dist = Math.hypot(player.position.x - versil.position.x, player.position.z - versil.position.z);
   if (dist > 3.8) return false;
   versilLife = null;
+  versil.position.y = MADRIDAZ_FLOOR;   // ?v=126 : debout (il pouvait être assis à son bureau, +0,13)
+  versil.rotation.x = 0;
   versilPendingGreeting = false;   // ?v=55 : interaction directe avant l'accueil = accueil sans objet pour cette entrée
   S.busyAction = true; S.inputLocked = true; S.poseAction = 'versil-' + kind;
   versilInteractState = { kind: kind, phase: 'approach', t: 0, step: 0, path: null, seg: 1,
