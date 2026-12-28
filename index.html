@@ -922,7 +922,7 @@ function decodeGrid() {
     var vegMaskRects71 = (typeof VEGETATION_PLACEMENTS !== 'undefined' && typeof vegExcluded71 === 'function')
       ? VEGETATION_PLACEMENTS.concat(VEGETATION_MANUAL).filter(vegExcluded71)
           .map(function (v) { return [v[7], v[8], v[9], v[10]]; }) : [];
-    [[115, -237, 149, -206], [108, -217, 116, -206], [124, 258, 176, 300], [-54, 258, -26, 298], [22.8, -58.5, 61.4, -19.5], [111, -61, 150, -17]].concat(TOWERS67.map(towerParcel67)).concat(BANLIEUE_ROADS67.map(function (r) { return [r.x0 - 3.2, r.z0 - 3.2, r.x1 + 3.2, r.z1 + 3.2]; })).concat(CLEAN_RECTS69).concat(packRects56).concat(fountainRects71).concat(vegMaskRects71).forEach(function (rc) {   // ?v=57 hôpital/aire de jeux + ?v=58 parcelle mairie dégagées
+    [[115, -237, 149, -206], [108, -217, 116, -206], [116, -290, 158, -245], [124, 258, 176, 300], [-54, 258, -26, 298], [22.8, -58.5, 61.4, -19.5], [111, -61, 150, -17]].concat(TOWERS67.map(towerParcel67)).concat(BANLIEUE_ROADS67.map(function (r) { return [r.x0 - 3.2, r.z0 - 3.2, r.x1 + 3.2, r.z1 + 3.2]; })).concat(CLEAN_RECTS69).concat(packRects56).concat(fountainRects71).concat(vegMaskRects71).forEach(function (rc) {   // ?v=57 hôpital/aire de jeux + ?v=58 parcelle mairie dégagées
       /* ?v=56 : itération par INDICES de cellules (bornes incluses) —
          l'ancien pas de 1 m depuis une borne fractionnaire ratait
          les cellules de bord des emprises voitures. */
@@ -1159,13 +1159,13 @@ var SRT2 = {
    son navigateur servait l'ancien en cache). Toutes les URLs d'assets
    (GLB, textures, logo, vidéo d'intro) portent ?v=ASSET_VERSION :
    incrémenter à CHAQUE version publiée, plus jamais d'ancien fichier. */
-var ASSET_VERSION = '132';
+var ASSET_VERSION = '133';
 var FILES = [
   { key: 'ville',     label: 'Ville',              path: 'ville-grande.glb',          size: 8584012 },
   { key: 'maison',    label: 'Maison du joueur',   path: 'maison-joueur.glb',         size: 2700980 },
   { key: 'studio',    label: 'Studio de la tour',  path: 'studio-interieur.glb',      size: 7993948 },
   { key: 'entree',    label: 'Entrée vitrée de la tour', path: 'entree-verre.glb',    size: 153164 },
-  { key: 'perso',     label: 'Personnage',         path: 'personnage-naya-v132.glb',  size: 8115628 }, // ?v=127 cou arriere/cote + bras gauche peau propre uniforme, pointes de pieds rentrees
+  { key: 'perso',     label: 'Personnage',         path: 'personnage-naya-v133.glb',  size: 8275560 }, // ?v=127 cou arriere/cote + bras gauche peau propre uniforme, pointes de pieds rentrees
   { key: 'versil',    label: 'Versil (Local MadRidaz)', path: 'personnage-versil-jeu.glb', size: 8732560 },
   { key: 'mobilier', label: 'Mobilier de la tour', path: 'mobilier-tour.glb', size: 6868868 },
   { key: 'streamer', label: 'Studio streamer + disque d\'or', path: 'studio-streamer.glb', size: 2756268 },  // ?v=30 : bureau réaliste ggajh151422 + chaise + plaque disque d'or
@@ -2570,8 +2570,22 @@ function buildCollidersAndSurfaces() {
      maquette retire) : murs solides, entrees nord praticables. */
   addRect(-6.7, 321.9, 5.8, 322.7, 0, 7); addRect(9.8, 321.9, 19.3, 322.7, 0, 7); // restaurant facade nord, porte x5.8..9.8
   addRect(-6.7, 322.7, -5.9, 363.2, 0, 7); addRect(18.5, 322.7, 19.3, 363.2, 0, 7); addRect(-6.7, 362.4, 19.3, 363.2, 0, 7);
-  addRect(120.4, -273.6, 136, -272.8, 0, 7); addRect(143, -273.6, 154.9, -272.8, 0, 7); // superette facade nord, porte x136..143
-  addRect(120.4, -272.8, 121.2, -249.1, 0, 7); addRect(154.1, -272.8, 154.9, -249.1, 0, 7); addRect(120.4, -249.9, 154.9, -249.1, 0, 7); addSurface(120.4, -274, 154.9, -249.1, 0.10); // ?v=130 sol superette
+  /* ?v=133 SUPERETTE ENTIEREMENT ACCESSIBLE : colliders alignes sur le
+     vrai batiment Fab (x128,97..153,76, z-273,14..-253,39, mesures
+     Blender), porte vitree x140,2..142,5, rayons/frigos/comptoirs
+     solides, passages lateraux vers l'arriere-boutique (z-260..-253)
+     ouverts des deux cotes du mur de frigos. La grille ville est
+     degagee sur la parcelle (decodeGrid), c'etait elle qui bloquait. */
+  addRect(128.7, -273.5, 140.2, -272.7, 0, 7); addRect(142.5, -273.5, 154.0, -272.7, 0, 7); // facade nord, porte x140,2..142,5
+  addRect(128.7, -273.5, 129.5, -253.1, 0, 7); addRect(153.3, -273.5, 154.0, -253.1, 0, 7); // murs ouest/est reels
+  addRect(128.7, -253.8, 154.0, -253.1, 0, 7); addSurface(128.7, -273.5, 154.0, -253.1, 0.10); // fond + sol
+  addRect(132.4, -260.6, 146.4, -259.2, 0, 3.2); // mur de frigos, passages ouest/est libres vers l'arriere
+  addRect(129.4, -263.6, 130.6, -260.5, 0, 3.1); // frigo ouest
+  addRect(134.6, -269.6, 138.4, -268.7, 0, 2.2); addRect(141.4, -269.6, 145.3, -268.7, 0, 2.2); // rayons rangee 1
+  addRect(134.6, -266.7, 138.4, -265.3, 0, 2.2); addRect(141.0, -266.8, 145.3, -265.6, 0, 2.2); // rayons rangee 2
+  addRect(134.1, -263.9, 138.4, -262.7, 0, 2.2); addRect(141.0, -263.9, 145.3, -262.7, 0, 2.2); // rayons rangee 3
+  addRect(148.8, -272.8, 150.3, -264.0, 0, 2.6); // rayons/comptoir est
+  addRect(129.3, -272.7, 131.6, -267.1, 0, 3.1); // hygiene/porte ouest
   addRect(-98.3, 199.7, -90.7, 210.3, 0, 5.1); // ?v=90 garage derriere maison
   addRect(48.6, 331.1, 69, 331.9, 0, 10); addRect(75, 331.1, 95.4, 331.9, 0, 10); // restaurant2 facade nord, porte x69..75
   addRect(48.6, 331.9, 49.4, 371.1, 0, 10); addRect(94.6, 331.9, 95.4, 371.1, 0, 10); addRect(48.6, 370.3, 95.4, 371.1, 0, 10);
@@ -14506,8 +14520,8 @@ function frameHallArrival() {
 }
 function inSuperette132() {
   return !!(player && S.mode === 'foot' && !S.isInside &&
-    player.position.x > 120.4 && player.position.x < 154.9 &&
-    player.position.z > -273.6 && player.position.z < -249.1 && player.position.y < 2.5);
+    player.position.x > 128.7 && player.position.x < 154.0 &&
+    player.position.z > -273.5 && player.position.z < -253.1 && player.position.y < 2.5); // ?v=133 vrai batiment
 }
 function playerZone() {
   if (!player) return 'out';
@@ -15137,8 +15151,8 @@ function updateCamera(dt) {
       floorY = STUDIO_FLOOR_RDC; ceilH = 3.20;
       room = { x0: -5.0, z0: -2.5, x1: 5.0, z1: 2.5 };
     } else if (playerZone() === 'superette') {   // ?v=132 même caméra intérieure 6,8/3,15, contenue dans le magasin
-      floorY = 0.10; ceilH = 5.60; shPos = { x: 0, z: 0 };
-      room = { x0: 120.4, z0: -273.6, x1: 154.9, z1: -249.1 };
+      floorY = 0.10; ceilH = 4.37; shPos = { x: 0, z: 0 }; // ?v=133 plafond reel, camera contenue dans le vrai magasin
+      room = { x0: 128.97, z0: -273.14, x1: 153.76, z1: -253.39 };
     } else if (playerZone() === 'metro') { // ?v=95 camera obstacles reels par segment
       room = null;
       var seg95 = player.position.z < -4.2 ? 'rame'
@@ -19727,11 +19741,14 @@ function loadStepBuf132() {
 function playStep132(run, phase) {
   if (!audioCtx || !stepBuf132) return;
   var src = audioCtx.createBufferSource(); src.buffer = stepBuf132;
-  src.playbackRate.value = run ? 1.22 : 0.96;
-  var g = audioCtx.createGain(); g.gain.value = run ? 0.85 : 0.62;
+  src.playbackRate.value = (run ? 1.04 : 0.96) * (0.97 + Math.random() * 0.06); // ?v=133 course naturelle, plus de hauteur forcee
+  var g = audioCtx.createGain(); g.gain.value = run ? 0.17 : 0.124; // ?v=133 volume pas -80%
+  var lp133 = audioCtx.createBiquadFilter ? audioCtx.createBiquadFilter() : null;
+  if (lp133) { lp133.type = 'lowpass'; lp133.frequency.value = run ? 1600 : 2200; src.connect(lp133); lp133.connect(g); }
+  else src.connect(g);
   var pan = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
-  if (pan) { stepSide = -stepSide; pan.pan.value = stepSide * 0.12; src.connect(g); g.connect(pan); pan.connect(audioMaster); }
-  else { src.connect(g); g.connect(audioMaster); }
+  if (pan) { stepSide = -stepSide; pan.pan.value = stepSide * 0.08; g.connect(pan); pan.connect(audioMaster); }
+  else { g.connect(audioMaster); }
   src.start();
   window.__steps132 = { count: window.__steps132.count + 1, clip: run ? 'run' : 'walk',
     phase: +phase.toFixed(3), rate: src.playbackRate.value };
@@ -19848,7 +19865,7 @@ function updateCarRadio130() {
     carRadio130.preload = 'none'; carRadio130.volume = 0;
     window.__carRadio130 = carRadio130; // preuve d'audit
   }
-  var want = (inCar && !carRadioMuted132) ? 0.15 : 0; // ?v=132 radio voiture -50% + option couper/remettre
+  var want = (inCar && !carRadioMuted132) ? 0.12 : 0; // ?v=133 radio voiture encore -20% (0,15 -> 0,12) + option couper/remettre
   carRadio130.volume += (want - carRadio130.volume) * 0.06;
   if (inCar && !carRadioMuted132 && carRadio130.paused) { var p = carRadio130.play(); if (p && p.catch) p.catch(function () {}); }
   if ((!inCar || carRadioMuted132) && carRadio130.volume < 0.004 && !carRadio130.paused) { carRadio130.pause(); carRadio130.volume = 0; }
@@ -19941,9 +19958,9 @@ function registerPerf91(root,x,z,maxDist){
 function updatePerf91(dtRaw){
   perfEma91 += (dtRaw*1000-perfEma91)*0.05;
   var now=performance.now();
-  if(renderer && now-perfLastAdjust91>2000){
+  if(renderer && now-perfLastAdjust91>700){ // ?v=133 reaction plus vite aux chutes
     var pr=renderer.getPixelRatio(), maxPr=Math.min(window.devicePixelRatio||1,1.5);
-    if(perfEma91>24 && pr>0.7){ renderer.setPixelRatio(Math.max(0.7,pr-0.2)); perfLastAdjust91=now; }   // ?v=132 résolution dynamique plus réactive
+    if(perfEma91>20 && pr>0.55){ renderer.setPixelRatio(Math.max(0.55,pr-0.15)); perfLastAdjust91=now; }   // ?v=133 plancher plus bas si lag, remonte ensuite
     else if(perfEma91<12 && pr<maxPr){ renderer.setPixelRatio(Math.min(maxPr,pr+0.1)); perfLastAdjust91=now; }
   }
   if((perfTick91++%20)!==0 || !player) return;
@@ -20125,7 +20142,7 @@ function ensureBloom132(){
       format:THREE.RGBAFormat,type:THREE.UnsignedByteType,depthBuffer:!!depth,stencilBuffer:false,
       samples:samples||0,encoding:THREE.LinearEncoding});
   }
-  var hw=Math.max(2,w>>1),hh=Math.max(2,h>>1);
+  var hw=Math.max(2,w>>2),hh=Math.max(2,h>>2); // ?v=133 bloom quart de resolution (flou large, meme rendu)
   var geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
   geo.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,2,0,0,2],2));
@@ -20148,7 +20165,7 @@ function ensureBloom132(){
     {tDiffuse:{value:null},tBloom:{value:null},uStrength:{value:0}});
   var quadScene=new THREE.Scene();
   var quad=new THREE.Mesh(geo,matBright);quad.frustumCulled=false;quadScene.add(quad);
-  bloom132={w:w,h:h,hw:hw,hh:hh,rtScene:rt(w,h,true,2),rtA:rt(hw,hh,false,0),rtB:rt(hw,hh,false,0),   // ?v=132 MSAA x2 nuit (fluidité), bloom demi-résolution conservé
+  bloom132={w:w,h:h,hw:hw,hh:hh,rtScene:rt(w,h,true,0),rtA:rt(hw,hh,false,0),rtB:rt(hw,hh,false,0),   // ?v=133 sans MSAA cible nuit (fluidite), bloom conserve
     quadScene:quadScene,quad:quad,quadCam:new THREE.OrthographicCamera(-1,1,1,-1,0,1),
     matBright:matBright,matBlur:matBlur,matComp:matComp};
   return bloom132;
@@ -20238,7 +20255,7 @@ function animate() {
   updateCamera(dt);
   safeStep('zone-visibility', updateZoneVisibility59);
   safeStep('perf91', function(){ updatePerf91(dtRaw81); });   // ?v=60 : dessin strict par zone + pool lumières
-  if ((freezeTick92++ % 900) === 30) safeStep('freeze92', freezeStatic92); // ?v=92 gel matrices statiques (builders tardifs)
+  if ((freezeTick92++ % 900) === 30 && frameCount60 < 3600) safeStep('freeze92', freezeStatic92); // ?v=133 plus de traverse scene periodique = pics de lag
   /* ?v=60 performance : shadow map recalculée une frame sur deux
      (le soleil suit le joueur, un retard d'une frame est invisible,
      le coût d'ombre est divisé par deux). */
@@ -20250,7 +20267,7 @@ function animate() {
     if (carMoving94 || (frameCount60 & 1) === 0) renderer.shadowMap.needsUpdate = true;
   }
   safeStep('wall-fade', function () { updateWallFade(dt); });    // PASSE CORRECTIVE : transparence des murs occlusants en intérieur — APRÈS updateCamera, sur la position caméra finale de la frame (la caméra ne bouge pas pour ça)
-  if (frameCount60 === 2 || frameCount60 === 600 || (frameCount60 % 1800) === 0) safeStep('pbr132', upgradePBR132);   // ?v=132 PBR assets tardifs
+  if (frameCount60 === 2 || frameCount60 === 600 || frameCount60 === 1800 || frameCount60 === 3600) safeStep('pbr132', upgradePBR132);   // ?v=133 PBR borne, plus de passe periodique
   if (renderer) render132();   // ?v=132 bloom nuit, direct le jour
 }
 
